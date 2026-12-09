@@ -173,7 +173,7 @@ export async function getCurrentUserProfile(): Promise<ActionResponse<StaffRecor
         salary_type: profile.salaryType || "MONTHLY",
         created_at: profile.createdAt,
         updated_at: profile.createdAt,
-        email: user.email,
+        email: user.email ?? undefined,
       },
     };
   } catch (err: unknown) {

@@ -236,7 +236,7 @@ export default function StaffManagementPage() {
       setIsLoadingOrders(true);
     }
     try {
-      const res = await getOrders();
+      const res = await getOrders({ date: targetDate });
       if (res.success && res.data) {
         // Match either delivery_date or created_at date
         const matched = res.data.filter(

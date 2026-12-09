@@ -12,6 +12,7 @@ import {
   ChartOfAccountDefinition,
 } from "./accounting.schema";
 import { getDateRangeForPeriod } from "@/modules/finance/finance.schema";
+import { getVerifiedUserId } from "@/lib/auth/verify-user";
 
 /**
  * Checks owner authorization for accounting access.
@@ -20,18 +21,16 @@ import { getDateRangeForPeriod } from "@/modules/finance/finance.schema";
 async function verifyOwnerAccess(
   supabase: Awaited<ReturnType<typeof createClient>>
 ): Promise<{ authorized: boolean; error?: string }> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const userId = await getVerifiedUserId(supabase);
 
-  if (!user) {
+  if (!userId) {
     return { authorized: false, error: "Authentication required to access accounting ledger." };
   }
 
   const { data: profile } = await supabase
     .from("profiles")
     .select("role")
-    .eq("id", user.id)
+    .eq("id", userId)
     .single();
 
   if (profile?.role !== "owner") {

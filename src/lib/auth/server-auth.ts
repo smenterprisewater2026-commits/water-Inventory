@@ -1,32 +1,33 @@
 import "server-only";
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { UserProfile, normalizeUserRole, UserPermissions } from "@/types/auth.types";
-import { User } from "@supabase/supabase-js";
+import { getVerifiedUser, VerifiedAuthUser } from "./verify-user";
 
 export interface AuthenticatedContext {
-  user: User;
+  user: VerifiedAuthUser;
   profile: UserProfile;
 }
 
 /**
  * Retrieves the currently authenticated Supabase user and active profile.
  * Strictly verified server-side via Supabase Auth token (never trusts client cookies).
+ * Cached per request so multiple authorization checks share one profile read.
  */
-export async function getCurrentUser(): Promise<AuthenticatedContext | null> {
+export const getCurrentUser = cache(async (): Promise<AuthenticatedContext | null> => {
   try {
     const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    const user = await getVerifiedUser(supabase);
 
-    if (authError || !user) {
+    if (!user) {
       return null;
     }
 
     const { data: profileRow, error: profileError } = await supabase
       .from("profiles")
-      .select("*")
+      .select(
+        "id, full_name, phone, role, avatar_url, is_active, can_pos, can_warehouse, can_manage_customers, can_manage_orders, salary_amount, salary_type, created_at"
+      )
       .eq("id", user.id)
       .eq("is_active", true)
       .maybeSingle();
@@ -57,7 +58,7 @@ export async function getCurrentUser(): Promise<AuthenticatedContext | null> {
   } catch {
     return null;
   }
-}
+});
 
 /**
  * Asserts that the request is authenticated by an active user.

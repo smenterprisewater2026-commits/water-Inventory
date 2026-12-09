@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUserId } from "@/lib/auth/verify-user";
 import { ActionResponse } from "@/types/api.types";
 import {
   ComprehensiveJarSystemSummary,
@@ -539,8 +540,8 @@ export async function recordJarMovement(
     const supabase = await createClient();
 
     // Verify current authenticated profile
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
+    const userId = await getVerifiedUserId(supabase);
+    if (!userId) {
       return { success: false, error: "Authentication required to record jar movements." };
     }
 
@@ -572,7 +573,7 @@ export async function recordJarMovement(
       reference_type: validated.reference_type || "MANUAL",
       reference_id: validated.reference_id || null,
       notes: validated.notes || null,
-      created_by: user.id,
+      created_by: userId,
       created_at: new Date().toISOString(),
     };
 
@@ -717,17 +718,15 @@ export async function recordJarScrap(
     const validated = RecordJarScrapSchema.parse(input);
     const supabase = await createClient();
 
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) {
+    const userId = await getVerifiedUserId(supabase);
+    if (!userId) {
       return { success: false, error: "Authentication required to scrap jars." };
     }
 
     const { data: profile } = await supabase
       .from("profiles")
       .select("role")
-      .eq("id", user.id)
+      .eq("id", userId)
       .single();
 
     if (profile?.role !== "owner") {
@@ -812,17 +811,15 @@ export async function recordPhysicalStockAdjustment(
     const validated = RecordJarAdjustmentSchema.parse(input);
     const supabase = await createClient();
 
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) {
+    const userId = await getVerifiedUserId(supabase);
+    if (!userId) {
       return { success: false, error: "Authentication required to perform stock adjustments." };
     }
 
     const { data: profile } = await supabase
       .from("profiles")
       .select("role")
-      .eq("id", user.id)
+      .eq("id", userId)
       .single();
 
     if (profile?.role !== "owner") {
@@ -899,7 +896,7 @@ export async function recordPhysicalStockAdjustment(
           movement_type: "INVENTORY_ADJUSTMENT",
           reference_type: "AUDIT",
           notes: auditNote,
-          created_by: user.id,
+          created_by: userId,
         });
 
         // Insert into jar_custody_movements
@@ -913,7 +910,7 @@ export async function recordPhysicalStockAdjustment(
           movement_type: "INTERNAL_ADJUSTMENT",
           reference_type: "AUDIT",
           notes: auditNote,
-          created_by: user.id,
+          created_by: userId,
         });
       } else {
         // Non-full warehouse condition
@@ -938,7 +935,7 @@ export async function recordPhysicalStockAdjustment(
           movement_type: "INTERNAL_ADJUSTMENT",
           reference_type: "AUDIT",
           notes: auditNote,
-          created_by: user.id,
+          created_by: userId,
         });
       }
     } else if (loc.type === "CUSTOMER") {
@@ -972,7 +969,7 @@ export async function recordPhysicalStockAdjustment(
         movement_type: "INTERNAL_ADJUSTMENT",
         reference_type: "AUDIT",
         notes: auditNote,
-        created_by: user.id,
+        created_by: userId,
       });
     }
 

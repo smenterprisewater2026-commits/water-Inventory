@@ -1,13 +1,27 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUserId } from "@/lib/auth/verify-user";
 import { ActionResponse } from "@/types/api.types";
 import {
   BusinessSettingsInput,
   BusinessSettingsRecord,
 } from "./business-settings.schema";
 
+// Reads happen in the shell, settings page, invoices and receipts. A short
+// module cache removes a repeated round trip while writes invalidate it.
+const SETTINGS_CACHE_TTL_MS = 60 * 1000;
+let settingsCache: { data: BusinessSettingsRecord; expiresAt: number } | null = null;
+
+function invalidateSettingsCache() {
+  settingsCache = null;
+}
+
 export async function getBusinessSettings(): Promise<ActionResponse<BusinessSettingsRecord>> {
+  if (settingsCache && settingsCache.expiresAt > Date.now()) {
+    return { success: true, data: settingsCache.data };
+  }
+
   try {
     const supabase = await createClient();
     const { data, error } = await supabase
@@ -19,6 +33,11 @@ export async function getBusinessSettings(): Promise<ActionResponse<BusinessSett
     if (error) {
       return { success: false, error: error.message };
     }
+
+    settingsCache = {
+      data: data as BusinessSettingsRecord,
+      expiresAt: Date.now() + SETTINGS_CACHE_TTL_MS,
+    };
 
     return { success: true, data: data as BusinessSettingsRecord };
   } catch (err: unknown) {
@@ -45,7 +64,13 @@ export async function updateBusinessSettings(
       return { success: false, error: error.message };
     }
 
-    return { success: true, data: data as BusinessSettingsRecord };
+    const updated = data as BusinessSettingsRecord;
+    settingsCache = {
+      data: updated,
+      expiresAt: Date.now() + SETTINGS_CACHE_TTL_MS,
+    };
+
+    return { success: true, data: updated };
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Failed to update business settings.";
     return { success: false, error: message };
@@ -87,10 +112,8 @@ export async function uploadBusinessLogo(
     const supabase = await createClient();
 
     // 3. Authenticate caller
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) {
+    const userId = await getVerifiedUserId(supabase);
+    if (!userId) {
       return {
         success: false,
         error: "Authentication required to upload business branding.",
@@ -184,6 +207,8 @@ export async function uploadBusinessLogo(
       };
     }
 
+    invalidateSettingsCache();
+
     return {
       success: true,
       data: { logo_url: publicUrl },
@@ -201,10 +226,8 @@ export async function removeBusinessLogo(): Promise<ActionResponse<{ success: bo
   try {
     const supabase = await createClient();
 
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) {
+    const userId = await getVerifiedUserId(supabase);
+    if (!userId) {
       return {
         success: false,
         error: "Authentication required to manage business branding.",
@@ -235,6 +258,8 @@ export async function removeBusinessLogo(): Promise<ActionResponse<{ success: bo
         error: `Database Persistence Blocker: Failed to clear 'logo_url' on 'business_settings' (${updateErr.message}).`,
       };
     }
+
+    invalidateSettingsCache();
 
     return {
       success: true,

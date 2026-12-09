@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUserId } from "@/lib/auth/verify-user";
 import { ActionResponse } from "@/types/api.types";
 import { formatErrorMessage } from "@/lib/utils";
 import {
@@ -25,6 +26,10 @@ export async function getOrders(params?: {
   customerId?: string;
   orderId?: string;
   deliveryDate?: string;
+  /** Matches orders delivered OR created on this YYYY-MM-DD date. */
+  date?: string;
+  /** Caps payload size for dashboards and mobile lists. */
+  limit?: number;
 }): Promise<ActionResponse<OrderRecord[]>> {
   try {
     const supabase = await createClient();
@@ -85,6 +90,15 @@ export async function getOrders(params?: {
     }
     if (params?.deliveryDate) {
       query = query.eq("delivery_date", params.deliveryDate);
+    }
+    if (params?.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date)) {
+      const day = params.date;
+      query = query.or(
+        `delivery_date.eq.${day},and(created_at.gte.${day}T00:00:00.000Z,created_at.lte.${day}T23:59:59.999Z)`
+      );
+    }
+    if (params?.limit && Number.isFinite(params.limit)) {
+      query = query.limit(Math.min(500, Math.max(1, Math.trunc(params.limit))));
     }
 
     const { data, error } = await query;
@@ -224,13 +238,13 @@ export async function getStaffAssignedDeliveries(
 ): Promise<ActionResponse<OrderRecord[]>> {
   try {
     const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const userId = await getVerifiedUserId(supabase);
 
-    if (!user) {
+    if (!userId) {
       return { success: false, error: "Authentication required to view assigned route." };
     }
 
-    return getOrders({ staffId: user.id, deliveryDate: dateStr });
+    return getOrders({ staffId: userId, deliveryDate: dateStr });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Failed to retrieve driver deliveries.";
     return { success: false, error: message };
@@ -248,8 +262,8 @@ export async function createOrder(
     const validated = CreateOrderSchema.parse(input);
     const supabase = await createClient();
 
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
+    const userId = await getVerifiedUserId(supabase);
+    if (!userId) {
       return { success: false, error: "Authentication required to create orders." };
     }
 
@@ -476,8 +490,8 @@ export async function executeDeliveryStop(
     const supabase = await createClient();
 
     // Verify caller authenticated staff
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
+    const userId = await getVerifiedUserId(supabase);
+    if (!userId) {
       return { success: false, error: "Authentication required to complete delivery stop." };
     }
 
@@ -536,7 +550,7 @@ export async function executeDeliveryStop(
           .from("delivery_stops")
           .insert({
             order_id: validated.order_id,
-            assigned_staff_id: user.id,
+            assigned_staff_id: userId,
             sequence_number: nextSequence,
             status: "ASSIGNED",
           })
@@ -592,8 +606,8 @@ export async function cancelOrder(
     const validated = CancelOrderSchema.parse(input);
     const supabase = await createClient();
 
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
+    const userId = await getVerifiedUserId(supabase);
+    if (!userId) {
       return { success: false, error: "Authentication required to cancel orders." };
     }
 

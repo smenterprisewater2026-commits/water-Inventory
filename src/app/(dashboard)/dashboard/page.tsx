@@ -112,17 +112,23 @@ export default function DashboardPage() {
   const [orderDatePreset, setOrderDatePreset] = React.useState<"ALL" | "TODAY" | "YESTERDAY" | "THIS_WEEK" | "THIS_MONTH">("ALL");
   const [orderStatusFilter, setOrderStatusFilter] = React.useState<"ALL" | "PENDING" | "ASSIGNED" | "DELIVERED">("ALL");
   const [orderPaymentFilter, setOrderPaymentFilter] = React.useState<"ALL" | "PAID" | "DUE">("ALL");
+  const ordersInFlightRef = React.useRef(false);
+  const summaryInFlightKeyRef = React.useRef<string | null>(null);
+  const summaryRequestIdRef = React.useRef(0);
 
   const fetchOrders = React.useCallback(async () => {
+    if (ordersInFlightRef.current) return;
+    ordersInFlightRef.current = true;
     setOrdersLoading(true);
     try {
-      const res = await getOrders();
+      const res = await getOrders({ limit: 100 });
       if (res.success && res.data) {
         setOrdersList(res.data);
       }
     } catch {
       // silently ignore
     } finally {
+      ordersInFlightRef.current = false;
       setOrdersLoading(false);
     }
   }, []);
@@ -148,6 +154,14 @@ export default function DashboardPage() {
         return;
       }
 
+      // De-duplicate StrictMode / rapid duplicate requests for the same range.
+      if (!isRefresh && summaryInFlightKeyRef.current === cacheKey) {
+        return;
+      }
+
+      const requestId = ++summaryRequestIdRef.current;
+      summaryInFlightKeyRef.current = cacheKey;
+
       const hasMatchingCache = cachedDashboardState && cachedDashboardState.key === cacheKey;
 
       if (isRefresh) {
@@ -163,6 +177,11 @@ export default function DashboardPage() {
           customFrom: from,
           customTo: to,
         });
+
+        // Ignore a stale response if the user changed ranges meanwhile.
+        if (requestId !== summaryRequestIdRef.current) {
+          return;
+        }
 
         if (res.success && res.data) {
           setDashboardData(res.data);
@@ -183,11 +202,16 @@ export default function DashboardPage() {
           setError(res.error || "Failed to retrieve dashboard metrics.");
         }
       } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : "Error loading dashboard metrics.";
-        setError(msg);
+        if (requestId === summaryRequestIdRef.current) {
+          const msg = err instanceof Error ? err.message : "Error loading dashboard metrics.";
+          setError(msg);
+        }
       } finally {
-        setLoading(false);
-        setRefreshing(false);
+        if (requestId === summaryRequestIdRef.current) {
+          summaryInFlightKeyRef.current = null;
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     },
     []

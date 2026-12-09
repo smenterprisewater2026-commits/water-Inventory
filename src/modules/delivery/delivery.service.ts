@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUserId } from "@/lib/auth/verify-user";
 import { ActionResponse } from "@/types/api.types";
 import {
   AdminDeliveriesData,
@@ -334,10 +335,8 @@ export async function assignOrderToDriver(
     const validated = AssignOrderToDriverSchema.parse(input);
     const supabase = await createClient();
 
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) {
+    const userId = await getVerifiedUserId(supabase);
+    if (!userId) {
       return { success: false, error: "Authentication required to assign orders." };
     }
 
@@ -414,15 +413,13 @@ export async function startDriverTrip(
 ): Promise<ActionResponse<{ started: boolean; count: number }>> {
   try {
     const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const userId = await getVerifiedUserId(supabase);
 
-    if (!user) {
+    if (!userId) {
       return { success: false, error: "Authentication required." };
     }
 
-    const targetDriverId = driverId || user.id;
+    const targetDriverId = driverId || userId;
     const targetDate = date || new Date().toISOString().split("T")[0];
 
     // Find assigned stops for this driver today
@@ -485,15 +482,13 @@ export async function getDriverDailyManifest(
 ): Promise<ActionResponse<DeliveryStopDetail[]>> {
   try {
     const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const userId = await getVerifiedUserId(supabase);
 
-    if (!user) {
+    if (!userId) {
       return { success: false, error: "Authentication required to view driver route." };
     }
 
-    const targetDriverId = driverId || user.id;
+    const targetDriverId = driverId || userId;
     const today = new Date().toISOString().split("T")[0];
 
     const { data, error } = await supabase

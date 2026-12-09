@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUserId } from "@/lib/auth/verify-user";
 import { ActionResponse } from "@/types/api.types";
 import { formatErrorMessage } from "@/lib/utils";
 import {
@@ -162,8 +163,8 @@ export async function createPurchase(
     const validated = CreatePurchaseSchema.parse(input);
     const supabase = await createClient();
 
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
+    const userId = await getVerifiedUserId(supabase);
+    if (!userId) {
       return { success: false, error: "Authentication required to create purchase orders." };
     }
 
@@ -217,7 +218,7 @@ export async function createPurchase(
             balance_due: calcTotal,
             purchase_date: validated.purchase_date,
             notes: validated.notes || null,
-            created_by: user.id,
+            created_by: userId,
           })
           .select("id, po_number")
           .single();
@@ -360,8 +361,8 @@ export async function recordSupplierPayment(
     const validated = SupplierPaymentSchema.parse(input);
     const supabase = await createClient();
 
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
+    const userId = await getVerifiedUserId(supabase);
+    if (!userId) {
       return { success: false, error: "Authentication required to record payments." };
     }
 

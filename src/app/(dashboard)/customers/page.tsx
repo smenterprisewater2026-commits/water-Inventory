@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
   Users,
   Search,
@@ -55,9 +56,23 @@ import {
 } from "@/modules/customers/customer.schema";
 import { OrderRecord } from "@/modules/orders/order.schema";
 import { formatCurrency } from "@/lib/utils";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 
 const CUSTOMERS_STORAGE_KEY = "aquatrack_customers_cache_v2";
 const CUSTOMERS_CACHE_TTL_MS = 60 * 1000; // 60 seconds TTL for zero-latency instant transitions
+const CUSTOMER_TAB_CACHE_TTL_MS = 60 * 1000;
+
+// Module-level cache for detail tabs so switching tabs/customers is instant.
+const customerTabCache = new Map<string, { data: unknown; timestamp: number }>();
+const customerTabInFlight = new Set<string>();
+
+function invalidateCustomerTabCache(customerId: string) {
+  for (const key of customerTabCache.keys()) {
+    if (key.startsWith(`${customerId}:`)) {
+      customerTabCache.delete(key);
+    }
+  }
+}
 
 // Module-level client cache for instant zero-latency customer navigation
 let cachedCustomersState: {
@@ -102,9 +117,11 @@ export default function CustomersPage() {
   });
   const [isLoading, setIsLoading] = React.useState<boolean>(() => initialData.items.length === 0);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const customersInFlightRef = React.useRef<string | null>(null);
 
   // Filters & Pagination
   const [searchQuery, setSearchQuery] = React.useState("");
+  const debouncedSearchQuery = useDebouncedValue(searchQuery, 350);
   const [typeFilter, setTypeFilter] = React.useState<"ALL" | "B2C" | "B2B">("ALL");
   const [statusFilter, setStatusFilter] = React.useState<"ALL" | "ACTIVE" | "INACTIVE">("ACTIVE");
   const [hasBalanceFilter, setHasBalanceFilter] = React.useState(false);
@@ -321,7 +338,7 @@ export default function CustomersPage() {
 
   // Load Customers
   const loadCustomers = React.useCallback(async (targetPage = page, forceRefresh = false) => {
-    const cacheKey = `${searchQuery}-${typeFilter}-${statusFilter}-${hasBalanceFilter}-${targetPage}`;
+    const cacheKey = `${debouncedSearchQuery}-${typeFilter}-${statusFilter}-${hasBalanceFilter}-${targetPage}`;
     const now = Date.now();
     const hasFreshCache =
       !forceRefresh &&
@@ -333,6 +350,12 @@ export default function CustomersPage() {
       return;
     }
 
+    // Collapse duplicate calls (StrictMode / rapid filter changes).
+    if (customersInFlightRef.current === cacheKey) {
+      return;
+    }
+    customersInFlightRef.current = cacheKey;
+
     const hasMatchingCache = cachedCustomersState && cachedCustomersState.key === cacheKey;
 
     if (!hasMatchingCache) {
@@ -340,7 +363,7 @@ export default function CustomersPage() {
     }
     try {
       const res = await getCustomers({
-        search: searchQuery.trim() || undefined,
+        search: debouncedSearchQuery.trim() || undefined,
         customerType: typeFilter === "ALL" ? undefined : typeFilter,
         status: statusFilter,
         hasOutstandingBalance: hasBalanceFilter ? true : undefined,
@@ -395,24 +418,41 @@ export default function CustomersPage() {
     } catch {
       addToast({ type: "error", title: "Error", message: "Failed to connect to database." });
     } finally {
+      if (customersInFlightRef.current === cacheKey) {
+        customersInFlightRef.current = null;
+      }
       setIsLoading(false);
     }
-  }, [searchQuery, typeFilter, statusFilter, hasBalanceFilter, page, selectedCustomer, addToast]);
+  }, [debouncedSearchQuery, typeFilter, statusFilter, hasBalanceFilter, page, selectedCustomer, addToast]);
 
   React.useEffect(() => {
     loadCustomers(1);
     setPage(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchQuery, typeFilter, statusFilter, hasBalanceFilter]);
+  }, [debouncedSearchQuery, typeFilter, statusFilter, hasBalanceFilter]);
 
   // Load Tab Data for Selected Customer
   const loadCustomerTabData = React.useCallback(async (customerId: string, tab: string) => {
+    const cacheKey = `${customerId}:${tab}`;
+    const cached = customerTabCache.get(cacheKey);
+
+    if (cached && Date.now() - cached.timestamp < CUSTOMER_TAB_CACHE_TTL_MS) {
+      if (tab === "orders") setCustomerOrders(cached.data as OrderRecord[]);
+      else if (tab === "payments") setCustomerPayments(cached.data as CustomerPaymentRecord[]);
+      else if (tab === "invoices") setCustomerInvoices(cached.data as CustomerInvoiceRecord[]);
+      else if (tab === "jars") setCustomerJarMovements(cached.data as CustomerJarMovementRecord[]);
+      return;
+    }
+
+    if (customerTabInFlight.has(cacheKey)) return;
+    customerTabInFlight.add(cacheKey);
     setIsTabLoading(true);
     try {
       if (tab === "orders") {
-        const res = await getOrders({ customerId });
+        const res = await getOrders({ customerId, limit: 100 });
         if (res.success && res.data) {
           setCustomerOrders(res.data);
+          customerTabCache.set(cacheKey, { data: res.data, timestamp: Date.now() });
         } else {
           setCustomerOrders([]);
         }
@@ -420,6 +460,7 @@ export default function CustomersPage() {
         const res = await getCustomerPayments(customerId);
         if (res.success && res.data) {
           setCustomerPayments(res.data);
+          customerTabCache.set(cacheKey, { data: res.data, timestamp: Date.now() });
         } else {
           setCustomerPayments([]);
         }
@@ -427,6 +468,7 @@ export default function CustomersPage() {
         const res = await getCustomerInvoices(customerId);
         if (res.success && res.data) {
           setCustomerInvoices(res.data);
+          customerTabCache.set(cacheKey, { data: res.data, timestamp: Date.now() });
         } else {
           setCustomerInvoices([]);
         }
@@ -434,6 +476,7 @@ export default function CustomersPage() {
         const res = await getCustomerJarMovements(customerId);
         if (res.success && res.data) {
           setCustomerJarMovements(res.data);
+          customerTabCache.set(cacheKey, { data: res.data, timestamp: Date.now() });
         } else {
           setCustomerJarMovements([]);
         }
@@ -441,6 +484,7 @@ export default function CustomersPage() {
     } catch {
       // Tab load error handled gracefully
     } finally {
+      customerTabInFlight.delete(cacheKey);
       setIsTabLoading(false);
     }
   }, []);
@@ -665,14 +709,9 @@ export default function CustomersPage() {
     }
   };
 
-  // Open Direct Payment Modal
-  const openDirectPaymentModal = async (cust: CustomerRecord, invoiceId?: string, invoiceBalance?: number) => {
+  // Open Direct Payment Modal — opens instantly, then hydrates invoices in the background.
+  const openDirectPaymentModal = (cust: CustomerRecord, invoiceId?: string, invoiceBalance?: number) => {
     setSelectedCustomer(cust);
-    // Load customer invoices to show in dropdown
-    const invRes = await getCustomerInvoices(cust.id);
-    if (invRes.success && invRes.data) {
-      setCustomerInvoices(invRes.data);
-    }
 
     if (invoiceId && invoiceBalance !== undefined) {
       setPaymentInvoiceId(invoiceId);
@@ -687,6 +726,17 @@ export default function CustomersPage() {
     setPaymentReference("");
     setPaymentNotes("");
     setIsPaymentModalOpen(true);
+
+    // Background refresh of the invoice dropdown; never blocks the modal.
+    void getCustomerInvoices(cust.id).then((invRes) => {
+      if (invRes.success && invRes.data) {
+        setCustomerInvoices(invRes.data);
+        customerTabCache.set(`${cust.id}:invoices`, {
+          data: invRes.data,
+          timestamp: Date.now(),
+        });
+      }
+    });
   };
 
   // Handle Direct Payment Submit
@@ -725,6 +775,7 @@ export default function CustomersPage() {
       setIsPaymentModalOpen(false);
 
       // Refresh customer list & active tab
+      invalidateCustomerTabCache(selectedCustomer.id);
       await loadCustomers(page, true);
       loadCustomerTabData(selectedCustomer.id, activeTab);
     } else {
@@ -1125,7 +1176,7 @@ export default function CustomersPage() {
                         <span>Collect ₹</span>
                       </button>
 
-                      <a
+                      <Link
                         href={`/orders?new=true`}
                         onClick={(e) => e.stopPropagation()}
                         className="py-1.5 px-2.5 rounded-xl text-xs font-bold bg-sky-600/15 hover:bg-sky-600/25 text-sky-600 dark:text-sky-400 border border-sky-500/30 inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
@@ -1133,7 +1184,7 @@ export default function CustomersPage() {
                       >
                         <Plus className="h-3.5 w-3.5" />
                         <span>+ Order</span>
-                      </a>
+                      </Link>
                     </div>
                   </div>
                 );

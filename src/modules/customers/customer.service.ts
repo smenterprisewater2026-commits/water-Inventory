@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { getVerifiedUserId } from "@/lib/auth/verify-user";
 import { ActionResponse, PaginatedResult } from "@/types/api.types";
 import { formatErrorMessage } from "@/lib/utils";
 import {
@@ -365,8 +366,8 @@ export async function recordDirectCustomerPayment(
     const validated = DirectCustomerPaymentSchema.parse(input);
     const supabase = await createClient();
 
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
+    const userId = await getVerifiedUserId(supabase);
+    if (!userId) {
       return { success: false, error: "Authentication required to record payments." };
     }
 
@@ -374,7 +375,7 @@ export async function recordDirectCustomerPayment(
     const { data: profile } = await supabase
       .from("profiles")
       .select("role, can_manage_orders")
-      .eq("id", user.id)
+      .eq("id", userId)
       .single();
 
     const isOwner = profile?.role === "owner";
@@ -439,7 +440,7 @@ export async function recordDirectCustomerPayment(
         amount: validated.amount,
         payment_method: validated.payment_method,
         reference_number: validated.reference_number || null,
-        collected_by_staff_id: user.id,
+        collected_by_staff_id: userId,
         payment_date: validated.payment_date,
         notes: validated.notes || null,
       })
@@ -510,7 +511,7 @@ export async function recordDirectCustomerPayment(
         description: `Direct office collection (${validated.payment_method}) from ${customer.contact_name}`,
         reference_type: "PAYMENT",
         reference_id: paymentRecord.id,
-        created_by: user.id,
+        created_by: userId,
       },
       {
         entry_number: `LED-${paymentNumber}-CR`,
@@ -521,7 +522,7 @@ export async function recordDirectCustomerPayment(
         description: `Settlement of A/R for customer ${customer.contact_name}`,
         reference_type: "PAYMENT",
         reference_id: paymentRecord.id,
-        created_by: user.id,
+        created_by: userId,
       },
     ];
 

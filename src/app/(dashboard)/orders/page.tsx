@@ -107,6 +107,7 @@ export default function OrdersPage() {
 
   const [isLoading, setIsLoading] = React.useState<boolean>(() => initialData.orders.length === 0);
   const [loadError, setLoadError] = React.useState<string | null>(null);
+  const ordersLoadInFlightRef = React.useRef(false);
 
   const [statusFilter, setStatusFilter] = React.useState<string>("ALL");
   const [searchQuery, setSearchQuery] = React.useState("");
@@ -162,6 +163,11 @@ export default function OrdersPage() {
       return;
     }
 
+    if (ordersLoadInFlightRef.current) {
+      return;
+    }
+    ordersLoadInFlightRef.current = true;
+
     if (!cachedOrdersState || cachedOrdersState.orders.length === 0) {
       setIsLoading(true);
     }
@@ -208,6 +214,7 @@ export default function OrdersPage() {
       const msg = err instanceof Error ? err.message : "Failed to load dashboard data.";
       setLoadError(msg);
     } finally {
+      ordersLoadInFlightRef.current = false;
       setIsLoading(false);
     }
   }, []);

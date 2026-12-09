@@ -12,131 +12,17 @@ import {
   calculateInventoryValuationFromItems,
 } from "./inventory.schema";
 
-// Server module-level cache for default warehouse ID to eliminate redundant lookups
-let cachedDefaultWarehouseId: string | null = null;
-
 /**
  * Retrieve current warehouse inventory balances across all products
- * Persisted single-depot balances with zero hardcoded demonstration stocks
+ * Persisted single-depot balances with zero hardcoded demonstration stocks.
+ *
+ * Executes one parallel PostgREST batch: products, default-warehouse balances
+ * (via an embedded inner join), and customer jar holdings.
  */
 export async function getInventoryStockLevels(): Promise<ActionResponse<InventoryItemRecord[]>> {
   try {
     const supabase = await createClient();
 
-    let warehouseId = cachedDefaultWarehouseId;
-
-    // Fetch warehouseId in parallel if not cached
-    if (!warehouseId) {
-      const [whRes, prodRes, custRes] = await Promise.all([
-        supabase
-          .from("warehouses")
-          .select("id")
-          .eq("is_default", true)
-          .maybeSingle(),
-        supabase
-          .from("products")
-          .select("id, sku, name, category, unit_of_measure, cost_price, is_reusable_jar, is_active, reorder_level")
-          .eq("is_active", true)
-          .order("name", { ascending: true }),
-        supabase
-          .from("customers")
-          .select("total_full_jars_holding, total_empty_jars_holding")
-          .eq("is_active", true),
-      ]);
-
-      if (whRes.error) {
-        return { success: false, error: whRes.error.message };
-      }
-
-      warehouseId = whRes.data?.id || null;
-      if (!warehouseId) {
-        const { data: fallbackWh } = await supabase
-          .from("warehouses")
-          .select("id")
-          .limit(1)
-          .maybeSingle();
-        warehouseId = fallbackWh?.id || null;
-      }
-
-      if (warehouseId) {
-        cachedDefaultWarehouseId = warehouseId;
-      }
-
-      if (prodRes.error) {
-        return { success: false, error: prodRes.error.message };
-      }
-
-      let totalCustomerHoldingJars = 0;
-      if (custRes && !custRes.error && Array.isArray(custRes.data)) {
-        custRes.data.forEach((c) => {
-          totalCustomerHoldingJars += (Number(c.total_full_jars_holding || 0) + Number(c.total_empty_jars_holding || 0));
-        });
-      }
-
-      const products = prodRes.data || [];
-      const balancesMap = new Map<string, { onHand: number; reserved: number; updatedAt: string }>();
-
-      if (warehouseId) {
-        const { data: balances } = await supabase
-          .from("inventory_balances")
-          .select("product_id, quantity_on_hand, quantity_reserved, updated_at")
-          .eq("warehouse_id", warehouseId);
-
-        (balances || []).forEach((b) => {
-          balancesMap.set(b.product_id, {
-            onHand: Number(b.quantity_on_hand || 0),
-            reserved: Number(b.quantity_reserved || 0),
-            updatedAt: b.updated_at,
-          });
-        });
-      }
-
-      const inventoryItems: InventoryItemRecord[] = products.map((p) => {
-        const cost = Number(p.cost_price || 0);
-        const balance = balancesMap.get(p.id);
-        const stock = balance?.onHand ?? 0;
-        const reserved = balance?.reserved ?? 0;
-        const rawAvailable = stock - reserved;
-        const available = Math.max(0, rawAvailable);
-        const overcommitted = Math.max(0, reserved - stock);
-        const pWithReorder = p as { reorder_level?: number | null };
-        const reorderLevel =
-          pWithReorder.reorder_level !== undefined && pWithReorder.reorder_level !== null
-            ? Number(pWithReorder.reorder_level)
-            : 50;
-        const shortage = Math.max(0, reorderLevel - available);
-        const isJarProduct = Boolean(
-          p.is_reusable_jar ||
-          p.category === "REFILLABLE_WATER" ||
-          (p.name || "").includes("20L") ||
-          (p.name || "").toLowerCase().includes("jar")
-        );
-
-        return {
-          product_id: p.id,
-          sku: p.sku,
-          name: p.name,
-          category: p.category,
-          unit_of_measure: p.unit_of_measure,
-          current_stock: stock,
-          reserved_stock: reserved,
-          available_stock: available,
-          raw_available_stock: rawAvailable,
-          overcommitted_stock: overcommitted,
-          reorder_level: reorderLevel,
-          shortage,
-          cost_price: cost,
-          valuation: stock * cost,
-          is_reusable_jar: p.is_reusable_jar,
-          customer_holding_jars: isJarProduct ? totalCustomerHoldingJars : 0,
-          updated_at: balance?.updatedAt || new Date().toISOString(),
-        };
-      });
-
-      return { success: true, data: inventoryItems };
-    }
-
-    // Fast path: warehouseId already known, fetch products and balances simultaneously
     const [prodRes, balancesRes, custRes] = await Promise.all([
       supabase
         .from("products")
@@ -145,8 +31,10 @@ export async function getInventoryStockLevels(): Promise<ActionResponse<Inventor
         .order("name", { ascending: true }),
       supabase
         .from("inventory_balances")
-        .select("product_id, quantity_on_hand, quantity_reserved, updated_at")
-        .eq("warehouse_id", warehouseId),
+        .select(
+          "product_id, quantity_on_hand, quantity_reserved, updated_at, warehouse:warehouses!inner(is_default)"
+        )
+        .eq("warehouse.is_default", true),
       supabase
         .from("customers")
         .select("total_full_jars_holding, total_empty_jars_holding")
@@ -157,15 +45,28 @@ export async function getInventoryStockLevels(): Promise<ActionResponse<Inventor
       return { success: false, error: prodRes.error.message };
     }
 
+    if (balancesRes.error) {
+      return { success: false, error: balancesRes.error.message };
+    }
+
     let totalCustomerHoldingJars = 0;
     if (custRes && !custRes.error && Array.isArray(custRes.data)) {
       custRes.data.forEach((c) => {
-        totalCustomerHoldingJars += (Number(c.total_full_jars_holding || 0) + Number(c.total_empty_jars_holding || 0));
+        totalCustomerHoldingJars +=
+          Number(c.total_full_jars_holding || 0) +
+          Number(c.total_empty_jars_holding || 0);
       });
     }
 
+    interface BalanceRow {
+      product_id: string;
+      quantity_on_hand: number | string | null;
+      quantity_reserved: number | string | null;
+      updated_at: string;
+    }
+
     const balancesMap = new Map<string, { onHand: number; reserved: number; updatedAt: string }>();
-    (balancesRes.data || []).forEach((b) => {
+    ((balancesRes.data || []) as unknown as BalanceRow[]).forEach((b) => {
       balancesMap.set(b.product_id, {
         onHand: Number(b.quantity_on_hand || 0),
         reserved: Number(b.quantity_reserved || 0),

@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUserId } from "@/lib/auth/verify-user";
 import { ActionResponse } from "@/types/api.types";
 import {
   CompletePosSaleInput,
@@ -26,8 +27,8 @@ export async function completePosSale(
     const supabase = await createClient();
 
     // Verify cashier authentication
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
+    const userId = await getVerifiedUserId(supabase);
+    if (!userId) {
       return { success: false, error: "Authentication required to complete POS sales." };
     }
 
@@ -58,7 +59,7 @@ export async function completePosSale(
     const saleRecord: PosSaleRecord = {
       id: rpcResult.sale_id,
       receipt_number: rpcResult.receipt_number,
-      cashier_id: user.id,
+      cashier_id: userId,
       cashier_name: "Cashier",
       customer_name: validated.walk_in_name,
       items: validated.items,

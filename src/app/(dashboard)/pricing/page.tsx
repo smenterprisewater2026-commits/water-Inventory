@@ -46,6 +46,7 @@ import {
 import { CustomerRecord } from "@/modules/customers/customer.schema";
 import { ProductRecord } from "@/modules/products/product.schema";
 import { formatCurrency } from "@/lib/utils";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 
 // Module-level client cache for instant pricing navigation
 let cachedPricingState: {
@@ -83,6 +84,7 @@ export default function PricingPage() {
 
   // Filters & Pagination
   const [searchQuery, setSearchQuery] = React.useState("");
+  const debouncedSearchQuery = useDebouncedValue(searchQuery, 350);
   const [selectedCustomerId, setSelectedCustomerId] = React.useState<string>("");
   const [selectedProductId, setSelectedProductId] = React.useState<string>("");
   const [statusFilter, setStatusFilter] = React.useState<
@@ -116,7 +118,7 @@ export default function PricingPage() {
   // Load KPI metrics and agreements
   const loadData = React.useCallback(
     async (targetPage = page) => {
-      const cacheKey = `${selectedCustomerId}-${selectedProductId}-${statusFilter}-${searchQuery}-${targetPage}`;
+      const cacheKey = `${selectedCustomerId}-${selectedProductId}-${statusFilter}-${debouncedSearchQuery}-${targetPage}`;
       const hasMatchingCache = cachedPricingState && cachedPricingState.key === cacheKey;
 
       if (!hasMatchingCache) {
@@ -129,7 +131,7 @@ export default function PricingPage() {
             customerId: selectedCustomerId || undefined,
             productId: selectedProductId || undefined,
             status: statusFilter,
-            search: searchQuery.trim() || undefined,
+            search: debouncedSearchQuery.trim() || undefined,
             page: targetPage,
             pageSize: 15,
           }),
@@ -172,7 +174,7 @@ export default function PricingPage() {
         setIsLoading(false);
       }
     },
-    [selectedCustomerId, selectedProductId, statusFilter, searchQuery, page, addToast, kpis, customers, products]
+    [selectedCustomerId, selectedProductId, statusFilter, debouncedSearchQuery, page, addToast, kpis, customers, products]
   );
 
   // Load Customers & Products for dropdowns
@@ -196,7 +198,7 @@ export default function PricingPage() {
     loadData(1);
     setPage(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedCustomerId, selectedProductId, statusFilter, searchQuery]);
+  }, [selectedCustomerId, selectedProductId, statusFilter, debouncedSearchQuery]);
 
   // Selected product in Create Modal for comparison
   const selectedProductForAdd = React.useMemo(() => {

@@ -67,6 +67,8 @@ export default function DeliveriesPage() {
   const [refreshing, setRefreshing] = React.useState<boolean>(false);
   const [error, setError] = React.useState<string | null>(null);
   const [staffList, setStaffList] = React.useState<StaffRecord[]>([]);
+  const overviewInFlightKeyRef = React.useRef<string | null>(null);
+  const overviewRequestIdRef = React.useRef(0);
 
   // Expanded trip IDs for details
   const [expandedTrips, setExpandedTrips] = React.useState<Record<string, boolean>>({});
@@ -81,6 +83,12 @@ export default function DeliveriesPage() {
       const cacheKey = `${date}-${driverId || "ALL"}-${status || "ALL"}`;
       const hasMatchingCache = cachedDeliveriesState && cachedDeliveriesState.key === cacheKey;
 
+      if (!isRefresh && overviewInFlightKeyRef.current === cacheKey) {
+        return;
+      }
+      const requestId = ++overviewRequestIdRef.current;
+      overviewInFlightKeyRef.current = cacheKey;
+
       if (isRefresh) setRefreshing(true);
       else if (!hasMatchingCache) setLoading(true);
       setError(null);
@@ -91,6 +99,8 @@ export default function DeliveriesPage() {
           driverId: driverId || undefined,
           status: status || undefined,
         });
+
+        if (requestId !== overviewRequestIdRef.current) return;
 
         if (res.success && res.data) {
           setOverviewData(res.data);
@@ -108,40 +118,50 @@ export default function DeliveriesPage() {
           setError(res.error || "Failed to load delivery route overview.");
         }
       } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : "Error loading deliveries overview.";
-        setError(msg);
+        if (requestId === overviewRequestIdRef.current) {
+          const msg = err instanceof Error ? err.message : "Error loading deliveries overview.";
+          setError(msg);
+        }
       } finally {
-        setLoading(false);
-        setRefreshing(false);
+        if (requestId === overviewRequestIdRef.current) {
+          overviewInFlightKeyRef.current = null;
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     },
     []
   );
 
+  // Staff list is date/filter independent — load it once per page mount.
   React.useEffect(() => {
+    let cancelled = false;
     async function loadStaff() {
       const res = await getStaffMembers();
-      if (res.success && res.data) {
+      if (!cancelled && res.success && res.data) {
         setStaffList(res.data);
       }
     }
     loadStaff();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  React.useEffect(() => {
     fetchOverview(selectedDate, selectedDriver, selectedStatus);
   }, [fetchOverview, selectedDate, selectedDriver, selectedStatus]);
 
   const handleDateChange = (newDate: string) => {
     setSelectedDate(newDate);
-    fetchOverview(newDate, selectedDriver, selectedStatus);
   };
 
   const handleDriverChange = (driverId: string) => {
     setSelectedDriver(driverId);
-    fetchOverview(selectedDate, driverId, selectedStatus);
   };
 
   const handleStatusChange = (status: string) => {
     setSelectedStatus(status);
-    fetchOverview(selectedDate, selectedDriver, status);
   };
 
   const toggleTripExpand = (staffId: string) => {

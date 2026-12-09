@@ -236,6 +236,7 @@ describe("Dashboard Module & Section 12 Invariants", () => {
                     status: "PENDING",
                     delivery_date: "2026-11-06",
                     created_at: "2026-11-06T08:30:00Z",
+                    items: [{ quantity: 10, product: { cost_price: 40 } }], // COGS = 400
                   },
                 ],
                 error: null,
@@ -279,6 +280,7 @@ describe("Dashboard Module & Section 12 Invariants", () => {
                     total_amount: 236,
                     payment_method: "CASH",
                     created_at: "2026-11-06T11:00:00Z",
+                    items: [{ quantity: 2, product: { cost_price: 35 } }], // COGS = 70
                   },
                 ],
                 error: null,

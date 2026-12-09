@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUserId } from "@/lib/auth/verify-user";
 import { ActionResponse } from "@/types/api.types";
 import { formatErrorMessage } from "@/lib/utils";
 import {
@@ -122,8 +123,7 @@ export async function recordExpense(
         console.warn("RPC rpc_record_expense not found, falling back to direct table insertion:", error.message);
         const voucherNumber = `EXP-${validated.expense_date.replace(/-/g, "")}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
 
-        const { data: userResp } = await supabase.auth.getUser();
-        const userId = userResp?.user?.id || null;
+        const userId = await getVerifiedUserId(supabase);
 
         const { data: expData, error: expError } = await supabase
           .from("expenses")

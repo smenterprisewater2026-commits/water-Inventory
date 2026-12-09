@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import {
   getAccountingOverview,
   getChartOfAccountsBalances,
@@ -63,6 +64,7 @@ export default function AccountingPage() {
   const [transactions, setTransactions] = React.useState<LedgerTransactionItem[]>([]);
   const [totalCount, setTotalCount] = React.useState(0);
   const [searchQuery, setSearchQuery] = React.useState("");
+  const debouncedSearchQuery = useDebouncedValue(searchQuery, 350);
   const [filterAccount, setFilterAccount] = React.useState<string>("");
   const [filterRefType, setFilterRefType] = React.useState<string>("");
   const [journalLoading, setJournalLoading] = React.useState(false);
@@ -107,7 +109,7 @@ export default function AccountingPage() {
         period: selectedPeriod,
         accountCode: filterAccount || undefined,
         referenceType: filterRefType || undefined,
-        search: searchQuery.trim() || undefined,
+        search: debouncedSearchQuery.trim() || undefined,
         limit: 100,
       });
 
@@ -120,7 +122,7 @@ export default function AccountingPage() {
     } finally {
       setJournalLoading(false);
     }
-  }, [selectedPeriod, filterAccount, filterRefType, searchQuery]);
+  }, [selectedPeriod, filterAccount, filterRefType, debouncedSearchQuery]);
 
   // Initial and reactive loads
   React.useEffect(() => {

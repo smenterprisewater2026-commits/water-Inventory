@@ -4,8 +4,10 @@ import * as React from "react";
 import { Bell, AlertTriangle, CheckCircle2, Truck, RefreshCw, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
-import { getOrders } from "@/modules/orders/order.service";
-import { getInventoryStockLevels } from "@/modules/inventory/inventory.service";
+import {
+  getNotificationFeed,
+  type NotificationFeedData,
+} from "@/modules/dashboard/dashboard.service";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
 
 interface LiveNotification {
@@ -18,65 +20,124 @@ interface LiveNotification {
   unread: boolean;
 }
 
+const CACHE_KEY = "aquatrack_notifications_v1";
+const CACHE_TTL_MS = 60 * 1000;
+
+interface NotificationCache {
+  data: NotificationFeedData;
+  cachedAt: number;
+}
+
+function readCache(): NotificationCache | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as NotificationCache;
+    if (!parsed?.data || typeof parsed.cachedAt !== "number") return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeCache(data: NotificationFeedData) {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.setItem(CACHE_KEY, JSON.stringify({ data, cachedAt: Date.now() }));
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
+function mapFeedToNotifications(feed: NotificationFeedData): LiveNotification[] {
+  const items: LiveNotification[] = [];
+
+  feed.lowStock.forEach((p) => {
+    items.push({
+      id: `low-stock-${p.product_id}`,
+      title: `Low Stock Alert: ${p.name}`,
+      message: `Only ${p.available_stock} units left in central warehouse (reorder limit: ${p.reorder_level}).`,
+      time: "Live Status",
+      type: "warning",
+      href: "/inventory",
+      unread: true,
+    });
+  });
+
+  feed.recentOrders.forEach((o) => {
+    const isDelivered = o.status === "DELIVERED";
+    items.push({
+      id: `ord-${o.id}`,
+      title: isDelivered ? `Order #${o.order_number} Delivered` : `Order #${o.order_number} (${o.status})`,
+      message: `${o.customer_name} • ${formatCurrency(o.total_amount)} • Staff: ${o.assigned_staff_name || "Unassigned"}`,
+      time: o.created_at ? formatDateTime(o.created_at).split(",")[0] : "Recent",
+      type: isDelivered ? "success" : "order",
+      href: "/orders",
+      unread: !isDelivered,
+    });
+  });
+
+  return items;
+}
+
 export function NotificationsDropdown() {
   const [isOpen, setIsOpen] = React.useState(false);
   const [notifications, setNotifications] = React.useState<LiveNotification[]>([]);
   const [isLoading, setIsLoading] = React.useState(false);
   const dropdownRef = React.useRef<HTMLDivElement>(null);
+  const lastFetchRef = React.useRef<number>(0);
+  const inFlightRef = React.useRef(false);
 
-  const loadLiveNotifications = React.useCallback(async () => {
+  const loadLiveNotifications = React.useCallback(async (force = false) => {
+    if (inFlightRef.current) return;
+    if (!force && Date.now() - lastFetchRef.current < CACHE_TTL_MS) return;
+
+    inFlightRef.current = true;
     setIsLoading(true);
     try {
-      const [ordersRes, invRes] = await Promise.all([
-        getOrders(),
-        getInventoryStockLevels(),
-      ]);
-
-      const items: LiveNotification[] = [];
-
-      // Check low stock products
-      if (invRes.success && invRes.data) {
-        const lowStock = invRes.data.filter((i) => i.available_stock <= i.reorder_level);
-        lowStock.forEach((p) => {
-          items.push({
-            id: `low-stock-${p.product_id}`,
-            title: `Low Stock Alert: ${p.name}`,
-            message: `Only ${p.available_stock} units left in central warehouse (reorder limit: ${p.reorder_level}).`,
-            time: "Live Status",
-            type: "warning",
-            href: "/inventory",
-            unread: true,
-          });
-        });
+      const res = await getNotificationFeed();
+      if (res.success && res.data) {
+        setNotifications(mapFeedToNotifications(res.data));
+        lastFetchRef.current = Date.now();
+        writeCache(res.data);
       }
-
-      // Check recent orders & delivery activity
-      if (ordersRes.success && ordersRes.data) {
-        const recentOrders = ordersRes.data.slice(0, 6);
-        recentOrders.forEach((o) => {
-          const isDelivered = o.status === "DELIVERED";
-          items.push({
-            id: `ord-${o.id}`,
-            title: isDelivered ? `Order #${o.order_number} Delivered` : `Order #${o.order_number} (${o.status})`,
-            message: `${o.customer_name || "Customer"} • ${formatCurrency(o.total_amount)} • Staff: ${o.assigned_staff_name || "Unassigned"}`,
-            time: o.created_at ? formatDateTime(o.created_at).split(",")[0] : "Recent",
-            type: isDelivered ? "success" : "order",
-            href: "/orders",
-            unread: !isDelivered,
-          });
-        });
-      }
-
-      setNotifications(items);
     } catch {
-      // Fallback
+      // Keep cached notifications on transient failures.
     } finally {
+      inFlightRef.current = false;
       setIsLoading(false);
     }
   }, []);
 
+  // Hydrate cached alerts after mount, then preload once the shell is idle
+  // instead of blocking the initial paint with order/inventory queries.
   React.useEffect(() => {
-    loadLiveNotifications();
+    const cached = readCache();
+    if (cached) {
+      setNotifications(mapFeedToNotifications(cached.data));
+      lastFetchRef.current = cached.cachedAt;
+    }
+
+    let idleHandle: number | undefined;
+    let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+
+    const schedule = () => {
+      void loadLiveNotifications(false);
+    };
+
+    if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+      idleHandle = window.requestIdleCallback(schedule, { timeout: 2500 });
+    } else {
+      timeoutHandle = setTimeout(schedule, 2000);
+    }
+
+    return () => {
+      if (idleHandle !== undefined && "cancelIdleCallback" in window) {
+        window.cancelIdleCallback(idleHandle);
+      }
+      if (timeoutHandle) clearTimeout(timeoutHandle);
+    };
   }, [loadLiveNotifications]);
 
   const unreadCount = notifications.filter((n) => n.unread).length;
@@ -99,8 +160,9 @@ export function NotificationsDropdown() {
     <div className="relative" ref={dropdownRef}>
       <button
         onClick={() => {
-          setIsOpen(!isOpen);
-          if (!isOpen) loadLiveNotifications();
+          const nextOpen = !isOpen;
+          setIsOpen(nextOpen);
+          if (nextOpen) void loadLiveNotifications(false);
         }}
         className="relative flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus-visible:outline-hidden touch-manipulation cursor-pointer border border-border/80"
         aria-label="View system notifications"
@@ -135,7 +197,7 @@ export function NotificationsDropdown() {
                 </button>
               )}
               <button
-                onClick={loadLiveNotifications}
+                onClick={() => void loadLiveNotifications(true)}
                 className="p-1 rounded text-muted-foreground hover:text-foreground cursor-pointer"
                 title="Refresh notifications"
               >
@@ -148,7 +210,7 @@ export function NotificationsDropdown() {
             {notifications.length === 0 ? (
               <div className="py-10 text-center text-xs text-muted-foreground">
                 <CheckCircle2 className="h-7 w-7 text-emerald-500/60 mx-auto mb-2" />
-                No active notifications or alerts.
+                {isLoading ? "Loading live activity..." : "No active notifications or alerts."}
               </div>
             ) : (
               notifications.map((item) => (

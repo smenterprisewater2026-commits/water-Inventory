@@ -79,7 +79,7 @@ export async function getDashboardSummary(
       // 4B. Orders within the selected period (by delivery_date or created_at)
       supabase
         .from("orders")
-        .select("id, order_number, customer_id, customer:customers(contact_name, business_name), subtotal, tax_total, total_amount, status, delivery_date, created_at")
+        .select("id, order_number, customer_id, customer:customers(contact_name, business_name), subtotal, tax_total, total_amount, status, delivery_date, created_at, items:order_items(quantity, product:products(cost_price))")
         .or(`and(delivery_date.gte.${startDate},delivery_date.lte.${endDate}),and(created_at.gte.${startIso},created_at.lte.${endIso})`),
 
       // 5. Delivery Stops in selected period
@@ -92,7 +92,7 @@ export async function getDashboardSummary(
       // 6. POS Sales in selected period
       supabase
         .from("pos_sales")
-        .select("id, receipt_number, subtotal, tax_total, total_amount, payment_method, created_at")
+        .select("id, receipt_number, subtotal, tax_total, total_amount, payment_method, created_at, items:pos_sale_items(quantity, product:products(cost_price))")
         .gte("created_at", startIso)
         .lte("created_at", endIso),
 
@@ -204,14 +204,26 @@ export async function getDashboardSummary(
     let orderCount = 0;
     let orderRevenue = 0;
     let orderSubtotalNet = 0;
-    const periodOrderIds: string[] = [];
+    let costOfGoodsSold = 0;
+
+    interface ItemCost {
+      quantity: number | string;
+      product?: { cost_price: number | string } | null;
+    }
 
     (periodOrders || []).forEach((ord) => {
       if (ord.status !== "CANCELLED") {
         orderCount++;
         orderRevenue += Number(ord.total_amount || 0);
         orderSubtotalNet += Number(ord.subtotal || 0);
-        periodOrderIds.push(ord.id);
+
+        // COGS is embedded in the same period query, avoiding a second
+        // cross-region round trip.
+        const items = (ord.items || []) as unknown as ItemCost[];
+        items.forEach((it) => {
+          costOfGoodsSold +=
+            Number(it.quantity || 0) * Number(it.product?.cost_price || 0);
+        });
       }
     });
 
@@ -233,17 +245,21 @@ export async function getDashboardSummary(
     let posSubtotalNet = 0;
     let posCash = 0;
     let posUpi = 0;
-    const posSaleIds: string[] = [];
 
     (posSales || []).forEach((pos) => {
       posSalesCount++;
       const tot = Number(pos.total_amount || 0);
       posSalesTotal += tot;
       posSubtotalNet += Number(pos.subtotal || 0);
-      posSaleIds.push(pos.id);
 
       if (pos.payment_method === "CASH") posCash += tot;
       else if (pos.payment_method === "UPI") posUpi += tot;
+
+      const items = (pos.items || []) as unknown as ItemCost[];
+      items.forEach((it) => {
+        costOfGoodsSold +=
+          Number(it.quantity || 0) * Number(it.product?.cost_price || 0);
+      });
     });
 
     let customerPayCash = 0;
@@ -265,41 +281,8 @@ export async function getDashboardSummary(
       expensesTotal += Number(e.amount || 0);
     });
 
-    // 9. Cost of Goods Sold (COGS) Calculation for true dual-entry Gross & Net Profit
-    let costOfGoodsSold = 0;
-
-    // Fetch items for COGS in parallel
-    const [orderItemsRes, posItemsRes] = await Promise.all([
-      periodOrderIds.length > 0
-        ? supabase
-            .from("order_items")
-            .select("quantity, product:products(cost_price)")
-            .in("order_id", periodOrderIds)
-        : Promise.resolve({ data: [] }),
-      posSaleIds.length > 0
-        ? supabase
-            .from("pos_sale_items")
-            .select("quantity, product:products(cost_price)")
-            .in("sale_id", posSaleIds)
-        : Promise.resolve({ data: [] }),
-    ]);
-
-    interface ItemCost {
-      quantity: number | string;
-      product?: { cost_price: number | string } | null;
-    }
-
-    ((orderItemsRes.data || []) as unknown as ItemCost[]).forEach((it) => {
-      const qty = Number(it.quantity || 0);
-      const cost = Number(it.product?.cost_price || 0);
-      costOfGoodsSold += qty * cost;
-    });
-
-    ((posItemsRes.data || []) as unknown as ItemCost[]).forEach((it) => {
-      const qty = Number(it.quantity || 0);
-      const cost = Number(it.product?.cost_price || 0);
-      costOfGoodsSold += qty * cost;
-    });
+    // 9. Cost of Goods Sold (COGS) was accumulated directly from the embedded
+    // order/POS item rows above — no additional network round trip required.
 
     const salesRevenue = orderSubtotalNet + posSubtotalNet;
     const grossProfit = salesRevenue - costOfGoodsSold;
@@ -612,6 +595,147 @@ export async function getDashboardSummary(
     };
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Failed to load dashboard metrics.";
+    return { success: false, error: message };
+  }
+}
+
+export interface NotificationFeedOrder {
+  id: string;
+  order_number: string;
+  status: string;
+  total_amount: number;
+  created_at: string;
+  customer_name: string;
+  assigned_staff_name: string | null;
+}
+
+export interface NotificationFeedLowStock {
+  product_id: string;
+  name: string;
+  available_stock: number;
+  reorder_level: number;
+}
+
+export interface NotificationFeedData {
+  lowStock: NotificationFeedLowStock[];
+  recentOrders: NotificationFeedOrder[];
+}
+
+/**
+ * Lightweight feed for the topbar notification bell.
+ * Loads only the columns needed for alerts instead of full order graphs and
+ * the entire inventory catalogue. Returns in a single parallel batch.
+ */
+export async function getNotificationFeed(): Promise<ActionResponse<NotificationFeedData>> {
+  try {
+    const supabase = await createClient();
+
+    const [productsRes, balancesRes, ordersRes] = await Promise.all([
+      supabase
+        .from("products")
+        .select("id, name, reorder_level")
+        .eq("is_active", true),
+      supabase
+        .from("inventory_balances")
+        .select(
+          "product_id, quantity_on_hand, quantity_reserved, warehouse:warehouses!inner(is_default)"
+        )
+        .eq("warehouse.is_default", true),
+      supabase
+        .from("orders")
+        .select(
+          "id, order_number, status, total_amount, created_at, customer:customers(contact_name, business_name), assigned_staff:profiles!orders_assigned_staff_id_fkey(full_name)"
+        )
+        .order("created_at", { ascending: false })
+        .limit(6),
+    ]);
+
+    if (productsRes.error) {
+      return { success: false, error: productsRes.error.message };
+    }
+    if (balancesRes.error || ordersRes.error) {
+      return {
+        success: false,
+        error:
+          balancesRes.error?.message ||
+          ordersRes.error?.message ||
+          "Failed to load notification feed.",
+      };
+    }
+
+    interface BalanceRow {
+      product_id: string;
+      quantity_on_hand: number | string | null;
+      quantity_reserved: number | string | null;
+    }
+
+    const availableByProduct = new Map<string, number>();
+    ((balancesRes.data || []) as unknown as BalanceRow[]).forEach((b) => {
+      availableByProduct.set(
+        b.product_id,
+        Math.max(
+          0,
+          Number(b.quantity_on_hand || 0) - Number(b.quantity_reserved || 0)
+        )
+      );
+    });
+
+    const lowStock: NotificationFeedLowStock[] = (productsRes.data || [])
+      .map((p) => {
+        const reorder = p.reorder_level != null ? Number(p.reorder_level) : 50;
+        const available = availableByProduct.get(p.id) ?? 0;
+        return {
+          product_id: p.id,
+          name: p.name,
+          available_stock: available,
+          reorder_level: reorder,
+        };
+      })
+      .filter((p) => p.available_stock <= p.reorder_level)
+      .sort(
+        (a, b) =>
+          a.available_stock - a.reorder_level - (b.available_stock - b.reorder_level)
+      )
+      .slice(0, 8);
+
+    interface OrderRow {
+      id: string;
+      order_number: string;
+      status: string;
+      total_amount: number | string | null;
+      created_at: string;
+      customer?:
+        | { contact_name?: string; business_name?: string | null }
+        | Array<{ contact_name?: string; business_name?: string | null }>
+        | null;
+      assigned_staff?:
+        | { full_name?: string }
+        | Array<{ full_name?: string }>
+        | null;
+    }
+
+    const recentOrders: NotificationFeedOrder[] = (
+      (ordersRes.data || []) as unknown as OrderRow[]
+    ).map((o) => {
+      const customer = Array.isArray(o.customer) ? o.customer[0] : o.customer;
+      const staff = Array.isArray(o.assigned_staff)
+        ? o.assigned_staff[0]
+        : o.assigned_staff;
+
+      return {
+        id: o.id,
+        order_number: o.order_number,
+        status: o.status,
+        total_amount: Number(o.total_amount || 0),
+        created_at: o.created_at,
+        customer_name: customer?.business_name || customer?.contact_name || "Customer",
+        assigned_staff_name: staff?.full_name || null,
+      };
+    });
+
+    return { success: true, data: { lowStock, recentOrders } };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Failed to load notification feed.";
     return { success: false, error: message };
   }
 }
