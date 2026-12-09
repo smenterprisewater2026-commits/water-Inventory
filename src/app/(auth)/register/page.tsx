@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { Droplets, ShieldCheck, Eye, EyeOff } from "lucide-react";
-import { createFirstOwnerAccount } from "@/modules/staff/staff.service";
 import { createClient } from "@/lib/supabase/client";
 
 export default function RegisterPage() {
@@ -31,27 +30,34 @@ export default function RegisterPage() {
 
     setIsSubmitting(true);
     try {
-      const result = await createFirstOwnerAccount({
-        full_name: fullName.trim(),
-        phone: phone.trim(),
-        email: email.trim(),
+      const supabase = createClient();
+      const normalizedEmail = email.trim().toLowerCase();
+
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email: normalizedEmail,
         password,
+        options: {
+          data: {
+            role: "owner",
+            full_name: fullName.trim(),
+            phone: phone.trim(),
+          },
+          emailRedirectTo: `${window.location.origin}/login`,
+        },
       });
 
-      if (!result.success) {
-        setErrorMessage(result.error || "Could not create the owner account.");
+      if (signUpError) {
+        setErrorMessage(signUpError.message);
         return;
       }
 
-      const supabase = createClient();
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: email.trim().toLowerCase(),
-        password,
-      });
+      if (!data.user) {
+        setErrorMessage("Unable to create the owner account.");
+        return;
+      }
 
-      if (signInError) {
-        setErrorMessage("Owner created. Please sign in from the login page.");
-        router.replace("/login");
+      if (!data.session) {
+        setErrorMessage("Owner account created. Please confirm the email, then sign in.");
         return;
       }
 
