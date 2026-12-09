@@ -9,7 +9,7 @@
 -- 1. Deactivate old/clutter products
 UPDATE public.products 
 SET is_active = false 
-WHERE sku NOT IN ('JAR-20L', 'BOT-500ML', 'BOT-1L');
+WHERE sku NOT IN ('JAR-20L', 'BOT-500ML', 'BOT-1L', 'BOT-2L');
 
 -- 2. Update 20L Packaged Water Jar
 INSERT INTO public.products (
@@ -83,11 +83,37 @@ SET name = EXCLUDED.name,
     cost_price = 12.00,
     is_active = true;
 
--- 5. Seed stock in central warehouse
+-- 5. Upsert ₹35 product (2L)
+INSERT INTO public.products (
+    id, name, sku, category, is_reusable_jar, default_sale_price, cost_price, hsn_code, gst_rate, cgst_rate, sgst_rate, igst_rate, is_active
+) VALUES (
+    'a3000000-0000-0000-0000-000000000030',
+    '2L Packaged Water Bottle (₹35)',
+    'BOT-2L',
+    'PACKAGED_WATER',
+    false,
+    35.00,
+    20.00,
+    '22011010',
+    18.00,
+    9.00,
+    9.00,
+    0.00,
+    true
+) ON CONFLICT (sku) DO UPDATE
+SET name = EXCLUDED.name,
+    category = EXCLUDED.category,
+    is_reusable_jar = false,
+    default_sale_price = 35.00,
+    cost_price = 20.00,
+    is_active = true;
+
+-- 6. Seed stock in central warehouse
 INSERT INTO public.inventory_balances (warehouse_id, product_id, quantity_on_hand, quantity_reserved)
-SELECT '4523e58e-9a30-47a5-a698-3181f182468e', p.id, 200, 0
+SELECT '4523e58e-9a30-47a5-a698-3181f182468e', p.id,
+       CASE WHEN p.sku = 'JAR-20L' THEN 200 ELSE 100 END, 0
 FROM public.products p
-WHERE p.sku IN ('JAR-20L', 'BOT-500ML', 'BOT-1L')
+WHERE p.sku IN ('JAR-20L', 'BOT-500ML', 'BOT-1L', 'BOT-2L')
 ON CONFLICT (warehouse_id, product_id) DO UPDATE
-SET quantity_on_hand = GREATEST(public.inventory_balances.quantity_on_hand, 100);
+SET quantity_on_hand = GREATEST(public.inventory_balances.quantity_on_hand, EXCLUDED.quantity_on_hand);
 

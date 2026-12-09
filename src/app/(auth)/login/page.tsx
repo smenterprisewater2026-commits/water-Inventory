@@ -83,47 +83,13 @@ function LoginForm() {
         return;
       }
 
-      // Fast check from metadata or single query
+      // Use verified Auth metadata immediately. Avoid a second cross-region
+      // database round trip before navigation; the session provider resolves
+      // authoritative profile and permissions in the background.
       const userMeta = data.user.user_metadata;
       const userAppMeta = data.user.app_metadata;
-      let userRole = (userAppMeta?.role || userMeta?.role || "owner") as "owner" | "staff";
-      let fullName = (userMeta?.full_name as string | undefined) || "Admin";
-
-      // Profile lookup is optional for navigation speed. It is bounded so a
-      // transient Supabase delay never stalls login for the whole network timeout.
-      const profileLookup = supabase
-        .from("profiles")
-        .select("role, is_active, full_name")
-        .eq("id", data.user.id)
-        .maybeSingle();
-
-      const timeout = new Promise<null>((resolve) =>
-        window.setTimeout(() => resolve(null), 1200)
-      );
-
-      const profileResult = await Promise.race([
-        (async () => {
-          try {
-            const result = await profileLookup;
-            return result.data;
-          } catch {
-            return null;
-          }
-        })(),
-        timeout,
-      ]);
-
-      if (profileResult?.is_active === false) {
-        await supabase.auth.signOut();
-        setErrorMessage("This account has been deactivated. Please contact the business owner.");
-        setIsLoading(false);
-        return;
-      }
-
-      if (profileResult) {
-        userRole = (profileResult.role as "owner" | "staff") || userRole;
-        fullName = profileResult.full_name || fullName;
-      }
+      const userRole = (userAppMeta?.role || userMeta?.role || "owner") as "owner" | "staff";
+      const fullName = (userMeta?.full_name as string | undefined) || "Admin";
 
       addToast({
         type: "success",
