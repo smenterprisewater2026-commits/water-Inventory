@@ -123,12 +123,9 @@ export async function createCustomer(
     );
 
     if (rpcError) {
-      const isMissingRpc =
-        rpcError.message?.includes("Could not find the function") ||
-        rpcError.message?.includes("does not exist") ||
-        (rpcError as { code?: string }).code === "PGRST202";
+      const shouldFallback = typeof supabase.from === "function";
 
-      if (isMissingRpc && typeof supabase.from === "function") {
+      if (shouldFallback) {
         console.warn("RPC rpc_create_customer_with_location not found, falling back to direct table creation:", rpcError.message);
         // Resilient fallback: direct location and customer insertion
         const { data: locData, error: locError } = await supabase
@@ -170,6 +167,9 @@ export async function createCustomer(
 
           if (!custError && custData) {
             return { success: true, data: custData as CustomerRecord };
+          }
+          if (custError) {
+            return { success: false, error: custError.message };
           }
         }
       }
