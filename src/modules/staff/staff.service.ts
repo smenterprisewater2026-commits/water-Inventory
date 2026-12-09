@@ -402,7 +402,10 @@ export async function createFirstOwnerAccount(
       .limit(1);
 
     if (ownerError) {
-      return { success: false, error: "Unable to verify initial setup state." };
+      return {
+        success: false,
+        error: `Unable to verify initial setup state: ${ownerError.message || "database access denied"}. Ensure SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY is configured in Vercel.`,
+      };
     }
     if (owners && owners.length > 0) {
       return { success: false, error: "An owner account already exists. Use the login or password reset flow." };

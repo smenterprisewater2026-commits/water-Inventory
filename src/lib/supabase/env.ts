@@ -16,6 +16,7 @@ export type PublicEnv = z.infer<typeof publicEnvSchema>;
 export const serverEnvSchema = publicEnvSchema.extend({
   SUPABASE_URL: z.string().url("Valid Supabase URL required").optional(),
   SUPABASE_SECRET_KEY: z.string().min(20, "Valid Supabase Secret Key required").optional(),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().min(20, "Valid Supabase Service Role Key required").optional(),
   DATABASE_URL: z.string().min(10, "Valid PostgreSQL DATABASE_URL required").optional(),
 });
 
@@ -56,6 +57,7 @@ export function getServerEnv() {
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: publicEnv.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     SUPABASE_URL: process.env.SUPABASE_URL || publicEnv.NEXT_PUBLIC_SUPABASE_URL,
     SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
+    SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
     DATABASE_URL: process.env.DATABASE_URL,
   });
 
@@ -65,9 +67,11 @@ export function getServerEnv() {
       : process.env.SUPABASE_URL || publicEnv.NEXT_PUBLIC_SUPABASE_URL;
 
   const supabaseSecretKey =
-    parsed.success && parsed.data.SUPABASE_SECRET_KEY
+    (parsed.success && parsed.data.SUPABASE_SECRET_KEY)
       ? parsed.data.SUPABASE_SECRET_KEY
-      : process.env.SUPABASE_SECRET_KEY || "";
+      : (parsed.success && parsed.data.SUPABASE_SERVICE_ROLE_KEY)
+        ? parsed.data.SUPABASE_SERVICE_ROLE_KEY
+        : process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 
   const databaseUrl =
     parsed.success && parsed.data.DATABASE_URL
@@ -79,6 +83,6 @@ export function getServerEnv() {
     SUPABASE_URL: supabaseUrl,
     SUPABASE_SECRET_KEY: supabaseSecretKey,
     DATABASE_URL: databaseUrl,
-    isServerConfigured: Boolean(process.env.SUPABASE_SECRET_KEY && process.env.DATABASE_URL),
+    isServerConfigured: Boolean(supabaseSecretKey && supabaseUrl),
   };
 }

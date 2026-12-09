@@ -1,5 +1,6 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
+import { createClient as createSupabaseJsClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { getServerEnv } from "./env";
 
@@ -44,16 +45,11 @@ export function createAdminClient() {
     throw new Error("SUPABASE_SECRET_KEY is not configured on the server.");
   }
 
-  return createServerClient(
-    env.SUPABASE_URL,
-    env.SUPABASE_SECRET_KEY,
-    {
-      cookies: {
-        getAll() {
-          return [];
-        },
-        setAll() {},
-      },
-    }
-  );
+  return createSupabaseJsClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  });
 }
