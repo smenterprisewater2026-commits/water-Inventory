@@ -85,25 +85,44 @@ function LoginForm() {
 
       // Fast check from metadata or single query
       const userMeta = data.user.user_metadata;
-      let userRole = userMeta?.role || "owner";
-      let fullName = userMeta?.full_name || "Admin";
+      const userAppMeta = data.user.app_metadata;
+      let userRole = (userAppMeta?.role || userMeta?.role || "owner") as "owner" | "staff";
+      let fullName = (userMeta?.full_name as string | undefined) || "Admin";
 
-      // Verify active user profile from database in background/parallel
-      const { data: profile } = await supabase
+      // Profile lookup is optional for navigation speed. It is bounded so a
+      // transient Supabase delay never stalls login for the whole network timeout.
+      const profileLookup = supabase
         .from("profiles")
         .select("role, is_active, full_name")
         .eq("id", data.user.id)
         .maybeSingle();
 
-      if (profile) {
-        if (!profile.is_active) {
-          await supabase.auth.signOut();
-          setErrorMessage("This account has been deactivated. Please contact the business owner.");
-          setIsLoading(false);
-          return;
-        }
-        userRole = profile.role || userRole;
-        fullName = profile.full_name || fullName;
+      const timeout = new Promise<null>((resolve) =>
+        window.setTimeout(() => resolve(null), 1200)
+      );
+
+      const profileResult = await Promise.race([
+        (async () => {
+          try {
+            const result = await profileLookup;
+            return result.data;
+          } catch {
+            return null;
+          }
+        })(),
+        timeout,
+      ]);
+
+      if (profileResult?.is_active === false) {
+        await supabase.auth.signOut();
+        setErrorMessage("This account has been deactivated. Please contact the business owner.");
+        setIsLoading(false);
+        return;
+      }
+
+      if (profileResult) {
+        userRole = (profileResult.role as "owner" | "staff") || userRole;
+        fullName = profileResult.full_name || fullName;
       }
 
       addToast({

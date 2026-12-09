@@ -5,8 +5,8 @@
 @layer base {
   :root {
     /* Soft cool slate background for high card contrast */
-    --background: 215 28% 95%;
-    --foreground: 222 47% 11%;
+    --background: 210 30% 97%;
+    --foreground: 222 52% 10%;
 
     --card: 0 0% 100%;
     --card-foreground: 222 47% 11%;
@@ -22,7 +22,7 @@
     --secondary-foreground: 200 95% 24%;
 
     --muted: 214 25% 91%;
-    --muted-foreground: 215.4 16.3% 42%;
+    --muted-foreground: 215 22% 34%;
 
     --accent: 199 89% 92%;
     --accent-foreground: 200 95% 24%;
@@ -30,8 +30,8 @@
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 214.3 28% 88%;
-    --input: 214.3 28% 88%;
+    --border: 214 26% 82%;
+    --input: 214 26% 82%;
     --ring: 199 89% 44%;
 
     --radius: 0.75rem;
@@ -124,3 +124,38 @@
     scroll-behavior: auto !important;
   }
 }
+
+:root:not(.dark) body {
+    background-image:
+      radial-gradient(circle at 100% 0%, hsl(var(--primary) / 0.045), transparent 24rem),
+      linear-gradient(180deg, hsl(210 30% 99%) 0%, hsl(var(--background)) 100%);
+  }
+
+  :root:not(.dark) input,
+  :root:not(.dark) textarea,
+  :root:not(.dark) select {
+    color: hsl(var(--foreground));
+  }
+
+  :root:not(.dark) input::placeholder,
+  :root:not(.dark) textarea::placeholder {
+    color: hsl(215 18% 48%);
+  }
+
+  :root:not(.dark) .text-muted-foreground {
+    color: hsl(215 22% 34%) !important;
+  }
+
+  :root:not(.dark) .text-slate-300,
+  :root:not(.dark) .text-slate-400,
+  :root:not(.dark) .text-slate-500 {
+    color: hsl(215 22% 38%) !important;
+  }
+
+  :root:not(.dark) .bg-card {
+    box-shadow: 0 1px 2px hsl(222 47% 11% / 0.025);
+  }
+
+  :root:not(.dark) table thead {
+    color: hsl(215 28% 27%);
+  }
