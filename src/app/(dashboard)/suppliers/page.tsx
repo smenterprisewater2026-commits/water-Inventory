@@ -199,7 +199,7 @@ export default function SuppliersPage() {
       setPaymentTermsDays("15");
       setIsAddModalOpen(false);
 
-      await loadData(true);
+      void loadData(true);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to create supplier.";
       addToast({

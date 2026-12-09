@@ -18,10 +18,10 @@ import {
   User,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { createClient } from "@/lib/supabase/client";
 import { useToast } from "@/components/ui/Toast";
 import { useAppSession } from "@/components/providers/AppSessionProvider";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { signOutAndReplaceLogin } from "@/lib/auth/logout";
 
 interface MoreSheetProps {
   isOpen: boolean;
@@ -166,20 +166,12 @@ export function MoreSheet({ isOpen, onClose }: MoreSheetProps) {
 
   const handleLogout = async () => {
     onClose();
-    try {
-      const supabase = createClient();
-      await supabase.auth.signOut();
-    } catch {
-      // Fallback
-    }
-
     addToast({
       type: "info",
       title: "Signed Out",
       message: "You have been logged out of your session.",
     });
-    router.push("/login");
-    router.refresh();
+    await signOutAndReplaceLogin(router);
   };
 
   // Filter items based on search and permissions

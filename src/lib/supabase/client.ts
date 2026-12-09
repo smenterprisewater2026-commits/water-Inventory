@@ -12,10 +12,30 @@ export function createClient() {
   if (browserClient) return browserClient;
 
   const env = getPublicEnv();
-  
+
   browserClient = createBrowserClient(
     env.NEXT_PUBLIC_SUPABASE_URL,
-    env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+    env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+    {
+      global: {
+        fetch: (input: RequestInfo | URL, init?: RequestInit) => {
+          const controller = new AbortController();
+          const timeoutId = window.setTimeout(() => controller.abort(), 12_000);
+          const onCallerAbort = () => controller.abort();
+
+          init?.signal?.addEventListener("abort", onCallerAbort, { once: true });
+          if (init?.signal?.aborted) onCallerAbort();
+
+          return fetch(input, {
+            ...init,
+            signal: controller.signal,
+          }).finally(() => {
+            window.clearTimeout(timeoutId);
+            init?.signal?.removeEventListener("abort", onCallerAbort);
+          });
+        },
+      },
+    }
   );
 
   return browserClient;

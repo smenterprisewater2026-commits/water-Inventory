@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { getBusinessSettings } from "@/modules/settings/business-settings.service";
 import { createClient } from "@/lib/supabase/client";
 import { useToast } from "@/components/ui/Toast";
+import { signOutAndReplaceLogin } from "@/lib/auth/logout";
 
 interface MobileNavProps {
   isOpen: boolean;
@@ -98,20 +99,12 @@ export function MobileNav({ isOpen, onClose }: MobileNavProps) {
 
   const handleLogout = async () => {
     onClose();
-    try {
-      const supabase = createClient();
-      await supabase.auth.signOut();
-    } catch {
-      // Fallback
-    }
-
     addToast({
       type: "info",
       title: "Signed Out",
       message: "You have been logged out of your session.",
     });
-    router.push("/login");
-    router.refresh();
+    await signOutAndReplaceLogin(router);
   };
 
   if (!isOpen) return null;

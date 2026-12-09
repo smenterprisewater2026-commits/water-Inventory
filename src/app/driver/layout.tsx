@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Truck, LogOut, Wifi } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { useToast } from "@/components/ui/Toast";
+import { signOutAndReplaceLogin } from "@/lib/auth/logout";
 
 export default function DriverLayout({
   children,
@@ -20,7 +21,7 @@ export default function DriverLayout({
       title: "Driver Shift Logged Out",
       message: "Driver session ended. Make sure trip cash float is handed over.",
     });
-    router.push("/login");
+    void signOutAndReplaceLogin(router);
   };
 
   return (

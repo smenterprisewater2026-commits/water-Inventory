@@ -436,7 +436,7 @@ export default function PurchasesPage() {
       });
 
       setIsCreateModalOpen(false);
-      await loadData();
+      void loadData();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "PO creation failed.";
       addToast({

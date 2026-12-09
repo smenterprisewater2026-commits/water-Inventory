@@ -56,7 +56,7 @@ export default function ResetPasswordPage() {
       });
 
       setTimeout(() => {
-        router.push("/login");
+        router.replace("/login");
       }, 2000);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to reset password.";

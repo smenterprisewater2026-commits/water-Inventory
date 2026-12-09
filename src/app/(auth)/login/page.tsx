@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/Card";
@@ -20,6 +20,7 @@ interface ActiveStaffOption {
 
 function LoginForm() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const redirectPath = searchParams.get("redirect");
   const { addToast } = useToast();
 
@@ -112,7 +113,7 @@ function LoginForm() {
       });
 
       const destination = userRole === "staff" ? "/staff-portal" : (redirectPath || "/dashboard");
-      window.location.href = destination;
+      router.replace(destination);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "An unexpected login error occurred.";
       setErrorMessage(msg);
@@ -166,7 +167,7 @@ function LoginForm() {
         message: `Signed in as ${staffName}. Loading your delivery sheet...`,
       });
 
-      window.location.href = "/staff-portal";
+      router.replace("/staff-portal");
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Staff login failed.";
       setErrorMessage(msg);

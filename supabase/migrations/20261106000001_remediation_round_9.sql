@@ -190,6 +190,7 @@ DECLARE
     v_matched_order_item RECORD;
     v_inv_bal RECORD;
     v_parsed_item RECORD;
+    v_elem RECORD;
     v_reusable_jars_delivered INT := 0;
     v_is_jar BOOLEAN;
 BEGIN
@@ -337,29 +338,29 @@ BEGIN
 
         IF pg_catalog.jsonb_array_length(p_items) > 0 THEN
             -- Validate presence, format, and non-negativity of each element in p_items
-            FOR elem IN SELECT * FROM pg_catalog.jsonb_array_elements(p_items)
+            FOR v_elem IN SELECT * FROM pg_catalog.jsonb_array_elements(p_items)
             LOOP
-                IF elem->>'product_id' IS NULL OR (elem->>'product_id') = '' THEN
+                IF v_elem->>'product_id' IS NULL OR (v_elem->>'product_id') = '' THEN
                     RAISE EXCEPTION 'Missing product_id in delivery items payload.';
                 END IF;
 
-                IF (elem->>'product_id') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
-                    RAISE EXCEPTION 'Malformed product_id in delivery items payload: %', elem->>'product_id';
+                IF (v_elem->>'product_id') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
+                    RAISE EXCEPTION 'Malformed product_id in delivery items payload: %', v_elem->>'product_id';
                 END IF;
 
-                IF elem->>'quantity_delivered' IS NULL OR (elem->>'quantity_delivered') = '' THEN
-                    RAISE EXCEPTION 'Missing quantity_delivered for product % in delivery items payload.', elem->>'product_id';
+                IF v_elem->>'quantity_delivered' IS NULL OR (v_elem->>'quantity_delivered') = '' THEN
+                    RAISE EXCEPTION 'Missing quantity_delivered for product % in delivery items payload.', v_elem->>'product_id';
                 END IF;
 
-                IF (elem->>'quantity_delivered') !~ '^\d+$' THEN
-                    RAISE EXCEPTION 'Invalid quantity_delivered for product %: % (must be a non-negative integer).', elem->>'product_id', elem->>'quantity_delivered';
+                IF (v_elem->>'quantity_delivered') !~ '^\d+$' THEN
+                    RAISE EXCEPTION 'Invalid quantity_delivered for product %: % (must be a non-negative integer).', v_elem->>'product_id', v_elem->>'quantity_delivered';
                 END IF;
             END LOOP;
 
             -- Check for duplicate product IDs in items payload
-            SELECT COUNT(*), COUNT(DISTINCT (elem->>'product_id'))
+            SELECT COUNT(*), COUNT(DISTINCT (v_elem->>'product_id'))
             INTO v_items_total_count, v_items_distinct_count
-            FROM pg_catalog.jsonb_array_elements(p_items) AS elem;
+            FROM pg_catalog.jsonb_array_elements(p_items) AS v_elem;
 
             IF v_items_total_count != v_items_distinct_count THEN
                 RAISE EXCEPTION 'Duplicate product_id found in delivery items payload.';
@@ -369,8 +370,8 @@ BEGIN
 
             -- Validate each item against order_items and inventory_balances
             FOR v_parsed_item IN 
-                SELECT (elem->>'product_id')::UUID AS product_id, (elem->>'quantity_delivered')::INT AS qty
-                FROM pg_catalog.jsonb_array_elements(p_items) AS elem
+                SELECT (v_elem->>'product_id')::UUID AS product_id, (v_elem->>'quantity_delivered')::INT AS qty
+                FROM pg_catalog.jsonb_array_elements(p_items) AS v_elem
             LOOP
                 IF v_parsed_item.qty < 0 THEN
                     RAISE EXCEPTION 'Item delivered quantity cannot be negative for product %.', v_parsed_item.product_id;
@@ -504,8 +505,8 @@ BEGIN
 
     IF p_items IS NOT NULL AND pg_catalog.jsonb_array_length(p_items) > 0 THEN
         FOR v_parsed_item IN 
-            SELECT (elem->>'product_id')::UUID AS product_id, (elem->>'quantity_delivered')::INT AS qty
-            FROM pg_catalog.jsonb_array_elements(p_items) AS elem
+            SELECT (v_elem->>'product_id')::UUID AS product_id, (v_elem->>'quantity_delivered')::INT AS qty
+            FROM pg_catalog.jsonb_array_elements(p_items) AS v_elem
         LOOP
             SELECT is_reusable_jar INTO v_is_jar FROM public.products WHERE id = v_parsed_item.product_id;
             IF v_is_jar IS TRUE THEN

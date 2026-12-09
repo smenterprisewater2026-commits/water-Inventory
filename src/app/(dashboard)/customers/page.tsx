@@ -537,54 +537,63 @@ export default function CustomersPage() {
 
     setIsSubmitting(true);
 
-    const input: CustomerInput = {
-      customer_type: addCustomerType,
-      contact_name: addContactName.trim(),
-      business_name: addCustomerType === "B2B" ? addBusinessName.trim() : null,
-      phone: addPhone.trim(),
-      email: addEmail.trim() || null,
-      address: addAddress.trim(),
-      delivery_instructions: addDeliveryInstructions.trim() || null,
-      gstin: addCustomerType === "B2B" && addGstin.trim() ? addGstin.trim().toUpperCase() : null,
-      credit_limit: Number(addCreditLimit) || 0,
-      max_jar_limit: Number(addMaxJarLimit) || 5,
-      payment_terms_days: addCustomerType === "B2B" ? Number(addPaymentTerms) || 15 : 0,
-      notes: addNotes.trim() || null,
-    };
+    try {
+      const input: CustomerInput = {
+        customer_type: addCustomerType,
+        contact_name: addContactName.trim(),
+        business_name: addCustomerType === "B2B" ? addBusinessName.trim() : null,
+        phone: addPhone.trim(),
+        email: addEmail.trim() || null,
+        address: addAddress.trim(),
+        delivery_instructions: addDeliveryInstructions.trim() || null,
+        gstin: addCustomerType === "B2B" && addGstin.trim() ? addGstin.trim().toUpperCase() : null,
+        credit_limit: Number(addCreditLimit) || 0,
+        max_jar_limit: Number(addMaxJarLimit) || 5,
+        payment_terms_days: addCustomerType === "B2B" ? Number(addPaymentTerms) || 15 : 0,
+        notes: addNotes.trim() || null,
+      };
 
-    const res = await createCustomer(input);
-    setIsSubmitting(false);
+      const res = await createCustomer(input);
+      setIsSubmitting(false);
 
-    if (res.success && res.data) {
-      const createdCustomer = res.data;
-      setCustomers((prev) => [createdCustomer, ...prev]);
-      setSelectedCustomer(createdCustomer);
-      if (cachedCustomersState) {
-        cachedCustomersState.items = [createdCustomer, ...cachedCustomersState.items];
-        cachedCustomersState.total += 1;
+      if (res.success && res.data) {
+        const createdCustomer = res.data;
+        setCustomers((prev) => [createdCustomer, ...prev]);
+        setSelectedCustomer(createdCustomer);
+        if (cachedCustomersState) {
+          cachedCustomersState.items = [createdCustomer, ...cachedCustomersState.items];
+          cachedCustomersState.total += 1;
+        }
+
+        addToast({
+          type: "success",
+          title: "Customer Registered",
+          message: `Registered ${createdCustomer.contact_name} successfully.`,
+        });
+        setIsAddModalOpen(false);
+        // Reset form
+        setAddContactName("");
+        setAddBusinessName("");
+        setAddPhone("");
+        setAddEmail("");
+        setAddAddress("");
+        setAddDeliveryInstructions("");
+        setAddGstin("");
+        setAddNotes("");
+        loadCustomers(1, true);
+      } else {
+        addToast({
+          type: "error",
+          title: "Registration Failed",
+          message: res.error || "Could not register customer.",
+        });
       }
-
-      addToast({
-        type: "success",
-        title: "Customer Registered",
-        message: `Registered ${createdCustomer.contact_name} successfully.`,
-      });
-      setIsAddModalOpen(false);
-      // Reset form
-      setAddContactName("");
-      setAddBusinessName("");
-      setAddPhone("");
-      setAddEmail("");
-      setAddAddress("");
-      setAddDeliveryInstructions("");
-      setAddGstin("");
-      setAddNotes("");
-      loadCustomers(1, true);
-    } else {
+    } catch {
+      setIsSubmitting(false);
       addToast({
         type: "error",
         title: "Registration Failed",
-        message: res.error || "Could not register customer.",
+        message: "Network error. Please try again.",
       });
     }
   };
@@ -1652,7 +1661,7 @@ export default function CustomersPage() {
                               {[
                                 { id: "ALL", label: "All (সব)" },
                                 { id: "PAID", label: "✓ Paid (পরিশোধিত)" },
-                                { id: "DUE", label: "⚠️ Due (বাকি)" },
+                                                                                                                                                              { id: "DUE", label: "⚠️ Due (বাকি)" },
                               ].map((p) => (
                                 <button
                                   key={p.id}
@@ -2725,7 +2734,7 @@ export default function CustomersPage() {
       {/* Collect Returned Jars Modal (Direct to Inventory Stock) */}
       {isReturnJarsOpen && customerForReturn && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-3xl bg-card border-2 border-cyan-500/40 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+          <div className="w-full max-w-md rounded-3xl bg-card border-2 border-cyan-500/40 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto animate-in fade-in-50 duration-150">
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2.5">
@@ -2774,7 +2783,9 @@ export default function CustomersPage() {
                     <span className="text-2xl font-black text-cyan-600 dark:text-cyan-400">
                       {(Number(customerForReturn.total_full_jars_holding || 0) + Number(customerForReturn.total_empty_jars_holding || 0))}
                     </span>
-                    <span className="text-xs font-bold text-cyan-700 dark:text-cyan-300">Jars</span>
+                    <span className="text-xs font-bold text-cyan-800/80 dark:text-cyan-400/80">
+                      টি জার (Jars)
+                    </span>
                   </div>
                 </div>
               </div>
@@ -2971,7 +2982,8 @@ export default function CustomersPage() {
           variant={selectedCustomer.is_active ? "destructive" : "primary"}
           isLoading={isSubmitting}
         />
-      )}
+      )
+      }
     </div>
   );
 }

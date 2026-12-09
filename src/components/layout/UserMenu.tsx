@@ -9,7 +9,7 @@ import { UserRole } from "@/types/auth.types";
 import { ROLE_PERMISSIONS } from "@/types/auth.types";
 import { useToast } from "@/components/ui/Toast";
 
-import { createClient } from "@/lib/supabase/client";
+import { signOutAndReplaceLogin } from "@/lib/auth/logout";
 import { useAppSession } from "@/components/providers/AppSessionProvider";
 
 interface UserMenuProps {
@@ -42,20 +42,12 @@ export function UserMenu({
 
   const handleLogout = async () => {
     setIsOpen(false);
-    try {
-      const supabase = createClient();
-      await supabase.auth.signOut();
-    } catch {
-      // Fallback
-    }
-
     addToast({
       type: "info",
       title: "Signed Out",
       message: "You have been logged out of the session.",
     });
-    router.push("/login");
-    router.refresh();
+    await signOutAndReplaceLogin(router);
   };
 
   const roleMeta = ROLE_PERMISSIONS[userData.role];

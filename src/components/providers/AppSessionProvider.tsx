@@ -214,6 +214,39 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
   }, []);
 
   React.useEffect(() => {
+    const supabase = createClient();
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") {
+        try {
+          sessionStorage.removeItem(CACHE_KEY);
+        } catch {
+          // Storage may be unavailable; in-memory reset still applies.
+        }
+        setUser(DEFAULT_USER);
+        setPermissions(DEFAULT_PERMISSIONS);
+        setBusinessSettings(null);
+        setLogoUrl(null);
+      } else if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
+        void loadData(true);
+      }
+    });
+
+    const handlePageRestore = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        void loadData(true);
+      }
+    };
+
+    window.addEventListener("pageshow", handlePageRestore);
+    return () => {
+      subscription.unsubscribe();
+      window.removeEventListener("pageshow", handlePageRestore);
+    };
+  }, [loadData]);
+
+  React.useEffect(() => {
     // Hydrate cached shell identity/branding after mount so the server HTML
     // and the first client render match (no hydration re-render).
     const cached = readSessionCache();

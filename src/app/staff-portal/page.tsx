@@ -23,13 +23,13 @@ import { Badge } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
 import { Dialog } from "@/components/ui/Dialog";
 import { useToast } from "@/components/ui/Toast";
-import { createClient } from "@/lib/supabase/client";
 import { getStaffAssignedDeliveries, executeDeliveryStop } from "@/modules/orders/order.service";
 import { getCurrentUserProfile } from "@/modules/staff/staff.service";
 import { returnStaffJarsToStock } from "@/modules/jars/jar.service";
 import { OrderRecord } from "@/modules/orders/order.schema";
 import { StaffRecord } from "@/modules/staff/staff.schema";
 import { formatCurrency } from "@/lib/utils";
+import { signOutAndReplaceLogin } from "@/lib/auth/logout";
 
 export default function StaffPortalPage() {
   const router = useRouter();
@@ -233,14 +233,7 @@ export default function StaffPortalPage() {
 
   // Handle Log Out
   const handleSignOut = async () => {
-    try {
-      const supabase = createClient();
-      await supabase.auth.signOut();
-      router.push("/login");
-      router.refresh();
-    } catch {
-      router.push("/login");
-    }
+    await signOutAndReplaceLogin(router);
   };
 
   // Metrics calculations for the day

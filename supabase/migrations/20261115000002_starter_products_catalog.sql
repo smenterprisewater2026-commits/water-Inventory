@@ -12,9 +12,17 @@ SET is_active = false
 WHERE sku NOT IN ('JAR-20L', 'BOT-500ML', 'BOT-1L');
 
 -- 2. Update 20L Packaged Water Jar
-UPDATE public.products 
-SET name = '20L Packaged Water Jar',
-    category = 'REFILLABLE_WATER',
+INSERT INTO public.products (
+    id, name, sku, category, is_reusable_jar, default_sale_price, cost_price,
+    hsn_code, gst_rate, cgst_rate, sgst_rate, igst_rate, is_active
+) VALUES (
+    'b0000000-0000-0000-0000-000000000020',
+    '20L Packaged Water Jar', 'JAR-20L', 'REFILLABLE_WATER', true,
+    80.00, 30.00, '22011010', 18.00, 9.00, 9.00, 0.00, true
+)
+ON CONFLICT (sku) DO UPDATE SET
+    name = EXCLUDED.name,
+    category = EXCLUDED.category,
     is_reusable_jar = true,
     default_sale_price = 80.00,
     cost_price = 30.00,
@@ -23,8 +31,7 @@ SET name = '20L Packaged Water Jar',
     sgst_rate = 9.00,
     igst_rate = 0.00,
     hsn_code = '22011010',
-    is_active = true
-WHERE sku = 'JAR-20L';
+    is_active = true;
 
 -- 3. Upsert ₹10 product (500ml)
 INSERT INTO public.products (
