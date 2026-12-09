@@ -70,3 +70,18 @@ export interface StaffRecord {
   updated_at: string;
   email?: string;
 }
+
+export const CreateOwnerAccountSchema = z.object({
+  email: z.string().email("Valid email address is required"),
+  password: z
+    .string()
+    .min(8, "Password must be at least 8 characters")
+    .max(128, "Password is too long")
+    .regex(/[A-Z]/, "Password must include an uppercase letter")
+    .regex(/[a-z]/, "Password must include a lowercase letter")
+    .regex(/[0-9]/, "Password must include a number"),
+  full_name: z.string().min(2, "Full name must be at least 2 characters").max(150),
+  phone: z.string().min(6, "Phone number must be at least 6 digits").max(20),
+});
+
+export type CreateOwnerAccountInput = z.infer<typeof CreateOwnerAccountSchema>;

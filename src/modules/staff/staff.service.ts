@@ -10,6 +10,8 @@ import {
   CreateStaffAccountSchema,
   UpdateStaffPermissionsInput,
   UpdateStaffPermissionsSchema,
+  CreateOwnerAccountSchema,
+  CreateOwnerAccountInput,
 } from "./staff.schema";
 
 /**
@@ -379,5 +381,71 @@ export async function updateStaffPin(
   } catch (err: unknown) {
     const message = formatErrorMessage(err, "Failed to update staff PIN.");
     return { success: false, error: message };
+  }
+}
+
+/**
+ * One-time bootstrap for the first owner account.
+ * Public because no owner exists yet; restricted server-side to an empty system.
+ */
+export async function createFirstOwnerAccount(
+  input: CreateOwnerAccountInput
+): Promise<ActionResponse<{ id: string; email: string }>> {
+  try {
+    const validated = CreateOwnerAccountSchema.parse(input);
+    const adminSupabase = createAdminClient();
+
+    const { data: owners, error: ownerError } = await adminSupabase
+      .from("profiles")
+      .select("id")
+      .eq("role", "owner")
+      .limit(1);
+
+    if (ownerError) {
+      return { success: false, error: "Unable to verify initial setup state." };
+    }
+    if (owners && owners.length > 0) {
+      return { success: false, error: "An owner account already exists. Use the login or password reset flow." };
+    }
+
+    const { data: users, error: usersError } = await adminSupabase.auth.admin.listUsers();
+    if (usersError) {
+      return { success: false, error: "Unable to verify authentication setup state." };
+    }
+    if ((users?.users?.length ?? 0) > 0) {
+      return { success: false, error: "Authentication users already exist, but no owner profile was found. Contact technical support before creating an owner." };
+    }
+
+    const email = validated.email.trim().toLowerCase();
+    const { data, error } = await adminSupabase.auth.admin.createUser({
+      email,
+      password: validated.password,
+      email_confirm: true,
+      user_metadata: {
+        role: "owner",
+        full_name: validated.full_name.trim(),
+        phone: validated.phone.trim(),
+        can_pos: true,
+        can_warehouse: true,
+        can_manage_customers: true,
+        can_manage_orders: true,
+        can_deliveries: true,
+        can_manage_suppliers: true,
+        can_manage_expenses: true,
+        can_manage_salaries: true,
+      },
+      app_metadata: { role: "owner" },
+    });
+
+    if (error || !data.user) {
+      return { success: false, error: error?.message || "Failed to create the owner account." };
+    }
+
+    return { success: true, data: { id: data.user.id, email } };
+  } catch (error: unknown) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Failed to create owner account.",
+    };
   }
 }

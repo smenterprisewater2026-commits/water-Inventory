@@ -1,12 +1,69 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
-import { Droplets, ShieldCheck, ArrowRight, Phone } from "lucide-react";
+import { Input } from "@/components/ui/Input";
+import { Droplets, ShieldCheck, Eye, EyeOff } from "lucide-react";
+import { createFirstOwnerAccount } from "@/modules/staff/staff.service";
+import { createClient } from "@/lib/supabase/client";
 
 export default function RegisterPage() {
+  const router = useRouter();
+  const [fullName, setFullName] = React.useState("");
+  const [phone, setPhone] = React.useState("");
+  const [email, setEmail] = React.useState("");
+  const [password, setPassword] = React.useState("");
+  const [confirmPassword, setConfirmPassword] = React.useState("");
+  const [showPassword, setShowPassword] = React.useState(false);
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [errorMessage, setErrorMessage] = React.useState("");
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setErrorMessage("");
+
+    if (password !== confirmPassword) {
+      setErrorMessage("Passwords do not match.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const result = await createFirstOwnerAccount({
+        full_name: fullName.trim(),
+        phone: phone.trim(),
+        email: email.trim(),
+        password,
+      });
+
+      if (!result.success) {
+        setErrorMessage(result.error || "Could not create the owner account.");
+        return;
+      }
+
+      const supabase = createClient();
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
+        password,
+      });
+
+      if (signInError) {
+        setErrorMessage("Owner created. Please sign in from the login page.");
+        router.replace("/login");
+        return;
+      }
+
+      router.replace("/dashboard");
+      router.refresh();
+    } catch {
+      setErrorMessage("Unable to create the owner account. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-muted/30 flex items-center justify-center p-4 py-12">
       <div className="w-full max-w-md space-y-6">
@@ -17,9 +74,7 @@ export default function RegisterPage() {
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
             AquaTrack <span className="text-primary font-normal">ERP</span>
           </h1>
-          <p className="text-xs text-muted-foreground">
-            Single-Location Water Distribution Platform
-          </p>
+          <p className="text-xs text-muted-foreground">Initial owner account setup</p>
         </div>
 
         <Card className="border-border shadow-md">
@@ -27,29 +82,50 @@ export default function RegisterPage() {
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary mb-2">
               <ShieldCheck className="h-6 w-6" />
             </div>
-            <CardTitle className="text-lg">Staff & Owner Portal Only</CardTitle>
+            <CardTitle className="text-lg">Create Owner Account</CardTitle>
             <CardDescription className="text-xs leading-relaxed">
-              Customer accounts are managed internally by business delivery staff. Self-registration is disabled.
+              This setup is available only when no owner account exists.
             </CardDescription>
           </CardHeader>
 
-          <CardContent className="p-6 pt-0 space-y-4 text-center">
-            <div className="rounded-xl border border-border bg-muted/20 p-4 text-xs text-muted-foreground space-y-2">
-              <p>
-                To schedule a delivery or request reusable water jars, please contact our distribution desk directly.
-              </p>
-              <p className="font-semibold text-foreground flex items-center justify-center gap-1.5">
-                <Phone className="h-3.5 w-3.5 text-primary" />
-                Distribution Hotline: +91 80 4123 4567
-              </p>
-            </div>
+          <CardContent className="p-6 pt-0">
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-sm font-semibold">Full Name</label>
+                <Input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Business Owner" required minLength={2} />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-sm font-semibold">Phone Number</label>
+                <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="9876543210" required minLength={6} />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-sm font-semibold">Email Address</label>
+                <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="owner@yourbusiness.com" required />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-sm font-semibold">Password</label>
+                <div className="relative">
+                  <Input type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" required minLength={8} className="pr-10" />
+                  <button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-label={showPassword ? "Hide password" : "Show password"}>
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-sm font-semibold">Confirm Password</label>
+                <Input type={showPassword ? "text" : "password"} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={8} />
+              </div>
 
-            <Link href="/login" className="block w-full">
-              <Button className="w-full gap-2">
-                Sign In to Owner / Staff Portal
-                <ArrowRight className="h-4 w-4" />
+              {errorMessage && (
+                <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                  {errorMessage}
+                </div>
+              )}
+
+              <Button type="submit" className="w-full" disabled={isSubmitting}>
+                {isSubmitting ? "Creating Owner Account..." : "Create Owner Account"}
               </Button>
-            </Link>
+            </form>
           </CardContent>
         </Card>
       </div>
