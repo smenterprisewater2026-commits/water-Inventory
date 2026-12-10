@@ -146,10 +146,28 @@
     color: hsl(215 22% 34%) !important;
   }
 
+  :root:not(.dark) .text-slate-50,
+  :root:not(.dark) .text-slate-100,
+  :root:not(.dark) .text-slate-200,
   :root:not(.dark) .text-slate-300,
   :root:not(.dark) .text-slate-400,
   :root:not(.dark) .text-slate-500 {
-    color: hsl(215 22% 38%) !important;
+    color: hsl(215 28% 28%) !important;
+  }
+
+  :root:not(.dark) .text-slate-700,
+  :root:not(.dark) .text-slate-800,
+  :root:not(.dark) .text-slate-900,
+  :root:not(.dark) .text-gray-700,
+  :root:not(.dark) .text-gray-800,
+  :root:not(.dark) .text-gray-900 {
+    color: hsl(222 52% 10%) !important;
+  }
+
+  :root:not(.dark) label,
+  :root:not(.dark) th,
+  :root:not(.dark) option {
+    color: hsl(222 52% 12%) !important;
   }
 
   :root:not(.dark) .bg-card {

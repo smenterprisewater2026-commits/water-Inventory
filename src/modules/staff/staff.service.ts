@@ -41,6 +41,9 @@ export async function createStaffAccount(
       email: staffEmail,
       password: staffPassword,
       email_confirm: true,
+      app_metadata: {
+        role: "staff",
+      },
       user_metadata: {
         role: "staff",
         full_name: validated.full_name,

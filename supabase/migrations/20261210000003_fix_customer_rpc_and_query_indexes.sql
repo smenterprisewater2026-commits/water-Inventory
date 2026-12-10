@@ -60,7 +60,7 @@ BEGIN
 
   INSERT INTO public.locations (name, type, address, is_active)
   VALUES (
-    COALESCE(pg_catalog.nullif(pg_catalog.btrim(p_business_name::text), ''), pg_catalog.btrim(p_contact_name::text)),
+    COALESCE(NULLIF(pg_catalog.btrim(p_business_name::text), ''), pg_catalog.btrim(p_contact_name::text)),
     'CUSTOMER',
     pg_catalog.btrim(p_address),
     true
@@ -76,13 +76,13 @@ BEGIN
   ) VALUES (
     v_location_id,
     p_customer_type,
-    pg_catalog.nullif(pg_catalog.btrim(p_business_name::text), ''),
+    NULLIF(pg_catalog.btrim(p_business_name::text), ''),
     pg_catalog.btrim(p_contact_name::text),
     pg_catalog.btrim(p_phone::text),
-    pg_catalog.nullif(pg_catalog.lower(pg_catalog.btrim(p_email::text)), ''),
+    NULLIF(pg_catalog.lower(pg_catalog.btrim(p_email::text)), ''),
     pg_catalog.btrim(p_address),
-    pg_catalog.nullif(pg_catalog.btrim(p_delivery_instructions), ''),
-    pg_catalog.nullif(pg_catalog.upper(pg_catalog.btrim(p_gstin::text)), ''),
+    NULLIF(pg_catalog.btrim(p_delivery_instructions), ''),
+    NULLIF(pg_catalog.upper(pg_catalog.btrim(p_gstin::text)), ''),
     COALESCE(p_credit_limit, 0),
     COALESCE(p_max_jar_limit, 5),
     COALESCE(p_payment_terms_days, 0),
@@ -91,7 +91,7 @@ BEGIN
     0,
     0,
     0,
-    pg_catalog.nullif(pg_catalog.btrim(p_notes), ''),
+    NULLIF(pg_catalog.btrim(p_notes), ''),
     true
   )
   RETURNING id INTO v_customer_id;
