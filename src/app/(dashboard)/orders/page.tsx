@@ -1105,7 +1105,7 @@ export default function OrdersPage() {
               onClick={() => setStatusFilter(st.id)}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer ${
                 statusFilter === st.id
-                  ? "bg-linear-to-r from-sky-500 to-blue-600 text-white shadow-xs"
+                  ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs"
                   : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
               }`}
             >
@@ -1659,7 +1659,7 @@ export default function OrdersPage() {
                             key={c.id}
                             type="button"
                             onClick={() => handleCustomerChange(c.id)}
-                            className="px-3 py-1.5 rounded-xl text-xs font-bold bg-muted/60 hover:bg-sky-500 hover:text-white dark:bg-slate-800 dark:hover:bg-sky-600 text-foreground border border-border transition-all shrink-0 active:scale-95 cursor-pointer text-left"
+                            className="px-3 py-1.5 rounded-xl text-xs font-bold bg-muted/60 hover:bg-sky-500 hover:text-white dark:bg-slate-800 dark:hover:bg-sky-600 text-foreground border border-border transition-all active:scale-95 cursor-pointer text-left"
                           >
                             <div>{c.contact_name}</div>
                             <div className="text-[10px] opacity-80 font-normal">
@@ -1718,7 +1718,7 @@ export default function OrdersPage() {
                       onClick={() => {
                         setIsSelfPickup(true);
                         setAssignedStaffId("");
-                        setDeliveryAddress("Store Counter Pickup (গ্রাহক নিজে সংগ্রহ করবেন)");
+                                               setDeliveryAddress("Store Counter Pickup (গ্রাহক নিজে সংগ্রহ করবেন)");
                       }}
                       className={`p-2.5 rounded-xl text-xs font-black flex items-center justify-center gap-2 border transition-all cursor-pointer ${
                         isSelfPickup
@@ -1949,7 +1949,7 @@ export default function OrdersPage() {
 
                             {/* Fast Presets on Card */}
                             <div className="flex items-center gap-1 justify-center flex-wrap">
-                              {[1, 5, 10, 20].map((delta) => (
+                              {[1, 2, 5, 10, 15, 20].map((delta) => (
                                 <button
                                   key={delta}
                                   type="button"
@@ -2543,7 +2543,7 @@ export default function OrdersPage() {
                 disabled={isReassigning}
                 className="w-full p-2.5 rounded-xl border border-border bg-card hover:bg-muted text-xs font-bold text-left flex items-center justify-between transition-all cursor-pointer"
               >
-                <span>-- Unassigned (ফ্লিট পুল) --</span>
+                <span>-- Unassigned / ফ্লিট পুল --</span>
                 {!orderToReassign.assigned_staff_id && <CheckCircle2 className="h-4 w-4 text-primary" />}
               </button>
 

@@ -255,7 +255,7 @@ export default function UnifiedExpensesFinancialPage() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-16 px-3 sm:px-6">
       {/* 1. VISUAL PAGE HEADER */}
-      <div className="relative overflow-hidden rounded-3xl bg-linear-to-r from-slate-900 via-indigo-950 to-slate-900 border border-slate-800 p-5 sm:p-7 text-white shadow-xl">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border border-slate-800 p-5 sm:p-7 text-white shadow-xl">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md text-xs font-semibold text-sky-300 mb-2">
@@ -308,7 +308,7 @@ export default function UnifiedExpensesFinancialPage() {
       {/* 2. FOUR ESSENTIAL SPENDING KPI CARDS */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* Total Money Spent */}
-        <div className="rounded-2xl border-2 border-rose-500/40 bg-linear-to-br from-rose-950/30 via-background to-rose-900/10 p-4 shadow-sm">
+        <div className="rounded-2xl border-2 border-rose-500/40 bg-gradient-to-br from-rose-950/30 via-background to-rose-900/10 p-4 shadow-sm">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-rose-400">
               Total Spent (মোট খরচ)
@@ -326,7 +326,7 @@ export default function UnifiedExpensesFinancialPage() {
         </div>
 
         {/* Supplier Purchases */}
-        <div className="rounded-2xl border-2 border-blue-500/30 bg-linear-to-br from-blue-950/30 via-background to-blue-900/10 p-4 shadow-sm">
+        <div className="rounded-2xl border-2 border-blue-500/30 bg-gradient-to-br from-blue-950/30 via-background to-blue-900/10 p-4 shadow-sm">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-blue-400">
               Purchases (মাল কেনা)
@@ -344,7 +344,7 @@ export default function UnifiedExpensesFinancialPage() {
         </div>
 
         {/* Staff Salaries */}
-        <div className="rounded-2xl border-2 border-emerald-500/30 bg-linear-to-br from-emerald-950/30 via-background to-emerald-900/10 p-4 shadow-sm">
+        <div className="rounded-2xl border-2 border-emerald-500/30 bg-gradient-to-br from-emerald-950/30 via-background to-emerald-900/10 p-4 shadow-sm">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
               Salaries (স্টাফের বেতন)
@@ -362,7 +362,7 @@ export default function UnifiedExpensesFinancialPage() {
         </div>
 
         {/* Operations & Fuel */}
-        <div className="rounded-2xl border-2 border-amber-500/30 bg-linear-to-br from-amber-950/30 via-background to-amber-900/10 p-4 shadow-sm">
+        <div className="rounded-2xl border-2 border-amber-500/30 bg-gradient-to-br from-amber-950/30 via-background to-amber-900/10 p-4 shadow-sm">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
               Operations & Fuel (জ্বালানি)
