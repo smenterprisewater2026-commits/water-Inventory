@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { NAVIGATION_GROUPS } from "@/lib/constants";
+import { NAVIGATION_GROUPS, NavItem } from "@/lib/constants";
 import { Droplets, ChevronLeft, ChevronRight, Lock } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { useAppSession } from "@/components/providers/AppSessionProvider";
@@ -21,7 +21,22 @@ export function Sidebar({
   className,
 }: SidebarProps) {
   const pathname = usePathname();
-  const { logoUrl } = useAppSession();
+  const { logoUrl, user, permissions, isLoading } = useAppSession();
+
+  // Hide modules the signed-in user cannot use. While the session is still
+  // unknown (first paint / transient load failure) show the full shell so the
+  // sidebar never flashes empty; the middleware and RLS remain the real guards.
+  const sessionKnown = !!user.id;
+  const canSeeItem = React.useCallback(
+    (item: NavItem) => {
+      if (!item.roles.includes(user.role)) return false;
+      if (user.role === "owner") return true;
+      if (!item.requiredPermission) return true;
+      return !!permissions[item.requiredPermission];
+    },
+    [user.role, permissions]
+  );
+  const showAll = !sessionKnown || isLoading;
 
   return (
     <aside
@@ -76,7 +91,11 @@ export function Sidebar({
 
       {/* Navigation Groups */}
       <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6 scrollbar-thin">
-        {NAVIGATION_GROUPS.map((group) => (
+        {NAVIGATION_GROUPS.map((group) => {
+          const visibleItems = group.items.filter((item) => showAll || canSeeItem(item));
+          if (visibleItems.length === 0) return null;
+
+          return (
           <div key={group.label} className="space-y-1">
             {!isCollapsed && (
               <h4 className="px-3 text-[11px] font-extrabold uppercase tracking-wider text-sky-400/90 mb-2">
@@ -85,7 +104,7 @@ export function Sidebar({
             )}
 
             <div className="space-y-0.5">
-              {group.items.map((item) => {
+              {visibleItems.map((item) => {
                 const Icon = item.icon;
                 const isActive = pathname === item.href;
                 const isClickable = item.isImplemented;
@@ -138,7 +157,8 @@ export function Sidebar({
               })}
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Footer Info & Theme Toggle */}

@@ -173,6 +173,7 @@ export async function createProduct(
         sgst_rate: validated.sgst_rate,
         igst_rate: validated.igst_rate,
         cess_rate: validated.cess_rate,
+        reorder_level: validated.reorder_level,
         is_reusable_jar: validated.is_reusable_jar,
         is_active: validated.is_active,
       })
@@ -197,9 +198,46 @@ export async function updateProduct(
   try {
     const supabase = await createClient();
 
+    // Fetch the existing row before applying a partial update so validation remains
+    // complete and GST breakdown invariants cannot be bypassed.
+    const { data: existing, error: fetchError } = await supabase
+      .from("products")
+      .select("*")
+      .eq("id", id)
+      .single();
+
+    if (fetchError || !existing) {
+      return { success: false, error: fetchError?.message || "Product not found." };
+    }
+
+    const mergedInput = {
+      sku: existing.sku,
+      name: existing.name,
+      category: existing.category,
+      unit_of_measure: existing.unit_of_measure,
+      default_sale_price: existing.default_sale_price,
+      deposit_amount: existing.deposit_amount,
+      cost_price: existing.cost_price,
+      hsn_code: existing.hsn_code,
+      gst_rate: existing.gst_rate,
+      cgst_rate: existing.cgst_rate,
+      sgst_rate: existing.sgst_rate,
+      igst_rate: existing.igst_rate,
+      cess_rate: existing.cess_rate,
+      reorder_level: existing.reorder_level,
+      is_reusable_jar: existing.is_reusable_jar,
+      is_active: existing.is_active,
+      ...input,
+    };
+
+    const validated = ProductInputSchema.parse(mergedInput);
+
     const { data, error } = await supabase
       .from("products")
-      .update(input)
+      .update({
+        ...validated,
+        updated_at: new Date().toISOString(),
+      })
       .eq("id", id)
       .select("*")
       .single();

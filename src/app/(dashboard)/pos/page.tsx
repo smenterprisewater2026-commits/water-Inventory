@@ -186,6 +186,30 @@ export default function PosPage() {
   };
 
   const addToCartWithQty = (product: SellableItem, addQty = 1) => {
+    const alreadyInCart = cart.find((i) => i.product_id === product.id)?.quantity ?? 0;
+    const remaining = Math.max(0, product.stock - alreadyInCart);
+
+    if (remaining <= 0) {
+      addToast({
+        type: "error",
+        title: "Out of Stock",
+        message:
+          product.stock <= 0
+            ? `"${product.name}" has no stock in the Central Warehouse. Receive a purchase or add stock before selling.`
+            : `Only ${product.stock} unit(s) of "${product.name}" are available and all are already in the cart.`,
+      });
+      return;
+    }
+
+    if (addQty > remaining) {
+      addQty = remaining;
+      addToast({
+        type: "error",
+        title: "Stock Limit Reached",
+        message: `Only ${remaining} unit(s) of "${product.name}" remain. Quantity was capped at available stock.`,
+      });
+    }
+
     const specPrice = customerSpecialPrices[product.id];
     const effectivePrice = specPrice !== undefined ? specPrice : product.price;
 

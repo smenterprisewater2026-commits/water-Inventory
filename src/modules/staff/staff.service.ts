@@ -69,6 +69,7 @@ export async function createStaffAccount(
         newUserId = existingUser.id;
         await adminSupabase.auth.admin.updateUserById(newUserId, {
           password: staffPassword,
+          app_metadata: { role: "staff" },
           user_metadata: {
             role: "staff",
             full_name: validated.full_name,
@@ -452,6 +453,67 @@ export async function createFirstOwnerAccount(
     return {
       success: false,
       error: error instanceof Error ? error.message : "Failed to create owner account.",
+    };
+  }
+}
+
+/**
+ * Permanently delete a staff account (Owner only)
+ * - Removes associated profile and authentication user
+ */
+export async function deleteStaffAccount(id: string): Promise<ActionResponse<{ deleted: boolean }>> {
+  try {
+    await requireOwner();
+    const adminSupabase = createAdminClient();
+
+    const { data: staffProfile, error: profileError } = await adminSupabase
+      .from("profiles")
+      .select("id, role")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (profileError) {
+      return { success: false, error: profileError.message };
+    }
+    if (!staffProfile) {
+      return { success: false, error: "Staff account not found." };
+    }
+    if (staffProfile.role === "owner") {
+      return { success: false, error: "The owner account cannot be deleted." };
+    }
+
+    // Delete the profile first: if delivery/order/payment history still
+    // references it, PostgreSQL aborts here and the auth user is left intact.
+    const { error: deleteProfileError } = await adminSupabase
+      .from("profiles")
+      .delete()
+      .eq("id", id);
+
+    if (deleteProfileError) {
+      const isReferenced =
+        deleteProfileError.code === "23503" ||
+        /foreign key|violates/i.test(deleteProfileError.message);
+      return {
+        success: false,
+        error: isReferenced
+          ? "This staff member has delivery, order, or payment history and cannot be deleted. Deactivate the account instead."
+          : deleteProfileError.message,
+      };
+    }
+
+    const { error: authError } = await adminSupabase.auth.admin.deleteUser(id);
+    if (authError) {
+      return {
+        success: false,
+        error: `Profile removed, but the sign-in record could not be deleted: ${authError.message}`,
+      };
+    }
+
+    return { success: true, data: { deleted: true } };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Failed to delete staff account.",
     };
   }
 }

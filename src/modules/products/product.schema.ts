@@ -25,6 +25,7 @@ export const ProductInputSchema = z.object({
   sgst_rate: z.number().nonnegative("SGST rate must be non-negative"),
   igst_rate: z.number().nonnegative("IGST rate must be non-negative"),
   cess_rate: z.number().nonnegative("CESS rate must be non-negative").default(0),
+  reorder_level: z.number().int("Reorder level must be a whole number").nonnegative("Reorder level must be non-negative").default(50),
   is_reusable_jar: z.boolean().default(false),
   is_active: z.boolean().default(true),
 }).refine(
@@ -53,6 +54,7 @@ export interface ProductRecord {
   sgst_rate: number;
   igst_rate: number;
   cess_rate: number;
+  reorder_level: number;
   is_reusable_jar: boolean;
   is_active: boolean;
   created_at: string;

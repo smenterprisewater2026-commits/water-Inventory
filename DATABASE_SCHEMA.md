@@ -57,6 +57,12 @@ CREATE TABLE public.profiles (
 );
 ```
 
+> **Role bootstrap (Dec 2026 hardening):** `handle_new_user()` ignores the
+> client-supplied `raw_user_meta_data->>'role'`. The first profile ever created
+> becomes `owner`; every later self-signup becomes `staff` with restricted
+> permissions. The authoritative role is mirrored into `auth.users.raw_app_meta_data`
+> so middleware can gate owner-only routes without trusting user-editable metadata.
+
 ### 2.3 `locations` (Canonical Stock Custodians)
 ```sql
 CREATE TABLE public.locations (
@@ -152,6 +158,7 @@ CREATE TABLE public.products (
     sgst_rate NUMERIC(5,2) NOT NULL CHECK (sgst_rate >= 0),
     igst_rate NUMERIC(5,2) NOT NULL CHECK (igst_rate >= 0),
     cess_rate NUMERIC(5,2) NOT NULL DEFAULT 0.00 CHECK (cess_rate >= 0),
+    reorder_level INTEGER NOT NULL DEFAULT 50 CHECK (reorder_level >= 0),
     is_reusable_jar BOOLEAN NOT NULL DEFAULT false,
     is_active BOOLEAN NOT NULL DEFAULT true,
     created_at TIMESTAMPTZ NOT NULL DEFAULT pg_catalog.now(),
@@ -223,6 +230,11 @@ CREATE TABLE public.stock_movements (
     created_at TIMESTAMPTZ NOT NULL DEFAULT pg_catalog.now()
 );
 ```
+
+> **Live constraint (Dec 2026):** `stock_movements.reference_type` accepts
+> `PURCHASE`, `POS_SALE`, `ORDER`, `DELIVERY_STOP`, `AUDIT`, `MANUAL_ADJUSTMENT`,
+> `OPENING_STOCK`. Manual Inventory adjustments post `movement_type =
+> ADJUSTMENT_IN | ADJUSTMENT_OUT` with `reference_type = MANUAL_ADJUSTMENT`.
 
 ### 2.11 `orders` & `order_items`
 ```sql

@@ -24,12 +24,14 @@ import {
   UserCheck,
   AlertCircle,
   Boxes,
+  Trash2,
 } from "lucide-react";
 import { Card, CardHeader, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
 import { Dialog } from "@/components/ui/Dialog";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
 import { StaffRecord, CreateStaffAccountInput } from "@/modules/staff/staff.schema";
 import {
@@ -39,6 +41,7 @@ import {
   updateStaffSalary,
   toggleStaffStatus,
   updateStaffPin,
+  deleteStaffAccount,
 } from "@/modules/staff/staff.service";
 import { getOrders, executeDeliveryStop, assignOrderStaff } from "@/modules/orders/order.service";
 import { returnStaffJarsToStock } from "@/modules/jars/jar.service";
@@ -181,6 +184,10 @@ export default function StaffManagementPage() {
   const [editingPinStaff, setEditingPinStaff] = React.useState<StaffRecord | null>(null);
   const [editPinValue, setEditPinValue] = React.useState("");
   const [isUpdatingPin, setIsUpdatingPin] = React.useState(false);
+
+  // Delete Staff State
+  const [staffToDelete, setStaffToDelete] = React.useState<StaffRecord | null>(null);
+  const [isDeletingStaff, setIsDeletingStaff] = React.useState(false);
 
   // Load Staff List
   const loadStaff = React.useCallback(async (forceRefresh = false) => {
@@ -565,6 +572,33 @@ export default function StaffManagementPage() {
         type: "error",
         title: "Action Failed",
         message: res.error || "Could not toggle status.",
+      });
+    }
+  };
+
+  const handleDeleteStaff = async () => {
+    if (!staffToDelete) return;
+
+    const target = staffToDelete;
+    setIsDeletingStaff(true);
+    const res = await deleteStaffAccount(target.id);
+    setIsDeletingStaff(false);
+
+    if (res.success) {
+      setStaffList((prev) => prev.filter((s) => s.id !== target.id));
+      setStaffToDelete(null);
+      addToast({
+        type: "success",
+        title: "Staff Account Deleted",
+        message: `${target.full_name} can no longer sign in. Delivery and payment history is preserved.`,
+      });
+    } else {
+      addToast({
+        type: "error",
+        title: "Delete Failed",
+        message:
+          res.error ||
+          "This staff member has delivery/payment history and cannot be deleted. Deactivate them instead.",
       });
     }
   };
@@ -1301,7 +1335,7 @@ export default function StaffManagementPage() {
 
                       {/* Actions */}
                       {!isOwner && (
-                        <div className="pt-2 border-t border-border/60 flex items-center justify-between gap-2">
+                        <div className="pt-2 border-t border-border/60 flex flex-wrap items-center justify-between gap-2">
                           <Button
                             variant="outline"
                             size="sm"
@@ -1312,16 +1346,29 @@ export default function StaffManagementPage() {
                             Edit Access & Salary
                           </Button>
 
-                          <Button
-                            variant={staff.is_active ? "ghost" : "outline"}
-                            size="sm"
-                            onClick={() => handleToggleActive(staff)}
-                            className={`h-8 text-xs ${
-                              staff.is_active ? "text-rose-500 hover:text-rose-600" : "text-emerald-600"
-                            }`}
-                          >
-                            {staff.is_active ? "Deactivate" : "Activate"}
-                          </Button>
+                          <div className="flex items-center gap-1.5">
+                            <Button
+                              variant={staff.is_active ? "ghost" : "outline"}
+                              size="sm"
+                              onClick={() => handleToggleActive(staff)}
+                              className={`h-8 text-xs ${
+                                staff.is_active ? "text-rose-500 hover:text-rose-600" : "text-emerald-600"
+                              }`}
+                            >
+                              {staff.is_active ? "Deactivate" : "Activate"}
+                            </Button>
+
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setStaffToDelete(staff)}
+                              className="h-8 text-xs gap-1.5 border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                              title="Permanently delete this staff sign-in"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Delete
+                            </Button>
+                          </div>
                         </div>
                       )}
                     </CardContent>
@@ -2156,6 +2203,20 @@ export default function StaffManagementPage() {
             </form>
           </div>
         </div>
+      )}
+
+      {/* Delete Staff Confirmation */}
+      {staffToDelete && (
+        <ConfirmDialog
+          isOpen={Boolean(staffToDelete)}
+          onClose={() => !isDeletingStaff && setStaffToDelete(null)}
+          onConfirm={handleDeleteStaff}
+          title={`Delete ${staffToDelete.full_name}?`}
+          description="This permanently removes the staff sign-in and 6-digit PIN. Delivery, order, and payment history is preserved in the ledger. If the account has recorded history, the database will refuse deletion — deactivate it instead."
+          confirmLabel="Delete Staff"
+          variant="destructive"
+          isLoading={isDeletingStaff}
+        />
       )}
     </div>
   );

@@ -27,6 +27,7 @@ import {
   CalendarDays,
   UserCheck,
   CheckCircle2,
+  Trash2,
 } from "lucide-react";
 import { Card, CardHeader, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -39,6 +40,7 @@ import {
   createCustomer,
   updateCustomer,
   toggleCustomerActive,
+  deleteCustomer,
   getCustomerPayments,
   getCustomerInvoices,
   getCustomerJarMovements,
@@ -143,6 +145,8 @@ export default function CustomersPage() {
   const [isEditModalOpen, setIsEditModalOpen] = React.useState(false);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = React.useState(false);
   const [isToggleActiveOpen, setIsToggleActiveOpen] = React.useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = React.useState(false);
+  const createCustomerInFlightRef = React.useRef(false);
 
   // Customer Orders Filters
   const [orderFromDate, setOrderFromDate] = React.useState("");
@@ -499,6 +503,8 @@ export default function CustomersPage() {
   const handleCreateCustomer = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    if (createCustomerInFlightRef.current) return;
+
     if (!addContactName.trim() || addContactName.trim().length < 2) {
       addToast({
         type: "error",
@@ -536,6 +542,7 @@ export default function CustomersPage() {
     }
 
     setIsSubmitting(true);
+    createCustomerInFlightRef.current = true;
 
     try {
       const input: CustomerInput = {
@@ -554,7 +561,6 @@ export default function CustomersPage() {
       };
 
       const res = await createCustomer(input);
-      setIsSubmitting(false);
 
       if (res.success && res.data) {
         const createdCustomer = res.data;
@@ -590,6 +596,7 @@ export default function CustomersPage() {
       }
     } catch {
       setIsSubmitting(false);
+      createCustomerInFlightRef.current = false;
       addToast({
         type: "error",
         title: "Registration Failed",
@@ -714,6 +721,38 @@ export default function CustomersPage() {
         type: "error",
         title: "Status Update Failed",
         message: res.error || "Could not change status.",
+      });
+    }
+  };
+
+  // Handle Permanent Delete — archives instead when business history exists
+  const handleDeleteCustomer = async () => {
+    if (!selectedCustomer) return;
+
+    setIsSubmitting(true);
+    const targetId = selectedCustomer.id;
+    const targetName = selectedCustomer.contact_name;
+    const res = await deleteCustomer(targetId);
+    setIsSubmitting(false);
+    setIsDeleteOpen(false);
+
+    if (res.success) {
+      invalidateCustomerTabCache(targetId);
+      setSelectedCustomer(null);
+      setMobileView("list");
+      addToast({
+        type: "success",
+        title: res.data?.deleted ? "Customer Deleted" : "Customer Archived",
+        message: res.data?.deleted
+          ? `${targetName} was permanently removed (no business history).`
+          : `${targetName} has orders, invoices, or payments, so the account was deactivated instead to preserve financial history.`,
+      });
+      await loadCustomers(page, true);
+    } else {
+      addToast({
+        type: "error",
+        title: "Delete Failed",
+        message: res.error || "Could not delete customer.",
       });
     }
   };
@@ -1249,7 +1288,7 @@ export default function CustomersPage() {
                 onClick={() => setMobileView("list")}
                 className="gap-1.5 text-xs font-semibold"
               >
-                <ChevronLeft className="h-4 w-4" />
+                <ChevronLeft className="h-4 w-4 mr-2" />
                 Back to Directory
               </Button>
               {selectedCustomer && (
@@ -1354,6 +1393,17 @@ export default function CustomersPage() {
                             Start Again
                           </>
                         )}
+                      </Button>
+
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setIsDeleteOpen(true)}
+                        className="h-8 gap-1.5 text-xs border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700 font-medium"
+                        title="Delete or archive this customer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Delete
                       </Button>
                     </div>
                   </div>
@@ -1661,7 +1711,7 @@ export default function CustomersPage() {
                               {[
                                 { id: "ALL", label: "All (সব)" },
                                 { id: "PAID", label: "✓ Paid (পরিশোধিত)" },
-                                                                                                                                                              { id: "DUE", label: "⚠️ Due (বাকি)" },
+                                { id: "DUE", label: "⚠️ Due (বাকি)" },
                               ].map((p) => (
                                 <button
                                   key={p.id}
@@ -2061,352 +2111,420 @@ export default function CustomersPage() {
               </Card>
             </div>
           ) : (
-            <div className="rounded-2xl border border-dashed border-border p-12 text-center text-muted-foreground space-y-3">
-              <Users className="h-10 w-10 mx-auto text-muted-foreground/30" />
-              <p className="font-semibold text-foreground">No Customer Selected</p>
-              <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                Select a client account from the directory to review their detailed jar custody, order history, billing invoices, and collect payments.
-              </p>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Add Customer Modal */}
-      {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-2xl bg-card border border-border p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <h3 className="font-bold text-base text-foreground flex items-center gap-2">
-                <Users className="h-5 w-5 text-primary" />
-                Register Customer Account
-              </h3>
-              <button
-                onClick={() => setIsAddModalOpen(false)}
-                className="text-muted-foreground hover:text-foreground text-sm font-bold p-1 cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* Speed Presets Bar */}
-            <div className="p-2.5 rounded-xl bg-sky-500/10 border border-sky-500/20 space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-sky-950 dark:text-sky-200 flex items-center gap-1.5">
-                  <Zap className="h-3.5 w-3.5 text-sky-600 fill-sky-500/30" />
-                  1-Click Fast Fill Templates
-                </span>
-                <span className="text-[10px] text-sky-700 dark:text-sky-300">Prefills standard limits & info</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => applyQuickCustomerTemplate("B2C")}
-                  className="flex-1 py-1.5 px-2 rounded-lg text-xs font-bold bg-card text-sky-900 dark:text-sky-200 border border-sky-300 dark:border-sky-800 hover:bg-primary hover:text-white shadow-xs active:scale-95 transition-all cursor-pointer"
-                >
-                  🏠 Quick Home B2C
-                </button>
-                <button
-                  type="button"
-                  onClick={() => applyQuickCustomerTemplate("B2B")}
-                  className="flex-1 py-1.5 px-2 rounded-lg text-xs font-bold bg-card text-sky-900 dark:text-sky-200 border border-sky-300 dark:border-sky-800 hover:bg-primary hover:text-white shadow-xs active:scale-95 transition-all cursor-pointer"
-                >
-                  🏢 Quick Corporate B2B
-                </button>
-              </div>
-            </div>
-
-            <form onSubmit={handleCreateCustomer} className="space-y-4">
-              {/* Type toggle */}
-              <div className="flex rounded-xl bg-muted p-1 border border-border">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAddCustomerType("B2C");
-                    setAddMaxJarLimit("5");
-                    setAddCreditLimit("1000");
-                    setAddPaymentTerms("0");
-                  }}
-                  className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-                    addCustomerType === "B2C"
-                      ? "bg-primary text-primary-foreground shadow-xs"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  Residential (B2C)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAddCustomerType("B2B");
-                    setAddMaxJarLimit("25");
-                    setAddCreditLimit("10000");
-                    setAddPaymentTerms("30");
-                  }}
-                  className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-                    addCustomerType === "B2B"
-                      ? "bg-primary text-primary-foreground shadow-xs"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  Commercial / Corporate (B2B)
-                </button>
-              </div>
-
-              {addCustomerType === "B2B" && (
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-foreground">
-                      Business / Institution Name *
-                    </label>
-                    <span className="text-[10px] text-muted-foreground">Required for B2B</span>
-                  </div>
-                  <Input
-                    placeholder="e.g. Apex Tech Park Pvt Ltd"
-                    value={addBusinessName}
-                    onChange={(e) => setAddBusinessName(e.target.value)}
-                    required
-                    className="text-xs"
-                  />
-                  {addBusinessName.trim().length === 0 && (
-                    <span className="text-[10px] text-amber-500 font-medium block">
-                      ⚠️ Business name is required for corporate customers
-                    </span>
-                  )}
+                <div className="p-12 text-center text-xs text-muted-foreground">
+                  {/* Fallback UI when no customer is selected */}
+                  <p className="font-semibold">No customer selected</p>
+                  <Button
+                    size="sm"
+                    onClick={() => setMobileView("list")}
+                    className="mt-4"
+                  >
+                    <ChevronLeft className="h-4 w-4 mr-2" />
+                    Back to Customer Directory
+                  </Button>
                 </div>
               )}
+            </div>
+          </div>
 
-              {/* Essential Fields */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
+          {/* Add Customer Modal */}
+          {isAddModalOpen && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+              <div className="w-full max-w-lg rounded-2xl bg-card border border-border p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+                <div className="flex items-center justify-between border-b border-border pb-3">
+                  <h3 className="font-bold text-base text-foreground flex items-center gap-2">
+                    <Plus className="h-5 w-5 text-primary" />
+                    Add New Customer (নতুন কাস্টমার যোগ করুন)
+                  </h3>
+                  <button
+                    onClick={() => setIsAddModalOpen(false)}
+                    className="text-muted-foreground hover:text-foreground text-sm font-bold"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                {/* Speed Presets Bar */}
+                <div className="p-2.5 rounded-xl bg-sky-500/10 border border-sky-500/20 space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-foreground">
-                      Contact Person Name *
-                    </label>
-                    <span className="text-[10px] text-muted-foreground">Min. 2 chars</span>
-                  </div>
-                  <Input
-                    placeholder="e.g. Rajesh Varma"
-                    value={addContactName}
-                    onChange={(e) => setAddContactName(e.target.value)}
-                    required
-                    className="text-xs"
-                  />
-                  {addContactName.trim().length > 0 && addContactName.trim().length < 2 && (
-                    <span className="text-[10px] text-amber-500 font-medium block">
-                      ⚠️ Name must be at least 2 characters
+                    <span className="text-xs font-bold text-sky-950 dark:text-sky-200 flex items-center gap-1.5">
+                      <Zap className="h-3.5 w-3.5 text-sky-600 fill-sky-500/30" />
+                      1-Click Fast Fill Templates
                     </span>
-                  )}
-                </div>
-
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-foreground">
-                      Phone Number *
-                    </label>
-                    <span className="text-[10px] text-muted-foreground">Min. 6 digits</span>
+                    <span className="text-[10px] text-sky-700 dark:text-sky-300">Prefills standard limits & info</span>
                   </div>
-                  <Input
-                    placeholder="e.g. 9845011223 or 676878"
-                    value={addPhone}
-                    onChange={(e) => setAddPhone(e.target.value)}
-                    required
-                    className="text-xs"
-                  />
-                  {addPhone.trim().length > 0 && addPhone.trim().length < 6 && (
-                    <span className="text-[10px] text-amber-500 font-medium block">
-                      ⚠️ Needs at least 6 digits ({addPhone.trim().length}/6)
-                    </span>
-                  )}
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => applyQuickCustomerTemplate("B2C")}
+                      className="flex-1 py-1.5 px-2 rounded-lg text-xs font-bold bg-card text-sky-900 dark:text-sky-200 border border-sky-300 dark:border-sky-800 hover:bg-primary hover:text-white shadow-xs active:scale-95 transition-all cursor-pointer"
+                    >
+                      🏠 Quick Home B2C
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyQuickCustomerTemplate("B2B")}
+                      className="flex-1 py-1.5 px-2 rounded-lg text-xs font-bold bg-card text-sky-900 dark:text-sky-200 border border-sky-300 dark:border-sky-800 hover:bg-primary hover:text-white shadow-xs active:scale-95 transition-all cursor-pointer"
+                    >
+                      🏢 Quick Corporate B2B
+                    </button>
+                  </div>
                 </div>
-              </div>
 
-              <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-foreground">
-                    Delivery Physical Address *
-                  </label>
-                  <span className="text-[10px] text-muted-foreground">Min. 3 chars</span>
-                </div>
-                <Input
-                  placeholder="Street address, building, floor, flat/unit #"
-                  value={addAddress}
-                  onChange={(e) => setAddAddress(e.target.value)}
-                  required
-                  className="text-xs"
-                />
-                {addAddress.trim().length > 0 && addAddress.trim().length < 3 && (
-                  <span className="text-[10px] text-amber-500 font-medium block">
-                    ⚠️ Address must be at least 3 characters
-                  </span>
-                )}
-              </div>
+                <form onSubmit={handleCreateCustomer} className="space-y-4">
+                  {/* Type toggle */}
+                  <div className="flex rounded-xl bg-muted p-1 border border-border">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAddCustomerType("B2C");
+                        setAddMaxJarLimit("5");
+                        setAddCreditLimit("1000");
+                        setAddPaymentTerms("0");
+                      }}
+                      className={`flex-1 py-1 text-xs font-medium rounded-md transition-all ${
+                        addCustomerType === "B2C"
+                          ? "bg-primary text-primary-foreground shadow-xs"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      Residential (B2C)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAddCustomerType("B2B");
+                        setAddMaxJarLimit("25");
+                        setAddCreditLimit("10000");
+                        setAddPaymentTerms("30");
+                      }}
+                      className={`flex-1 py-1 text-xs font-medium rounded-md transition-all ${
+                        addCustomerType === "B2B"
+                          ? "bg-primary text-primary-foreground shadow-xs"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      Commercial / Corporate (B2B)
+                    </button>
+                  </div>
 
-              {/* Progressive Disclosure: Collapsible Advanced Fields */}
-              <div className="pt-1">
-                <button
-                  type="button"
-                  onClick={() => setShowAddAdvanced((prev) => !prev)}
-                  className="text-xs font-semibold text-primary hover:text-primary/80 flex items-center gap-1.5 py-1 cursor-pointer select-none"
-                >
-                  {showAddAdvanced ? (
-                    <ChevronUp className="h-4 w-4" />
-                  ) : (
-                    <ChevronDown className="h-4 w-4" />
-                  )}
-                  {showAddAdvanced ? "Hide Extra Details" : "+ More Options (GST, Jar & Credit Limits, Email)"}
-                </button>
-
-                {showAddAdvanced && (
-                  <div className="mt-2.5 p-3 rounded-xl bg-muted/30 border border-border space-y-3 animate-in fade-in-50 duration-200">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div className="space-y-1">
+                  {addCustomerType === "B2B" && (
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between">
                         <label className="text-xs font-semibold text-foreground">
-                          Email Address (Optional)
+                          Business / Institution Name *
                         </label>
-                        <Input
-                          type="email"
-                          placeholder="e.g. admin@example.com"
-                          value={addEmail}
-                          onChange={(e) => setAddEmail(e.target.value)}
-                          className="text-xs"
-                        />
+                        <span className="text-[10px] text-muted-foreground">Required for B2B</span>
                       </div>
+                      <Input
+                        placeholder="e.g. Apex Tech Park Pvt Ltd"
+                        value={addBusinessName}
+                        onChange={(e) => setAddBusinessName(e.target.value)}
+                        required
+                        className="text-xs"
+                      />
+                      {addBusinessName.trim().length === 0 && (
+                        <span className="text-[10px] text-amber-500 font-medium block">
+                          ⚠️ Business name is required for corporate customers
+                        </span>
+                      )}
+                    </div>
+                  )}
 
-                      {addCustomerType === "B2B" && (
-                        <div className="space-y-1">
-                          <label className="text-xs font-semibold text-foreground">
-                            GSTIN (Optional)
-                          </label>
-                          <Input
-                            placeholder="e.g. 29AABCU9603R1ZX"
-                            value={addGstin}
-                            onChange={(e) => setAddGstin(e.target.value)}
-                            className="text-xs"
-                          />
-                        </div>
+                  {/* Essential Fields */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-semibold text-foreground">
+                          Contact Person Name *
+                        </label>
+                        <span className="text-[10px] text-muted-foreground">Min. 2 chars</span>
+                      </div>
+                      <Input
+                        placeholder="e.g. Rajesh Varma"
+                        value={addContactName}
+                        onChange={(e) => setAddContactName(e.target.value)}
+                        required
+                        className="text-xs"
+                      />
+                      {addContactName.trim().length > 0 && addContactName.trim().length < 2 && (
+                        <span className="text-[10px] text-amber-500 font-medium block">
+                          ⚠️ Name must be at least 2 characters
+                        </span>
                       )}
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-xs font-semibold text-foreground">
-                        Delivery Instructions (Optional)
-                      </label>
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-semibold text-foreground">
+                          Phone Number *
+                        </label>
+                        <span className="text-[10px] text-muted-foreground">Min. 6 digits</span>
+                      </div>
                       <Input
-                        placeholder="e.g. Security check at gate 2, call before arrival"
-                        value={addDeliveryInstructions}
-                        onChange={(e) => setAddDeliveryInstructions(e.target.value)}
+                        placeholder="e.g. 9845011223 or 676878"
+                        value={addPhone}
+                        onChange={(e) => setAddPhone(e.target.value)}
+                        required
                         className="text-xs"
                       />
+                      {addPhone.trim().length > 0 && addPhone.trim().length < 6 && (
+                        <span className="text-[10px] text-amber-500 font-medium block">
+                          ⚠️ Needs at least 6 digits ({addPhone.trim().length}/6)
+                        </span>
+                      )}
                     </div>
+                  </div>
 
-                    <div className="grid grid-cols-3 gap-3">
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-semibold text-foreground">
+                        Delivery Physical Address *
+                      </label>
+                      <span className="text-[10px] text-muted-foreground">Min. 3 chars</span>
+                    </div>
+                    <Input
+                      placeholder="Street address, building, floor, flat/unit #"
+                      value={addAddress}
+                      onChange={(e) => setAddAddress(e.target.value)}
+                      required
+                      className="text-xs"
+                    />
+                    {addAddress.trim().length > 0 && addAddress.trim().length < 3 && (
+                      <span className="text-[10px] text-amber-500 font-medium block">
+                        ⚠️ Address must be at least 3 characters
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Progressive Disclosure: Collapsible Advanced Fields */}
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowAddAdvanced((prev) => !prev)}
+                      className="text-xs font-semibold text-primary hover:text-primary/80 flex items-center gap-1.5 py-1 cursor-pointer select-none"
+                    >
+                      {showAddAdvanced ? (
+                        <ChevronUp className="h-4 w-4" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4" />
+                      )}
+                      {showAddAdvanced ? "Hide Extra Details" : "+ More Options (GST, Jar & Credit Limits, Email)"}
+                    </button>
+
+                    {showAddAdvanced && (
+                      <div className="mt-2.5 p-3 rounded-xl bg-muted/30 border border-border space-y-3 animate-in fade-in-50 duration-200">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="space-y-1">
+                            <label className="text-xs font-semibold text-foreground">
+                              Email Address (Optional)
+                            </label>
+                            <Input
+                              type="email"
+                              placeholder="e.g. admin@example.com"
+                              value={addEmail}
+                              onChange={(e) => setAddEmail(e.target.value)}
+                              className="text-xs"
+                            />
+                          </div>
+
+                          {addCustomerType === "B2B" && (
+                            <div className="space-y-1">
+                              <label className="text-xs font-semibold text-foreground">
+                                GSTIN (Optional)
+                              </label>
+                              <Input
+                                placeholder="e.g. 29AABCU9603R1ZX"
+                                value={addGstin}
+                                onChange={(e) => setAddGstin(e.target.value)}
+                                className="text-xs"
+                              />
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="text-xs font-semibold text-foreground">
+                            Delivery Instructions (Optional)
+                          </label>
+                          <Input
+                            placeholder="e.g. Security check at gate 2, call before arrival"
+                            value={addDeliveryInstructions}
+                            onChange={(e) => setAddDeliveryInstructions(e.target.value)}
+                            className="text-xs"
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-3">
+                          <div className="space-y-1">
+                            <label className="text-xs font-semibold text-foreground">
+                              Max Jar Limit
+                            </label>
+                            <Input
+                              type="number"
+                              value={addMaxJarLimit}
+                              onChange={(e) => setAddMaxJarLimit(e.target.value)}
+                              min={1}
+                              className="text-xs"
+                            />
+                          </div>
+
+                          <div className="space-y-1">
+                            <label className="text-xs font-semibold text-foreground">
+                              Credit Limit (₹)
+                            </label>
+                            <Input
+                              type="number"
+                              value={addCreditLimit}
+                              onChange={(e) => setAddCreditLimit(e.target.value)}
+                              min={0}
+                              className="text-xs"
+                            />
+                          </div>
+
+                          <div className="space-y-1">
+                            <label className="text-xs font-semibold text-foreground">
+                              Payment Terms
+                            </label>
+                            <Input
+                              type="number"
+                              value={addPaymentTerms}
+                              onChange={(e) => setAddPaymentTerms(e.target.value)}
+                              min={0}
+                              placeholder="Days"
+                              className="text-xs"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="text-xs font-semibold text-foreground">
+                            Internal Notes (Optional)
+                          </label>
+                          <Input
+                            placeholder="e.g. Preferred delivery schedule"
+                            value={addNotes}
+                            onChange={(e) => setAddNotes(e.target.value)}
+                            className="text-xs"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setIsAddModalOpen(false)}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={isSubmitting}
+                      className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-4"
+                    >
+                      {isSubmitting ? "Registering..." : "Save Customer"}
+                    </Button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* Edit Customer Modal */}
+          {isEditModalOpen && selectedCustomer && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+              <div className="w-full max-w-lg rounded-2xl bg-card border border-border p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+                <div className="flex items-center justify-between border-b border-border pb-3">
+                  <h3 className="font-bold text-base text-foreground flex items-center gap-2">
+                    <Edit3 className="h-5 w-5 text-primary" />
+                    Edit Customer Account ({selectedCustomer.customer_type})
+                  </h3>
+                  <button
+                    onClick={() => setIsEditModalOpen(false)}
+                    className="text-muted-foreground hover:text-foreground text-sm font-bold"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <form onSubmit={handleUpdateCustomer} className="space-y-4">
+                  {selectedCustomer.customer_type === "B2B" && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1">
                         <label className="text-xs font-semibold text-foreground">
-                          Max Jar Limit
+                          Business / Institution Name *
                         </label>
                         <Input
-                          type="number"
-                          value={addMaxJarLimit}
-                          onChange={(e) => setAddMaxJarLimit(e.target.value)}
-                          min={1}
+                          value={editBusinessName}
+                          onChange={(e) => setEditBusinessName(e.target.value)}
+                          required
                           className="text-xs"
                         />
                       </div>
 
                       <div className="space-y-1">
                         <label className="text-xs font-semibold text-foreground">
-                          Credit Limit (₹)
+                          GSTIN (Optional)
                         </label>
                         <Input
-                          type="number"
-                          value={addCreditLimit}
-                          onChange={(e) => setAddCreditLimit(e.target.value)}
-                          min={0}
+                          value={editGstin}
+                          onChange={(e) => setEditGstin(e.target.value)}
                           className="text-xs"
                         />
                       </div>
+                    </div>
+                  )}
 
-                      <div className="space-y-1">
-                        <label className="text-xs font-semibold text-foreground">
-                          Payment Terms
-                        </label>
-                        <Input
-                          type="number"
-                          value={addPaymentTerms}
-                          onChange={(e) => setAddPaymentTerms(e.target.value)}
-                          min={0}
-                          placeholder="Days"
-                          className="text-xs"
-                        />
-                      </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="text-xs font-semibold text-foreground">
+                        Contact Person Name *
+                      </label>
+                      <Input
+                        value={editContactName}
+                        onChange={(e) => setEditContactName(e.target.value)}
+                        required
+                        className="text-xs"
+                      />
                     </div>
 
                     <div className="space-y-1">
                       <label className="text-xs font-semibold text-foreground">
-                        Internal Notes (Optional)
+                        Phone Number *
                       </label>
                       <Input
-                        placeholder="e.g. Preferred delivery schedule"
-                        value={addNotes}
-                        onChange={(e) => setAddNotes(e.target.value)}
+                        value={editPhone}
+                        onChange={(e) => setEditPhone(e.target.value)}
+                        required
                         className="text-xs"
                       />
                     </div>
                   </div>
-                )}
-              </div>
 
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsAddModalOpen(false)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={isSubmitting}
-                  className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-4"
-                >
-                  {isSubmitting ? "Registering..." : "Save Customer"}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Edit Customer Modal */}
-      {isEditModalOpen && selectedCustomer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-2xl bg-card border border-border p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <h3 className="font-bold text-base text-foreground flex items-center gap-2">
-                <Edit3 className="h-5 w-5 text-primary" />
-                Edit Customer Account ({selectedCustomer.customer_type})
-              </h3>
-              <button
-                onClick={() => setIsEditModalOpen(false)}
-                className="text-muted-foreground hover:text-foreground text-sm font-bold"
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleUpdateCustomer} className="space-y-4">
-              {selectedCustomer.customer_type === "B2B" && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
                     <label className="text-xs font-semibold text-foreground">
-                      Business / Institution Name *
+                      Email Address
                     </label>
                     <Input
-                      value={editBusinessName}
-                      onChange={(e) => setEditBusinessName(e.target.value)}
+                      type="email"
+                      value={editEmail}
+                      onChange={(e) => setEditEmail(e.target.value)}
+                      className="text-xs"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-foreground">
+                      Delivery Address *
+                    </label>
+                    <Input
+                      value={editAddress}
+                      onChange={(e) => setEditAddress(e.target.value)}
                       required
                       className="text-xs"
                     />
@@ -2414,576 +2532,524 @@ export default function CustomersPage() {
 
                   <div className="space-y-1">
                     <label className="text-xs font-semibold text-foreground">
-                      GSTIN (Optional)
+                      Delivery Instructions
                     </label>
                     <Input
-                      value={editGstin}
-                      onChange={(e) => setEditGstin(e.target.value)}
+                      value={editDeliveryInstructions}
+                      onChange={(e) => setEditDeliveryInstructions(e.target.value)}
                       className="text-xs"
                     />
                   </div>
-                </div>
-              )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-foreground">
-                    Contact Person Name *
-                  </label>
-                  <Input
-                    value={editContactName}
-                    onChange={(e) => setEditContactName(e.target.value)}
-                    required
-                    className="text-xs"
-                  />
-                </div>
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="space-y-1">
+                      <label className="text-xs font-semibold text-foreground">
+                        Max Jar Limit
+                      </label>
+                      <Input
+                        type="number"
+                        value={editMaxJarLimit}
+                        onChange={(e) => setEditMaxJarLimit(e.target.value)}
+                        min={1}
+                        className="text-xs"
+                      />
+                    </div>
 
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-foreground">
-                    Phone Number *
-                  </label>
-                  <Input
-                    value={editPhone}
-                    onChange={(e) => setEditPhone(e.target.value)}
-                    required
-                    className="text-xs"
-                  />
-                </div>
-              </div>
+                    <div className="space-y-1">
+                      <label className="text-xs font-semibold text-foreground">
+                        Credit Limit (₹)
+                      </label>
+                      <Input
+                        type="number"
+                        value={editCreditLimit}
+                        onChange={(e) => setEditCreditLimit(e.target.value)}
+                        min={0}
+                        className="text-xs"
+                      />
+                    </div>
 
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-foreground">
-                  Email Address
-                </label>
-                <Input
-                  type="email"
-                  value={editEmail}
-                  onChange={(e) => setEditEmail(e.target.value)}
-                  className="text-xs"
-                />
-              </div>
+                    <div className="space-y-1">
+                      <label className="text-xs font-semibold text-foreground">
+                        Payment Terms
+                      </label>
+                      <Input
+                        type="number"
+                        value={editPaymentTerms}
+                        onChange={(e) => setEditPaymentTerms(e.target.value)}
+                        min={0}
+                        className="text-xs"
+                      />
+                    </div>
+                  </div>
 
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-foreground">
-                  Delivery Address *
-                </label>
-                <Input
-                  value={editAddress}
-                  onChange={(e) => setEditAddress(e.target.value)}
-                  required
-                  className="text-xs"
-                />
-              </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-foreground">
+                      Internal Notes
+                    </label>
+                    <Input
+                      value={editNotes}
+                      onChange={(e) => setEditNotes(e.target.value)}
+                      className="text-xs"
+                    />
+                  </div>
 
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-foreground">
-                  Delivery Instructions
-                </label>
-                <Input
-                  value={editDeliveryInstructions}
-                  onChange={(e) => setEditDeliveryInstructions(e.target.value)}
-                  className="text-xs"
-                />
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-foreground">
-                    Max Jar Limit
-                  </label>
-                  <Input
-                    type="number"
-                    value={editMaxJarLimit}
-                    onChange={(e) => setEditMaxJarLimit(e.target.value)}
-                    min={1}
-                    className="text-xs"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-foreground">
-                    Credit Limit (₹)
-                  </label>
-                  <Input
-                    type="number"
-                    value={editCreditLimit}
-                    onChange={(e) => setEditCreditLimit(e.target.value)}
-                    min={0}
-                    className="text-xs"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-foreground">
-                    Payment Terms
-                  </label>
-                  <Input
-                    type="number"
-                    value={editPaymentTerms}
-                    onChange={(e) => setEditPaymentTerms(e.target.value)}
-                    min={0}
-                    className="text-xs"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-foreground">
-                  Internal Notes
-                </label>
-                <Input
-                  value={editNotes}
-                  onChange={(e) => setEditNotes(e.target.value)}
-                  className="text-xs"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsEditModalOpen(false)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={isSubmitting}
-                  className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
-                >
-                  {isSubmitting ? "Saving..." : "Update Customer"}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Collect Direct Payment Modal */}
-      {isPaymentModalOpen && selectedCustomer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl bg-card border border-border p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <h3 className="font-bold text-base text-foreground flex items-center gap-2">
-                <DollarSign className="h-5 w-5 text-emerald-600" />
-                Collect Customer Payment
-              </h3>
-              <button
-                onClick={() => setIsPaymentModalOpen(false)}
-                className="text-muted-foreground hover:text-foreground text-sm font-bold"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* Customer Summary Banner */}
-            <div className="rounded-xl bg-muted/40 p-3 border border-border text-xs space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="font-medium text-muted-foreground">Customer:</span>
-                <span className="font-bold text-foreground">{selectedCustomer.contact_name}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="font-medium text-muted-foreground">Outstanding Balance (A/R):</span>
-                <span
-                  className={`font-extrabold ${
-                    Number(selectedCustomer.current_balance) > 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600"
-                  }`}
-                >
-                  {formatCurrency(selectedCustomer.current_balance)}
-                </span>
-              </div>
-            </div>
-
-            <form onSubmit={handleRecordPayment} className="space-y-4">
-              {/* Optional Invoice Allocation */}
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-foreground">
-                  Allocate to Invoice (Optional)
-                </label>
-                <select
-                  value={paymentInvoiceId}
-                  onChange={(e) => {
-                    const invId = e.target.value;
-                    setPaymentInvoiceId(invId);
-                    if (invId) {
-                      const found = customerInvoices.find((i) => i.id === invId);
-                      if (found && Number(found.balance_due) > 0) {
-                        setPaymentAmount(String(found.balance_due));
-                      }
-                    }
-                  }}
-                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
-                >
-                  <option value="">-- General Account Settlement (Auto A/R) --</option>
-                  {customerInvoices
-                    .filter((inv) => Number(inv.balance_due) > 0)
-                    .map((inv) => (
-                      <option key={inv.id} value={inv.id}>
-                        {inv.invoice_number} ({inv.invoice_date}) — Due: {formatCurrency(inv.balance_due)}
-                      </option>
-                    ))}
-                </select>
-              </div>
-
-              {/* Amount */}
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-foreground">
-                  Payment Amount (₹) *
-                </label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  placeholder="e.g. 500"
-                  value={paymentAmount}
-                  onChange={(e) => setPaymentAmount(e.target.value)}
-                  required
-                  className="text-xs font-bold"
-                />
-              </div>
-
-              {/* Payment Method */}
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-foreground">
-                  Payment Method *
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {(["UPI", "CASH", "BANK_TRANSFER", "CHEQUE"] as const).map((method) => (
-                    <button
-                      key={method}
+                  <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
+                    <Button
                       type="button"
-                      onClick={() => setPaymentMethod(method)}
-                      className={`py-2 px-3 text-xs font-semibold rounded-lg border transition-all text-center ${
-                        paymentMethod === method
-                          ? "border-primary bg-primary/10 text-primary font-bold"
-                          : "border-border bg-card text-muted-foreground hover:bg-muted"
-                      }`}
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setIsEditModalOpen(false)}
                     >
-                      {method.replace("_", " ")}
-                    </button>
-                  ))}
-                </div>
+                      Cancel
+                    </Button>
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={isSubmitting}
+                      className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
+                    >
+                      {isSubmitting ? "Saving..." : "Update Customer"}
+                    </Button>
+                  </div>
+                </form>
               </div>
-
-              {/* Payment Date & Reference */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-foreground">
-                    Collection Date
-                  </label>
-                  <Input
-                    type="date"
-                    value={paymentDate}
-                    onChange={(e) => setPaymentDate(e.target.value)}
-                    required
-                    className="text-xs"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-foreground">
-                    Reference / UTR #
-                  </label>
-                  <Input
-                    placeholder="e.g. UPI-9283741"
-                    value={paymentReference}
-                    onChange={(e) => setPaymentReference(e.target.value)}
-                    className="text-xs"
-                  />
-                </div>
-              </div>
-
-              {/* Notes */}
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-foreground">
-                  Receipt Notes (Optional)
-                </label>
-                <Input
-                  placeholder="e.g. Office cash collection by owner"
-                  value={paymentNotes}
-                  onChange={(e) => setPaymentNotes(e.target.value)}
-                  className="text-xs"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsPaymentModalOpen(false)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={isSubmitting}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
-                >
-                  {isSubmitting ? "Processing..." : "Confirm & Post Ledger"}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Collect Returned Jars Modal (Direct to Inventory Stock) */}
-      {isReturnJarsOpen && customerForReturn && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-3xl bg-card border-2 border-cyan-500/40 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto animate-in fade-in-50 duration-150">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="h-10 w-10 rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white flex items-center justify-center shadow-md shadow-cyan-500/25">
-                  <Droplets className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="font-black text-base text-foreground leading-tight">
-                    Collect Returned Jars
-                  </h3>
-                  <p className="text-[11px] font-semibold text-cyan-600 dark:text-cyan-400">
-                    জার ফেরত গ্রহণ ও সরাসরি গুদামে জমা
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsReturnJarsOpen(false)}
-                className="text-muted-foreground hover:text-foreground h-8 w-8 rounded-full hover:bg-muted flex items-center justify-center font-bold text-base transition-colors cursor-pointer"
-              >
-                ✕
-              </button>
             </div>
+          )}
 
-            {/* Customer Summary & Current Holding Card */}
-            <div className="rounded-2xl bg-cyan-500/10 border border-cyan-500/25 p-3.5 text-xs space-y-2">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-800 dark:text-cyan-300">
-                    Customer Account
-                  </span>
-                  <p className="font-black text-sm text-foreground mt-0.5">
-                    {customerForReturn.contact_name}
-                  </p>
-                  {customerForReturn.business_name && (
-                    <p className="text-[11px] text-muted-foreground font-semibold">
-                      {customerForReturn.business_name}
+          {/* Collect Direct Payment Modal */}
+          {isPaymentModalOpen && selectedCustomer && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+              <div className="w-full max-w-md rounded-2xl bg-card border border-border p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+                <div className="flex items-center justify-between border-b border-border pb-3">
+                  <h3 className="font-bold text-base text-foreground flex items-center gap-2">
+                    <DollarSign className="h-5 w-5 text-emerald-600" />
+                    Collect Customer Payment
+                  </h3>
+                  <button
+                    onClick={() => setIsPaymentModalOpen(false)}
+                    className="text-muted-foreground hover:text-foreground text-sm font-bold"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                {/* Customer Summary Banner */}
+                <div className="rounded-xl bg-muted/40 p-3 border border-border text-xs space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="font-medium text-muted-foreground">Customer:</span>
+                    <span className="font-bold text-foreground">{selectedCustomer.contact_name}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="font-medium text-muted-foreground">Outstanding Balance (A/R):</span>
+                    <span className={`font-extrabold ${Number(selectedCustomer.current_balance) > 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600"}`}>
+                      {formatCurrency(selectedCustomer.current_balance)}
+                    </span>
+                  </div>
+                </div>
+
+                <form onSubmit={handleRecordPayment} className="space-y-4">
+                  {/* Optional Invoice Allocation */}
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-foreground">
+                      Allocate to Invoice (Optional)
+                    </label>
+                    <select
+                      value={paymentInvoiceId}
+                      onChange={(e) => {
+                        const invId = e.target.value;
+                        setPaymentInvoiceId(invId);
+                        if (invId) {
+                          const found = customerInvoices.find((i) => i.id === invId);
+                          if (found && Number(found.balance_due) > 0) {
+                            setPaymentAmount(String(found.balance_due));
+                          }
+                        }
+                      }}
+                      className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
+                    >
+                      <option value="">-- General Account Settlement (Auto A/R) --</option>
+                      {customerInvoices
+                        .filter((inv) => Number(inv.balance_due) > 0)
+                        .map((inv) => (
+                          <option key={inv.id} value={inv.id}>
+                            {inv.invoice_number} ({inv.invoice_date}) — Due: {formatCurrency(inv.balance_due)}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+
+                  {/* Amount */}
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-foreground">
+                      Payment Amount (₹) *
+                    </label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      placeholder="e.g. 500"
+                      value={paymentAmount}
+                      onChange={(e) => setPaymentAmount(e.target.value)}
+                      required
+                      className="text-xs font-bold"
+                    />
+                  </div>
+
+                  {/* Payment Method */}
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-foreground">
+                      Payment Method *
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(["UPI", "CASH", "BANK_TRANSFER", "CHEQUE"] as const).map((method) => (
+                        <button
+                          key={method}
+                          type="button"
+                          onClick={() => setPaymentMethod(method)}
+                          className={`py-2 px-3 text-xs font-semibold rounded-lg border transition-all text-center ${
+                            paymentMethod === method
+                              ? "border-primary bg-primary/10 text-primary font-bold"
+                              : "border-border bg-card text-muted-foreground hover:bg-muted"
+                          }`}
+                        >
+                          {method.replace("_", " ")}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Payment Date & Reference */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="text-xs font-semibold text-foreground">
+                        Collection Date
+                      </label>
+                      <Input
+                        type="date"
+                        value={paymentDate}
+                        onChange={(e) => setPaymentDate(e.target.value)}
+                        required
+                        className="text-xs"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-xs font-semibold text-foreground">
+                        Reference / UTR #
+                      </label>
+                      <Input
+                        placeholder="e.g. UPI-9283741"
+                        value={paymentReference}
+                        onChange={(e) => setPaymentReference(e.target.value)}
+                        className="text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Notes */}
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-foreground">
+                      Receipt Notes (Optional)
+                    </label>
+                    <Input
+                      placeholder="e.g. Office cash collection by owner"
+                      value={paymentNotes}
+                      onChange={(e) => setPaymentNotes(e.target.value)}
+                      className="text-xs"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setIsPaymentModalOpen(false)}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={isSubmitting}
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                    >
+                      {isSubmitting ? "Processing..." : "Confirm & Post Ledger"}
+                    </Button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* Collect Returned Jars Modal (Direct to Inventory Stock) */}
+          {isReturnJarsOpen && customerForReturn && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+              <div className="w-full max-w-md rounded-3xl bg-card border-2 border-cyan-500/40 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto animate-in fade-in-50 duration-150">
+                {/* Modal Header */}
+                <div className="flex items-center justify-between border-b border-border pb-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="h-10 w-10 rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white flex items-center justify-center shadow-md shadow-cyan-500/25">
+                      <Droplets className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h3 className="font-black text-base text-foreground leading-tight">
+                        Collect Returned Jars
+                      </h3>
+                      <p className="text-[11px] font-semibold text-cyan-600 dark:text-cyan-400">
+                        জার ফেরত গ্রহণ ও সরাসরি গুদামে জমা
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsReturnJarsOpen(false)}
+                    className="text-muted-foreground hover:text-foreground h-8 w-8 rounded-full hover:bg-muted flex items-center justify-center font-bold text-base transition-colors cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                {/* Customer Summary & Current Holding Card */}
+                <div className="rounded-2xl bg-cyan-500/10 border border-cyan-500/25 p-3.5 text-xs space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-800 dark:text-cyan-300">
+                        Customer Account
+                      </span>
+                      <p className="font-black text-sm text-foreground mt-0.5">
+                        {customerForReturn.contact_name}
+                      </p>
+                      {customerForReturn.business_name && (
+                        <p className="text-[11px] text-muted-foreground font-semibold">
+                          {customerForReturn.business_name}
+                        </p>
+                      )}
+                    </div>
+                    <div className="text-right">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-800 dark:text-cyan-300">
+                        Jars at House
+                      </span>
+                      <div className="flex items-baseline justify-end gap-1 mt-0.5">
+                        <span className="text-2xl font-black text-cyan-600 dark:text-cyan-400">
+                          {(Number(customerForReturn.total_full_jars_holding || 0) + Number(customerForReturn.total_empty_jars_holding || 0))}
+                        </span>
+                        <span className="text-xs font-bold text-cyan-800/80 dark:text-cyan-400/80">
+                          টি জার (Jars)
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {customerForReturn.address && (
+                    <p className="text-[11px] text-muted-foreground truncate border-t border-cyan-500/15 pt-1.5 flex items-center gap-1">
+                      <MapPin className="h-3 w-3 shrink-0 text-cyan-500" />
+                      {customerForReturn.address}
                     </p>
                   )}
                 </div>
-                <div className="text-right">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-800 dark:text-cyan-300">
-                    Jars at House
-                  </span>
-                  <div className="flex items-baseline justify-end gap-1 mt-0.5">
-                    <span className="text-2xl font-black text-cyan-600 dark:text-cyan-400">
-                      {(Number(customerForReturn.total_full_jars_holding || 0) + Number(customerForReturn.total_empty_jars_holding || 0))}
-                    </span>
-                    <span className="text-xs font-bold text-cyan-800/80 dark:text-cyan-400/80">
-                      টি জার (Jars)
-                    </span>
-                  </div>
-                </div>
-              </div>
 
-              {customerForReturn.address && (
-                <p className="text-[11px] text-muted-foreground truncate border-t border-cyan-500/15 pt-1.5 flex items-center gap-1">
-                  <MapPin className="h-3 w-3 shrink-0 text-cyan-500" />
-                  {customerForReturn.address}
-                </p>
-              )}
+                <form onSubmit={handleConfirmJarReturn} className="space-y-4">
+                  {/* Return Quantity Selector with Stepper & Presets */}
+                  {(() => {
+                    const totalCustJars =
+                      Number(customerForReturn.total_full_jars_holding || 0) +
+                      Number(customerForReturn.total_empty_jars_holding || 0);
+
+                    return (
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <label className="text-xs font-bold text-foreground">
+                            Number of Jars Collected (কয়টি জার ফেরত নিলেন) *
+                          </label>
+                          <span className="text-[11px] font-bold text-cyan-600 dark:text-cyan-400">
+                            Max available: {totalCustJars}
+                          </span>
+                        </div>
+
+                        {/* Stepper Input */}
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setReturnQty((prev) => Math.max(1, prev - 1))}
+                            disabled={returnQty <= 1}
+                            className="h-12 w-12 rounded-2xl bg-muted border border-border text-foreground font-black text-lg flex items-center justify-center hover:bg-muted/80 disabled:opacity-40 active:scale-95 transition-all cursor-pointer"
+                          >
+                            -
+                          </button>
+
+                          <div className="flex-1 relative">
+                            <Input
+                              type="number"
+                              min={1}
+                              max={Math.max(1, totalCustJars)}
+                              value={returnQty}
+                              onChange={(e) => {
+                                const val = parseInt(e.target.value, 10);
+                                if (isNaN(val)) setReturnQty(1);
+                                else setReturnQty(Math.min(totalCustJars, Math.max(1, val)));
+                              }}
+                              className="h-12 text-center text-xl font-black text-foreground rounded-2xl border-2 border-cyan-500/40 focus:border-cyan-500"
+                            />
+                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground pointer-events-none">
+                              JARS
+                            </span>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => setReturnQty((prev) => Math.min(totalCustJars, prev + 1))}
+                            disabled={returnQty >= totalCustJars}
+                            className="h-12 w-12 rounded-2xl bg-muted border border-border text-foreground font-black text-lg flex items-center justify-center hover:bg-muted/80 disabled:opacity-40 active:scale-95 transition-all cursor-pointer"
+                          >
+                            +
+                          </button>
+                        </div>
+
+                        {/* Fast Preset Chips */}
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-[10px] font-bold text-muted-foreground mr-1">Quick:</span>
+                          {[1, 2, 3, 5].map((preset) => (
+                            <button
+                              key={preset}
+                              type="button"
+                              disabled={preset > totalCustJars}
+                              onClick={() => setReturnQty(preset)}
+                              className={`px-3 py-1 text-xs font-bold rounded-xl border transition-all cursor-pointer active:scale-95 ${
+                                returnQty === preset
+                                  ? "bg-cyan-500 text-white border-cyan-500 shadow-sm shadow-cyan-500/25"
+                                  : "bg-muted/60 hover:bg-muted border-border text-foreground disabled:opacity-30 disabled:pointer-events-none"
+                              }`}
+                            >
+                              {preset}
+                            </button>
+                          ))}
+
+                          {totalCustJars > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setReturnQty(totalCustJars)}
+                              className={`ml-auto px-3 py-1 text-xs font-black rounded-xl border transition-all cursor-pointer active:scale-95 ${
+                                returnQty === totalCustJars
+                                  ? "bg-gradient-to-r from-cyan-600 to-blue-600 text-white border-cyan-500 shadow-sm"
+                                  : "bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/30 hover:bg-cyan-500/20"
+                              }`}
+                            >
+                              All ({totalCustJars} Jars)
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Real-Time Custody Calculation */}
+                        <div className="p-3 rounded-2xl bg-muted/50 border border-border space-y-1.5 text-xs">
+                          <div className="flex items-center justify-between text-muted-foreground">
+                            <span>Current Jars at Customer House:</span>
+                            <span className="font-bold text-foreground">{totalCustJars} Jars</span>
+                          </div>
+                          <div className="flex items-center justify-between text-rose-600 dark:text-rose-400 font-semibold">
+                            <span>Minus Collected Jars:</span>
+                            <span className="font-bold">-{returnQty} Jars</span>
+                          </div>
+                          <div className="flex items-center justify-between pt-1.5 border-t border-border font-black text-sm">
+                            <span className="text-foreground">Remaining Customer Balance:</span>
+                            <span className="text-cyan-600 dark:text-cyan-400">
+                              {Math.max(0, totalCustJars - returnQty)} Jars
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Automatic Warehouse Deposit Banner */}
+                        <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex items-start gap-2.5 text-xs">
+                          <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                          <div className="space-y-0.5">
+                            <p className="font-bold text-emerald-800 dark:text-emerald-300">
+                              Automatic Warehouse Stock Deposit
+                            </p>
+                            <p className="text-[11px] text-emerald-700/90 dark:text-emerald-400/90 font-medium leading-relaxed">
+                              These <span className="font-black text-emerald-600 dark:text-emerald-300">+{returnQty} jars</span> will be automatically added into your warehouse inventory stock balance immediately upon confirmation.
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* Optional Notes */}
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-foreground">
+                      Collection Notes (ঐচ্ছিক মন্তব্য)
+                    </label>
+                    <Input
+                      placeholder="e.g. Returned directly to delivery staff / drop off at store"
+                      value={returnNotes}
+                      onChange={(e) => setReturnNotes(e.target.value)}
+                      className="text-xs"
+                    />
+                  </div>
+
+                  {/* Modal Actions */}
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setIsReturnJarsOpen(false)}
+                      disabled={isSubmittingReturn}
+                      className="rounded-xl text-xs cursor-pointer"
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={isSubmittingReturn || returnQty <= 0}
+                      className="bg-gradient-to-r from-cyan-600 via-teal-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-black rounded-xl shadow-md shadow-cyan-600/20 active:scale-95 transition-all cursor-pointer"
+                    >
+                      {isSubmittingReturn ? "Depositing..." : `Confirm Return (+${returnQty} to Stock)`}
+                    </Button>
+                  </div>
+                </form>
+              </div>
             </div>
+          )}
 
-            <form onSubmit={handleConfirmJarReturn} className="space-y-4">
-              {/* Return Quantity Selector with Stepper & Presets */}
-              {(() => {
-                const totalCustJars =
-                  Number(customerForReturn.total_full_jars_holding || 0) +
-                  Number(customerForReturn.total_empty_jars_holding || 0);
+          {/* Confirm Deactivation / Reactivation Dialog */}
+          {selectedCustomer && (
+            <ConfirmDialog
+              isOpen={isToggleActiveOpen}
+              onClose={() => setIsToggleActiveOpen(false)}
+              onConfirm={handleToggleActive}
+              title={
+                selectedCustomer.is_active
+                  ? `Deactivate ${selectedCustomer.contact_name}?`
+                  : `Reactivate ${selectedCustomer.contact_name}?`
+              }
+              description={
+                selectedCustomer.is_active
+                  ? "Deactivating will prevent new delivery dispatches to this account. Historical orders, payments, invoices, and jar custody balances are strictly preserved."
+                  : "Reactivating will restore this client account for active route delivery dispatches and orders."
+              }
+              confirmLabel={selectedCustomer.is_active ? "Deactivate Account" : "Reactivate Account"}
+              variant={selectedCustomer.is_active ? "destructive" : "primary"}
+              isLoading={isSubmitting}
+            />
+          )}
 
-                return (
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <label className="text-xs font-bold text-foreground">
-                        Number of Jars Collected (কয়টি জার ফেরত নিলেন) *
-                      </label>
-                      <span className="text-[11px] font-bold text-cyan-600 dark:text-cyan-400">
-                        Max available: {totalCustJars}
-                      </span>
-                    </div>
-
-                    {/* Stepper Input */}
-                    <div className="flex items-center gap-3">
-                      <button
-                        type="button"
-                        onClick={() => setReturnQty((prev) => Math.max(1, prev - 1))}
-                        disabled={returnQty <= 1}
-                        className="h-12 w-12 rounded-2xl bg-muted border border-border text-foreground font-black text-lg flex items-center justify-center hover:bg-muted/80 disabled:opacity-40 active:scale-95 transition-all cursor-pointer"
-                      >
-                        -
-                      </button>
-
-                      <div className="flex-1 relative">
-                        <Input
-                          type="number"
-                          min={1}
-                          max={Math.max(1, totalCustJars)}
-                          value={returnQty}
-                          onChange={(e) => {
-                            const val = parseInt(e.target.value, 10);
-                            if (isNaN(val)) setReturnQty(1);
-                            else setReturnQty(Math.min(totalCustJars, Math.max(1, val)));
-                          }}
-                          className="h-12 text-center text-xl font-black text-foreground rounded-2xl border-2 border-cyan-500/40 focus:border-cyan-500"
-                        />
-                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground pointer-events-none">
-                          JARS
-                        </span>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => setReturnQty((prev) => Math.min(totalCustJars, prev + 1))}
-                        disabled={returnQty >= totalCustJars}
-                        className="h-12 w-12 rounded-2xl bg-muted border border-border text-foreground font-black text-lg flex items-center justify-center hover:bg-muted/80 disabled:opacity-40 active:scale-95 transition-all cursor-pointer"
-                      >
-                        +
-                      </button>
-                    </div>
-
-                    {/* Fast Preset Chips */}
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-[10px] font-bold text-muted-foreground mr-1">Quick:</span>
-                      {[1, 2, 3, 5].map((preset) => (
-                        <button
-                          key={preset}
-                          type="button"
-                          disabled={preset > totalCustJars}
-                          onClick={() => setReturnQty(preset)}
-                          className={`px-3 py-1 text-xs font-bold rounded-xl border transition-all cursor-pointer active:scale-95 ${
-                            returnQty === preset
-                              ? "bg-cyan-500 text-white border-cyan-500 shadow-sm shadow-cyan-500/25"
-                              : "bg-muted/60 hover:bg-muted border-border text-foreground disabled:opacity-30 disabled:pointer-events-none"
-                          }`}
-                        >
-                          {preset}
-                        </button>
-                      ))}
-
-                      {totalCustJars > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setReturnQty(totalCustJars)}
-                          className={`ml-auto px-3 py-1 text-xs font-black rounded-xl border transition-all cursor-pointer active:scale-95 ${
-                            returnQty === totalCustJars
-                              ? "bg-gradient-to-r from-cyan-600 to-blue-600 text-white border-cyan-500 shadow-sm"
-                              : "bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/30 hover:bg-cyan-500/20"
-                          }`}
-                        >
-                          All ({totalCustJars} Jars)
-                        </button>
-                      )}
-                    </div>
-
-                    {/* Real-Time Custody Calculation */}
-                    <div className="p-3 rounded-2xl bg-muted/50 border border-border space-y-1.5 text-xs">
-                      <div className="flex items-center justify-between text-muted-foreground">
-                        <span>Current Jars at Customer House:</span>
-                        <span className="font-bold text-foreground">{totalCustJars} Jars</span>
-                      </div>
-                      <div className="flex items-center justify-between text-rose-600 dark:text-rose-400 font-semibold">
-                        <span>Minus Collected Jars:</span>
-                        <span className="font-bold">-{returnQty} Jars</span>
-                      </div>
-                      <div className="flex items-center justify-between pt-1.5 border-t border-border font-black text-sm">
-                        <span className="text-foreground">Remaining Customer Balance:</span>
-                        <span className="text-cyan-600 dark:text-cyan-400">
-                          {Math.max(0, totalCustJars - returnQty)} Jars
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Automatic Warehouse Deposit Banner */}
-                    <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex items-start gap-2.5 text-xs">
-                      <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                      <div className="space-y-0.5">
-                        <p className="font-bold text-emerald-800 dark:text-emerald-300">
-                          Automatic Warehouse Stock Deposit
-                        </p>
-                        <p className="text-[11px] text-emerald-700/90 dark:text-emerald-400/90 font-medium leading-relaxed">
-                          These <span className="font-black text-emerald-600 dark:text-emerald-300">+{returnQty} jars</span> will be automatically added into your warehouse inventory stock balance immediately upon confirmation.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })()}
-
-              {/* Optional Notes */}
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-foreground">
-                  Collection Notes (ঐচ্ছিক মন্তব্য)
-                </label>
-                <Input
-                  placeholder="e.g. Returned directly to delivery staff / drop off at store"
-                  value={returnNotes}
-                  onChange={(e) => setReturnNotes(e.target.value)}
-                  className="text-xs"
-                />
-              </div>
-
-              {/* Modal Actions */}
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsReturnJarsOpen(false)}
-                  disabled={isSubmittingReturn}
-                  className="rounded-xl text-xs cursor-pointer"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={isSubmittingReturn || returnQty <= 0}
-                  className="bg-gradient-to-r from-cyan-600 via-teal-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-black rounded-xl shadow-md shadow-cyan-600/20 active:scale-95 transition-all cursor-pointer"
-                >
-                  {isSubmittingReturn ? "Depositing..." : `Confirm Return (+${returnQty} to Stock)`}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Confirm Deactivation / Reactivation Dialog */}
-      {selectedCustomer && (
-        <ConfirmDialog
-          isOpen={isToggleActiveOpen}
-          onClose={() => setIsToggleActiveOpen(false)}
-          onConfirm={handleToggleActive}
-          title={
-            selectedCustomer.is_active
-              ? `Deactivate ${selectedCustomer.contact_name}?`
-              : `Reactivate ${selectedCustomer.contact_name}?`
-          }
-          description={
-            selectedCustomer.is_active
-              ? "Deactivating will prevent new delivery dispatches to this account. Historical orders, payments, invoices, and jar custody balances are strictly preserved."
-              : "Reactivating will restore this client account for active route delivery dispatches and orders."
-          }
-          confirmLabel={selectedCustomer.is_active ? "Deactivate Account" : "Reactivate Account"}
-          variant={selectedCustomer.is_active ? "destructive" : "primary"}
-          isLoading={isSubmitting}
-        />
-      )
-      }
+          {/* Delete / Archive Customer Dialog */}
+          {selectedCustomer && (
+            <ConfirmDialog
+              isOpen={isDeleteOpen}
+              onClose={() => setIsDeleteOpen(false)}
+              onConfirm={handleDeleteCustomer}
+              title={`Delete ${selectedCustomer.contact_name}?`}
+              description={
+                "Customers with existing orders, invoices, payments, or jar movements are safely archived (deactivated) instead of physically deleted, so financial and custody history is never lost. Customers with no history are permanently removed."
+              }
+              confirmLabel="Delete Customer"
+              variant="destructive"
+              isLoading={isSubmitting}
+            />
+          )}
     </div>
   );
 }

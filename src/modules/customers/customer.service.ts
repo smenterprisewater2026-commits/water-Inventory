@@ -690,3 +690,49 @@ export async function returnCustomerJars(
   }
 }
 
+export async function deleteCustomer(id: string): Promise<ActionResponse<{ deleted: boolean }>> {
+  try {
+    const supabase = await createClient();
+
+    const [orders, invoices, payments, movements] = await Promise.all([
+      supabase.from("orders").select("id", { count: "exact", head: true }).eq("customer_id", id),
+      supabase.from("invoices").select("id", { count: "exact", head: true }).eq("customer_id", id),
+      supabase.from("customer_payments").select("id", { count: "exact", head: true }).eq("customer_id", id),
+      supabase.from("jar_custody_movements").select("id", { count: "exact", head: true }).eq("source_location_id", id),
+    ]);
+
+    const hasBusinessHistory = [orders.count, invoices.count, payments.count, movements.count]
+      .some((count) => (count ?? 0) > 0);
+
+    if (hasBusinessHistory) {
+      const disabled = await updateCustomer(id, { is_active: false });
+      if (!disabled.success) {
+        return { success: false, error: disabled.error || "Customer has business history and could not be safely archived." };
+      }
+      return { success: true, data: { deleted: false } };
+    }
+
+    const { data: customer } = await supabase
+      .from("customers")
+      .select("location_id")
+      .eq("id", id)
+      .maybeSingle();
+
+    const { error } = await supabase.from("customers").delete().eq("id", id);
+    if (error) {
+      return { success: false, error: error.message };
+    }
+
+    if (customer?.location_id) {
+      await supabase.from("locations").delete().eq("id", customer.location_id);
+    }
+
+    return { success: true, data: { deleted: true } };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Failed to delete customer.",
+    };
+  }
+}
+

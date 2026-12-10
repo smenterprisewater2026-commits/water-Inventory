@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
 import { Dialog } from "@/components/ui/Dialog";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -31,6 +32,7 @@ import {
   markPurchaseReceived,
   recordSupplierPayment,
   getSupplierPayments,
+  cancelPurchase,
 } from "@/modules/purchases/purchase.service";
 import {
   PurchaseRecord,
@@ -139,6 +141,10 @@ export default function PurchasesPage() {
   const [activePurchaseDetails, setActivePurchaseDetails] = React.useState<PurchaseRecord | null>(null);
   const [purchasePayments, setPurchasePayments] = React.useState<SupplierPaymentRecord[]>([]);
   const [isLoadingPayments, setIsLoadingPayments] = React.useState(false);
+
+  // Cancel Purchase Order
+  const [purchaseToCancel, setPurchaseToCancel] = React.useState<PurchaseRecord | null>(null);
+  const [isCancellingPurchase, setIsCancellingPurchase] = React.useState(false);
 
   // Load Data
   const loadData = React.useCallback(async (isManualRefresh = false) => {
@@ -467,6 +473,32 @@ export default function PurchasesPage() {
     });
     setReceiveRows(rows);
     setIsReceiveModalOpen(true);
+  };
+
+  // Cancel an unreceived purchase order
+  const handleCancelPurchase = async () => {
+    if (!purchaseToCancel) return;
+
+    const target = purchaseToCancel;
+    setIsCancellingPurchase(true);
+    const res = await cancelPurchase(target.id);
+    setIsCancellingPurchase(false);
+
+    if (res.success) {
+      setPurchaseToCancel(null);
+      addToast({
+        type: "success",
+        title: "Purchase Order Cancelled",
+        message: `${target.po_number} was cancelled. No stock or ledger impact was posted.`,
+      });
+      await loadData();
+    } else {
+      addToast({
+        type: "error",
+        title: "Cancel Failed",
+        message: res.error || "Could not cancel this purchase order.",
+      });
+    }
   };
 
   // Submit Goods Receipt
@@ -1071,6 +1103,20 @@ export default function PurchasesPage() {
                             Receive Goods
                           </Button>
                         )}
+
+                        {(p.status === "ORDERED" || p.status === "DRAFT") &&
+                          Number(p.amount_paid || 0) === 0 && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setPurchaseToCancel(p)}
+                              className="h-7 px-2 text-[11px] gap-1 border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                              title="Cancel this unreceived purchase order"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                              Cancel
+                            </Button>
+                          )}
 
                         {p.balance_due > 0 && (
                           <Button
@@ -1860,6 +1906,21 @@ export default function PurchasesPage() {
           )}
         </div>
       </Dialog>
+
+      {/* Cancel Purchase Order Confirmation */}
+      {purchaseToCancel && (
+        <ConfirmDialog
+          isOpen={Boolean(purchaseToCancel)}
+          onClose={() => !isCancellingPurchase && setPurchaseToCancel(null)}
+          onConfirm={handleCancelPurchase}
+          title={`Cancel ${purchaseToCancel.po_number}?`}
+          description="This marks the purchase order as CANCELLED. It only works while no goods have been received and no supplier payment has been recorded, so stock quantities and the financial ledger are untouched."
+          confirmLabel="Cancel Purchase Order"
+          cancelLabel="Keep Order"
+          variant="destructive"
+          isLoading={isCancellingPurchase}
+        />
+      )}
     </div>
   );
 }

@@ -408,6 +408,64 @@ export async function recordSupplierPayment(
 }
 
 /**
+ * Cancel a purchase order that has not yet been received.
+ * Received stock and recorded supplier payments cannot be cancelled through this
+ * path — those require a return/adjustment or a payment reversal so the ledger
+ * and inventory remain auditable.
+ */
+export async function cancelPurchase(
+  id: string
+): Promise<ActionResponse<{ cancelled: boolean; status: string }>> {
+  try {
+    const supabase = await createClient();
+
+    const { data: existing, error: fetchError } = await supabase
+      .from("purchases")
+      .select("id, status, payment_status, amount_paid")
+      .eq("id", id)
+      .single();
+
+    if (fetchError || !existing) {
+      return { success: false, error: fetchError?.message || "Purchase order not found." };
+    }
+
+    if (existing.status === "CANCELLED") {
+      return { success: false, error: "This purchase order is already cancelled." };
+    }
+
+    if (existing.status === "RECEIVED" || existing.status === "PARTIALLY_RECEIVED") {
+      return {
+        success: false,
+        error:
+          "Goods have already been received into stock. Cancelling is not allowed — record a stock adjustment or supplier return instead.",
+      };
+    }
+
+    if (Number(existing.amount_paid || 0) > 0 || existing.payment_status !== "UNPAID") {
+      return {
+        success: false,
+        error:
+          "Payments are recorded against this purchase order. Reverse the supplier payment before cancelling.",
+      };
+    }
+
+    const { error } = await supabase
+      .from("purchases")
+      .update({ status: "CANCELLED", updated_at: new Date().toISOString() })
+      .eq("id", id);
+
+    if (error) {
+      return { success: false, error: error.message };
+    }
+
+    return { success: true, data: { cancelled: true, status: "CANCELLED" } };
+  } catch (err: unknown) {
+    const message = formatErrorMessage(err, "Failed to cancel purchase order.");
+    return { success: false, error: message };
+  }
+}
+
+/**
  * Retrieve a single purchase order by ID with line items
  */
 export async function getPurchaseById(id: string): Promise<ActionResponse<PurchaseRecord>> {

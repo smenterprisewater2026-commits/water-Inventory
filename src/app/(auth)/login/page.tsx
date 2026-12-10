@@ -83,13 +83,22 @@ function LoginForm() {
         return;
       }
 
-      // Use verified Auth metadata immediately. Avoid a second cross-region
-      // database round trip before navigation; the session provider resolves
-      // authoritative profile and permissions in the background.
+      // Resolve the authoritative role from the profile row. Auth metadata is
+      // only a fallback, and unknown roles must never default to "owner".
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("role, full_name")
+        .eq("id", data.user.id)
+        .maybeSingle();
+
       const userMeta = data.user.user_metadata;
       const userAppMeta = data.user.app_metadata;
-      const userRole = (userAppMeta?.role || userMeta?.role || "owner") as "owner" | "staff";
-      const fullName = (userMeta?.full_name as string | undefined) || "Admin";
+      const resolvedRole = profile?.role || userAppMeta?.role || userMeta?.role;
+      const userRole = (resolvedRole === "owner" ? "owner" : "staff") as "owner" | "staff";
+      const fullName =
+        profile?.full_name ||
+        (userMeta?.full_name as string | undefined) ||
+        "User";
 
       addToast({
         type: "success",

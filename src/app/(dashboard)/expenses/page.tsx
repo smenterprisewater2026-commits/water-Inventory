@@ -91,6 +91,17 @@ export default function UnifiedExpensesFinancialPage() {
   const [vehicleNumber, setVehicleNumber] = React.useState("");
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
+  // Auto-open the record-expense modal when navigated from a dashboard quick action.
+  React.useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("new") === "true") {
+        setIsAddModalOpen(true);
+        window.history.replaceState({}, "", window.location.pathname);
+      }
+    }
+  }, []);
+
   // Calculate Date Boundaries
   const getDateRangeParams = React.useCallback(() => {
     const now = new Date();

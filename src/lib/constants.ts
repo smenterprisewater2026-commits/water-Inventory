@@ -95,6 +95,14 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
         moduleNumber: 7,
         roles: ["owner"],
       },
+      {
+        title: "Product Catalog",
+        href: "/products",
+        icon: ShoppingBag,
+        isImplemented: true,
+        moduleNumber: 5,
+        roles: ["owner"],
+      },
     ],
   },
   {
@@ -106,7 +114,7 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
         icon: UserCheck,
         isImplemented: true,
         moduleNumber: 11,
-        roles: ["owner", "staff"],
+        roles: ["owner"],
       },
     ],
   },

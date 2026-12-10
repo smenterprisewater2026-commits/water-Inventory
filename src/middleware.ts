@@ -33,6 +33,8 @@ const OWNER_ONLY_ROUTES = [
   "/dashboard/pricing",
   "/expenses",
   "/dashboard/expenses",
+  "/products",
+  "/dashboard/products",
 ];
 
 interface SupabaseJwtPayload {
@@ -188,14 +190,19 @@ export async function middleware(request: NextRequest) {
     );
 
     if (isOwnerRoute) {
-      const metaRole = jwt.user_metadata?.role || jwt.app_metadata?.role;
-      if (metaRole && metaRole !== "owner") {
+      const appRole = jwt.app_metadata?.role;
+      if (appRole === "owner") {
+        return response;
+      }
+      if (appRole) {
         return NextResponse.redirect(new URL("/forbidden", request.url));
       }
+      // No service-controlled role in the token. Never grant owner access from
+      // user_metadata (client-editable) — fall through to the verified DB check.
+    } else {
+      // Unexpired session on a non-owner route passes instantly.
+      return response;
     }
-
-    // Unexpired session passes instantly with 0ms network latency
-    return response;
   }
 
   // 7. Token is expired or missing: Call Supabase SSR client to refresh session using refresh_token
@@ -245,14 +252,12 @@ export async function middleware(request: NextRequest) {
     );
 
     if (isOwnerRoute) {
-      const metaRole = (user.user_metadata?.role || user.app_metadata?.role) as string | undefined;
-      if (metaRole === "owner") {
-        return response;
-      }
-      if (metaRole && metaRole !== "owner") {
+      const appRole = (user.app_metadata?.role as string | undefined) ?? undefined;
+      if (appRole && appRole !== "owner") {
         return NextResponse.redirect(new URL("/forbidden", request.url));
       }
 
+      // Always confirm against the authoritative profile row.
       const { data: profile } = await supabase
         .from("profiles")
         .select("role")

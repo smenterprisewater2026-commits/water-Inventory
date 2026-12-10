@@ -38,7 +38,6 @@ export default function RegisterPage() {
         password,
         options: {
           data: {
-            role: "owner",
             full_name: fullName.trim(),
             phone: phone.trim(),
           },

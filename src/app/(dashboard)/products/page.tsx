@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import {
   Package,
   Plus,
@@ -34,7 +33,7 @@ import {
   ProductInput,
   ProductInputSchema,
 } from "@/modules/products/product.schema";
-import { getInventoryStockLevels } from "@/modules/inventory/inventory.service";
+import { getInventoryStockLevels, adjustStock } from "@/modules/inventory/inventory.service";
 import { InventoryItemRecord } from "@/modules/inventory/inventory.schema";
 
 const CATEGORY_OPTIONS = [
@@ -106,6 +105,8 @@ interface FormState {
   default_sale_price: string;
   cost_price: string;
   deposit_amount: string;
+  reorder_level: string;
+  opening_stock: string;
   hsn_code: string;
   gst_rate: number;
   cgst_rate: number;
@@ -123,6 +124,8 @@ const DEFAULT_FORM_STATE: FormState = {
   default_sale_price: "90",
   cost_price: "45",
   deposit_amount: "150",
+  reorder_level: "50",
+  opening_stock: "0",
   hsn_code: "2201",
   gst_rate: 5,
   cgst_rate: 2.5,
@@ -133,11 +136,6 @@ const DEFAULT_FORM_STATE: FormState = {
 };
 
 export default function ProductsPage() {
-  const router = useRouter();
-  React.useEffect(() => {
-    router.replace("/inventory");
-  }, [router]);
-
   const { addToast } = useToast();
 
   const [products, setProducts] = React.useState<ProductRecord[]>([]);
@@ -219,6 +217,8 @@ export default function ProductsPage() {
       default_sale_price: prod.default_sale_price.toString(),
       cost_price: prod.cost_price.toString(),
       deposit_amount: prod.deposit_amount.toString(),
+      reorder_level: (prod.reorder_level ?? 50).toString(),
+      opening_stock: "0",
       hsn_code: prod.hsn_code,
       gst_rate: prod.gst_rate,
       cgst_rate: prod.cgst_rate,
@@ -252,6 +252,8 @@ export default function ProductsPage() {
     const salePrice = Number(formData.default_sale_price);
     const costPrice = Number(formData.cost_price);
     const depositAmt = formData.is_reusable_jar ? Number(formData.deposit_amount) : 0;
+    const reorderLevel = Number(formData.reorder_level);
+    const openingStock = Number(formData.opening_stock);
 
     const payload: ProductInput = {
       sku: formData.sku.trim(),
@@ -261,6 +263,7 @@ export default function ProductsPage() {
       default_sale_price: isNaN(salePrice) ? 0 : salePrice,
       cost_price: isNaN(costPrice) ? 0 : costPrice,
       deposit_amount: isNaN(depositAmt) ? 0 : depositAmt,
+      reorder_level: isNaN(reorderLevel) ? 50 : Math.max(0, Math.round(reorderLevel)),
       hsn_code: formData.hsn_code.trim(),
       gst_rate: formData.gst_rate,
       cgst_rate: formData.cgst_rate,
@@ -310,10 +313,23 @@ export default function ProductsPage() {
       } else {
         const res = await createProduct(payload);
         if (res.success && res.data) {
+          const initialQty = isNaN(openingStock) ? 0 : Math.max(0, Math.round(openingStock));
+          let stockNote = "";
+          if (initialQty > 0) {
+            const stockRes = await adjustStock({
+              product_id: res.data.id,
+              quantity_delta: initialQty,
+              movement_type: "PHYSICAL_AUDIT_ADJUSTMENT",
+              reason: "Opening stock on product creation",
+            });
+            stockNote = stockRes.success
+              ? ` Added ${initialQty} ${res.data.unit_of_measure || "units"} of opening stock to the Central Warehouse.`
+              : ` However, opening stock could not be added: ${stockRes.error || "unknown error"}. Add it from Inventory.`;
+          }
           addToast({
             type: "success",
             title: "Product Created",
-            message: `Successfully created "${res.data.name}" in catalog.`,
+            message: `Successfully created "${res.data.name}" in catalog.${stockNote}`,
           });
           setIsFormModalOpen(false);
           await loadCatalogData();
@@ -842,8 +858,8 @@ export default function ProductsPage() {
             </div>
           </div>
 
-          {/* Row 3: Pricing (Sale & Cost) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* Row 3: Pricing (Sale, Cost & Reorder Threshold) */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <Input
                 label="Default Selling Price (₹) *"
@@ -870,7 +886,41 @@ export default function ProductsPage() {
                 required
               />
             </div>
+            <div>
+              <Input
+                label="Reorder Alert Level (units) *"
+                type="number"
+                step="1"
+                min="0"
+                placeholder="50"
+                value={formData.reorder_level}
+                onChange={(e) => setFormData({ ...formData, reorder_level: e.target.value })}
+                error={formErrors.reorder_level}
+                required
+              />
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Low-stock alerts trigger at or below this warehouse quantity.
+              </p>
+            </div>
           </div>
+
+          {/* Opening Stock (Create Only) */}
+          {!isEditing && (
+            <div>
+              <Input
+                label="Opening Stock at Central Warehouse (units)"
+                type="number"
+                step="1"
+                min="0"
+                placeholder="0"
+                value={formData.opening_stock}
+                onChange={(e) => setFormData({ ...formData, opening_stock: e.target.value })}
+              />
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Optional. Records an ADJUSTMENT_IN movement so the product is immediately sellable.
+              </p>
+            </div>
+          )}
 
           {/* Row 4: HSN Code & GST Preset */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

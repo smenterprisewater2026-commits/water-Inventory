@@ -151,6 +151,7 @@ CREATE TABLE IF NOT EXISTS public.products (
     sgst_rate NUMERIC(5,2) NOT NULL CHECK (sgst_rate >= 0),
     igst_rate NUMERIC(5,2) NOT NULL CHECK (igst_rate >= 0),
     cess_rate NUMERIC(5,2) NOT NULL DEFAULT 0.00 CHECK (cess_rate >= 0),
+    reorder_level INTEGER NOT NULL DEFAULT 50 CHECK (reorder_level >= 0),
     is_reusable_jar BOOLEAN NOT NULL DEFAULT false,
     is_active BOOLEAN NOT NULL DEFAULT true,
     created_at TIMESTAMPTZ NOT NULL DEFAULT pg_catalog.now(),
@@ -194,7 +195,7 @@ CREATE TABLE IF NOT EXISTS public.stock_movements (
     movement_type VARCHAR(40) NOT NULL CHECK (
         movement_type IN ('PURCHASE_RECEIPT', 'POS_SALE', 'DELIVERY_DISPATCH', 'DELIVERY_RETURN', 'ADJUSTMENT_IN', 'ADJUSTMENT_OUT', 'SCRAP_WRITEOFF')
     ),
-    reference_type VARCHAR(30) CHECK (reference_type IN ('PURCHASE', 'POS_SALE', 'ORDER', 'DELIVERY_STOP', 'AUDIT')),
+    reference_type VARCHAR(30) CHECK (reference_type IN ('PURCHASE', 'POS_SALE', 'ORDER', 'DELIVERY_STOP', 'AUDIT', 'MANUAL_ADJUSTMENT', 'OPENING_STOCK')),
     reference_id UUID,
     notes TEXT,
     created_by UUID REFERENCES public.profiles(id),
@@ -222,7 +223,7 @@ CREATE TABLE IF NOT EXISTS public.jar_custody_movements (
             'VEHICLE_RETURN_TO_WAREHOUSE', 'SUPPLIER_PURCHASE', 'RETURN_TO_SUPPLIER'
         )
     ),
-    reference_type VARCHAR(30) CHECK (reference_type IN ('ORDER', 'DELIVERY_STOP', 'PURCHASE', 'BATCH_WASH', 'AUDIT')),
+    reference_type VARCHAR(30) CHECK (reference_type IN ('ORDER', 'DELIVERY_STOP', 'PURCHASE', 'BATCH_WASH', 'AUDIT', 'MANUAL_ADJUSTMENT', 'OPENING_STOCK')),
     reference_id UUID,
     notes TEXT,
     created_by UUID REFERENCES public.profiles(id),

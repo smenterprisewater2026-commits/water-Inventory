@@ -151,6 +151,7 @@ CREATE TABLE IF NOT EXISTS public.products (
     sgst_rate NUMERIC(5,2) NOT NULL CHECK (sgst_rate >= 0),
     igst_rate NUMERIC(5,2) NOT NULL CHECK (igst_rate >= 0),
     cess_rate NUMERIC(5,2) NOT NULL DEFAULT 0.00 CHECK (cess_rate >= 0),
+    reorder_level INTEGER NOT NULL DEFAULT 50 CHECK (reorder_level >= 0),
     is_reusable_jar BOOLEAN NOT NULL DEFAULT false,
     is_active BOOLEAN NOT NULL DEFAULT true,
     created_at TIMESTAMPTZ NOT NULL DEFAULT pg_catalog.now(),

@@ -307,6 +307,10 @@ BEGIN
 END $$;
 
 -- 4.3 Core Product Catalog
+-- Ensure the reorder threshold column exists before seeding it.
+ALTER TABLE public.products
+    ADD COLUMN IF NOT EXISTS reorder_level INTEGER NOT NULL DEFAULT 50;
+
 INSERT INTO public.products (
     sku,
     name,

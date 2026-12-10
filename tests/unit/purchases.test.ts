@@ -12,6 +12,7 @@ import {
   recordSupplierPayment,
   getSupplierPayments,
   getPurchaseById,
+  cancelPurchase,
 } from "@/modules/purchases/purchase.service";
 
 // Mock Supabase Server Client
@@ -473,6 +474,63 @@ describe("Purchase Management & Inward Inventory Module", () => {
         p_amount: 5000,
         p_payment_method: "BANK_TRANSFER",
       }));
+    });
+  });
+
+  describe("Purchase Order Cancellation", () => {
+    function mockPurchase(existing: Record<string, unknown>) {
+      const mockEqUpdate = vi.fn().mockResolvedValue({ error: null });
+      const mockUpdate = vi.fn().mockReturnValue({ eq: mockEqUpdate });
+      const mockSingle = vi.fn().mockResolvedValue({ data: existing, error: null });
+      const mockEqSelect = vi.fn().mockReturnValue({ single: mockSingle });
+      const mockSelect = vi.fn().mockReturnValue({ eq: mockEqSelect });
+      const mockFrom = vi
+        .fn()
+        .mockReturnValueOnce({ select: mockSelect })
+        .mockReturnValueOnce({ update: mockUpdate });
+      (createClient as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ from: mockFrom });
+      return { mockUpdate, mockEqUpdate };
+    }
+
+    it("cancels an unreceived, unpaid purchase order", async () => {
+      const { mockUpdate } = mockPurchase({
+        id: dummyPurchaseId,
+        status: "ORDERED",
+        payment_status: "UNPAID",
+        amount_paid: 0,
+      });
+
+      const res = await cancelPurchase(dummyPurchaseId);
+      expect(res.success).toBe(true);
+      expect(mockUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({ status: "CANCELLED" })
+      );
+    });
+
+    it("refuses to cancel after goods are received", async () => {
+      mockPurchase({
+        id: dummyPurchaseId,
+        status: "PARTIALLY_RECEIVED",
+        payment_status: "UNPAID",
+        amount_paid: 0,
+      });
+
+      const res = await cancelPurchase(dummyPurchaseId);
+      expect(res.success).toBe(false);
+      if (!res.success) expect(res.error).toMatch(/received/i);
+    });
+
+    it("refuses to cancel when a supplier payment exists", async () => {
+      mockPurchase({
+        id: dummyPurchaseId,
+        status: "ORDERED",
+        payment_status: "PARTIALLY_PAID",
+        amount_paid: 100,
+      });
+
+      const res = await cancelPurchase(dummyPurchaseId);
+      expect(res.success).toBe(false);
+      if (!res.success) expect(res.error).toMatch(/payment/i);
     });
   });
 });
