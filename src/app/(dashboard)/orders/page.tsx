@@ -52,6 +52,8 @@ import {
   createCustomer,
 } from "@/modules/customers/customer.service";
 import { getProducts } from "@/modules/products/product.service";
+import { upsertCustomerSpecialPrice } from "@/modules/pricing/special-price.service";
+import { useAppSession } from "@/components/providers/AppSessionProvider";
 import { CustomerRecord } from "@/modules/customers/customer.schema";
 import { StaffRecord } from "@/modules/staff/staff.schema";
 import { ProductRecord } from "@/modules/products/product.schema";
@@ -61,7 +63,9 @@ interface OrderItemFormRow {
   product_id: string;
   quantity: number;
   unit_price: number;
+  base_unit_price: number;
   gst_rate: number;
+  default_gst_rate: number;
 }
 
 const ORDERS_STORAGE_KEY = "aquatrack_orders_cache_v2";
@@ -99,6 +103,8 @@ function getInitialOrdersData() {
 
 export default function OrdersPage() {
   const { addToast } = useToast();
+  const { user } = useAppSession();
+  const isOwner = user.role === "owner";
 
   const initialData = React.useMemo(() => getInitialOrdersData(), []);
 
@@ -141,7 +147,11 @@ export default function OrdersPage() {
     deliveryDate?: string;
     deliveryAddress?: string;
     items?: string;
+    priceOverrideReason?: string;
   }>({});
+  const [priceDrafts, setPriceDrafts] = React.useState<Record<string, string>>({});
+  const [priceOverrideReason, setPriceOverrideReason] = React.useState("");
+  const [savePriceForFutureOrders, setSavePriceForFutureOrders] = React.useState(false);
   const [showQuickAddCustomer, setShowQuickAddCustomer] = React.useState(false);
   const [quickCustName, setQuickCustName] = React.useState("");
   const [quickCustPhone, setQuickCustPhone] = React.useState("");
@@ -157,6 +167,7 @@ export default function OrdersPage() {
   const deliveryDateRef = React.useRef<HTMLDivElement | null>(null);
   const deliveryAddressRef = React.useRef<HTMLDivElement | null>(null);
   const itemsSectionRef = React.useRef<HTMLDivElement | null>(null);
+  const priceOverrideRef = React.useRef<HTMLDivElement | null>(null);
 
   // Cancellation Modal State
   const [orderToCancel, setOrderToCancel] = React.useState<OrderRecord | null>(null);
@@ -303,18 +314,36 @@ export default function OrdersPage() {
       setCustomerSpecialPrices(specialMap);
 
       // Re-evaluate unit prices for existing item rows if customer has special pricing
+      const nextDrafts: Record<string, string> = {};
       setItemRows((prev) =>
         prev.map((row) => {
           const prod = products.find((p) => p.id === row.product_id);
-          const effectivePrice = specialMap[row.product_id] ?? (prod ? Number(prod.default_sale_price) : row.unit_price);
+          const effectivePrice = specialMap[row.product_id] ?? (prod ? Number(prod.default_sale_price) : row.base_unit_price);
+          nextDrafts[row.product_id] = String(effectivePrice);
           return {
             ...row,
             unit_price: effectivePrice,
+            base_unit_price: effectivePrice,
           };
         })
       );
+      setPriceDrafts(nextDrafts);
     } else {
       setCustomerSpecialPrices({});
+      const nextDrafts: Record<string, string> = {};
+      setItemRows((prev) =>
+        prev.map((row) => {
+          const prod = products.find((p) => p.id === row.product_id);
+          const effectivePrice = prod ? Number(prod.default_sale_price) : row.base_unit_price;
+          nextDrafts[row.product_id] = String(effectivePrice);
+          return {
+            ...row,
+            unit_price: effectivePrice,
+            base_unit_price: effectivePrice,
+          };
+        })
+      );
+      setPriceDrafts(nextDrafts);
     }
   };
 
@@ -331,6 +360,9 @@ export default function OrdersPage() {
     setOrderCatalogSearch("");
     setOrderCatalogCategory("ALL");
     setOrderFormErrors({});
+    setPriceDrafts({});
+    setPriceOverrideReason("");
+    setSavePriceForFutureOrders(false);
     setShowQuickAddCustomer(false);
     setQuickCustName("");
     setQuickCustPhone("");
@@ -341,14 +373,19 @@ export default function OrdersPage() {
     // Start with default reusable jar or first active product
     const defaultProd = products.find((p) => p.is_reusable_jar) || products[0];
     if (defaultProd) {
+      const defPrice = Number(defaultProd.default_sale_price);
+      const defGst = Number(defaultProd.gst_rate || 0);
       setItemRows([
         {
           product_id: defaultProd.id,
           quantity: 2,
-          unit_price: Number(defaultProd.default_sale_price),
-          gst_rate: Number(defaultProd.gst_rate || 0),
+          unit_price: defPrice,
+          base_unit_price: defPrice,
+          gst_rate: defGst,
+          default_gst_rate: defGst,
         },
       ]);
+      setPriceDrafts({ [defaultProd.id]: String(defPrice) });
     } else {
       setItemRows([]);
     }
@@ -375,11 +412,12 @@ export default function OrdersPage() {
 
     setOrderFormErrors((prev) => ({ ...prev, items: undefined }));
     const price = customerSpecialPrices[jarProd.id] ?? Number(jarProd.default_sale_price);
+    const gst = Number(jarProd.gst_rate || 0);
 
     setItemRows((prev) => {
       const idx = prev.findIndex((r) => r.product_id === jarProd.id);
       if (idx >= 0) {
-        return prev.map((r, i) => (i === idx ? { ...r, quantity: targetQty, unit_price: price } : r));
+        return prev.map((r, i) => (i === idx ? { ...r, quantity: targetQty, base_unit_price: price } : r));
       }
       return [
         ...prev,
@@ -387,10 +425,13 @@ export default function OrdersPage() {
           product_id: jarProd.id,
           quantity: targetQty,
           unit_price: price,
-          gst_rate: Number(jarProd.gst_rate || 0),
+          base_unit_price: price,
+          gst_rate: gst,
+          default_gst_rate: gst,
         },
       ];
     });
+    setPriceDrafts((prev) => (prev[jarProd.id] !== undefined ? prev : { ...prev, [jarProd.id]: String(price) }));
   };
 
 
@@ -402,14 +443,20 @@ export default function OrdersPage() {
 
   const updateProductQty = (prod: ProductRecord, newQty: number) => {
     const price = customerSpecialPrices[prod.id] ?? Number(prod.default_sale_price);
+    const gst = Number(prod.gst_rate || 0);
     if (newQty <= 0) {
       setItemRows((prev) => prev.filter((r) => r.product_id !== prod.id));
+      setPriceDrafts((prev) => {
+        const next = { ...prev };
+        delete next[prod.id];
+        return next;
+      });
     } else {
       setOrderFormErrors((prev) => ({ ...prev, items: undefined }));
       setItemRows((prev) => {
         const idx = prev.findIndex((r) => r.product_id === prod.id);
         if (idx >= 0) {
-          return prev.map((r, i) => (i === idx ? { ...r, quantity: newQty, unit_price: price } : r));
+          return prev.map((r, i) => (i === idx ? { ...r, quantity: newQty, base_unit_price: price } : r));
         }
         return [
           ...prev,
@@ -417,12 +464,57 @@ export default function OrdersPage() {
             product_id: prod.id,
             quantity: newQty,
             unit_price: price,
-            gst_rate: Number(prod.gst_rate || 0),
+            base_unit_price: price,
+            gst_rate: gst,
+            default_gst_rate: gst,
           },
         ];
       });
+      setPriceDrafts((prev) => (prev[prod.id] !== undefined ? prev : { ...prev, [prod.id]: String(price) }));
     }
   };
+
+  const updateItemRowPrice = (productId: string, rawVal: string) => {
+    if (!isOwner) return;
+    setPriceDrafts((prev) => ({ ...prev, [productId]: rawVal }));
+    const parsed = parseFloat(rawVal);
+    if (!isNaN(parsed) && parsed >= 0) {
+      setItemRows((prev) =>
+        prev.map((r) => (r.product_id === productId ? { ...r, unit_price: Math.round(parsed * 100) / 100 } : r))
+      );
+    }
+  };
+
+  const resetItemRowPrice = (productId: string) => {
+    setItemRows((prev) =>
+      prev.map((r) => {
+        if (r.product_id === productId) {
+          setPriceDrafts((d) => ({ ...d, [productId]: String(r.base_unit_price) }));
+          return { ...r, unit_price: r.base_unit_price };
+        }
+        return r;
+      })
+    );
+  };
+
+  const toggleItemRowGst = (productId: string) => {
+    if (!isOwner) return;
+    setItemRows((prev) =>
+      prev.map((r) => {
+        if (r.product_id === productId) {
+          const nextGst = r.gst_rate > 0 ? 0 : r.default_gst_rate;
+          return { ...r, gst_rate: nextGst };
+        }
+        return r;
+      })
+    );
+  };
+
+  const overriddenRows = React.useMemo(
+    () => itemRows.filter((r) => Math.abs(r.unit_price - r.base_unit_price) > 0.001),
+    [itemRows]
+  );
+  const hasPriceOverride = isOwner && overriddenRows.length > 0;
 
   const addProductQtyDelta = (prod: ProductRecord, delta: number) => {
     const current = getProductQty(prod.id);
@@ -596,7 +688,15 @@ export default function OrdersPage() {
 
   // Remove a product row from cart
   const handleRemoveProductRow = (index: number) => {
+    const removed = itemRows[index];
     setItemRows((prev) => prev.filter((_, idx) => idx !== index));
+    if (removed) {
+      setPriceDrafts((prev) => {
+        const next = { ...prev };
+        delete next[removed.product_id];
+        return next;
+      });
+    }
   };
 
   // Calculated Order Totals
@@ -631,6 +731,7 @@ export default function OrdersPage() {
       deliveryDate?: string;
       deliveryAddress?: string;
       items?: string;
+      priceOverrideReason?: string;
     } = {};
 
     if (!selectedCustomerId) {
@@ -651,6 +752,10 @@ export default function OrdersPage() {
       errors.items = "Please add at least 1 product to the order cart.";
     }
 
+    if (hasPriceOverride && priceOverrideReason.trim().length < 5) {
+      errors.priceOverrideReason = "Price override reason is required (minimum 5 characters).";
+    }
+
     if (Object.keys(errors).length > 0) {
       setOrderFormErrors(errors);
       const firstTarget = errors.customer
@@ -659,7 +764,9 @@ export default function OrdersPage() {
           ? deliveryDateRef.current
           : errors.deliveryAddress
             ? deliveryAddressRef.current
-            : itemsSectionRef.current;
+            : errors.items
+              ? itemsSectionRef.current
+              : priceOverrideRef.current;
       firstTarget?.scrollIntoView({ behavior: "smooth", block: "center" });
       addToast({
         type: "error",
@@ -740,6 +847,7 @@ export default function OrdersPage() {
           ? "Store Counter Pickup (গ্রাহক নিজে সংগ্রহ করবেন)"
           : (deliveryAddress.trim() || cust?.address || "Customer Address"),
         notes: (isSelfPickup ? "[SELF-PICKUP] " : "") + (orderNotes.trim() || ""),
+        price_override_reason: hasPriceOverride ? priceOverrideReason.trim() : null,
         items: payloadItems,
       };
 
@@ -747,6 +855,20 @@ export default function OrdersPage() {
 
       if (!res.success || !res.data) {
         throw new Error(res.error || "Failed to create order.");
+      }
+
+      let savedContractCount = 0;
+      if (hasPriceOverride && savePriceForFutureOrders && selectedCustomerId) {
+        const contractResults = await Promise.all(
+          overriddenRows.map((r) =>
+            upsertCustomerSpecialPrice({
+              customer_id: selectedCustomerId,
+              product_id: r.product_id,
+              special_price: r.unit_price,
+            })
+          )
+        );
+        savedContractCount = contractResults.filter((cr) => cr.success).length;
       }
 
       const createdOrder = res.data;
@@ -771,7 +893,10 @@ export default function OrdersPage() {
       addToast({
         type: "success",
         title: "Order Dispatched",
-        message: `Order #${createdOrder.order_number} created successfully with ${payloadItems.length} line items.`,
+        message:
+          savedContractCount > 0
+            ? `Order #${createdOrder.order_number} created and saved ${savedContractCount} custom price(s) for future orders.`
+            : `Order #${createdOrder.order_number} created successfully with ${payloadItems.length} line items.`,
       });
 
       // Background silent revalidation of orders list
@@ -2393,7 +2518,13 @@ export default function OrdersPage() {
                 {itemRows.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => setItemRows([])}
+                    onClick={() => {
+                      setItemRows([]);
+                      setPriceDrafts({});
+                      setPriceOverrideReason("");
+                      setSavePriceForFutureOrders(false);
+                      setOrderFormErrors((p) => ({ ...p, priceOverrideReason: undefined }));
+                    }}
                     className="text-[11px] font-bold text-rose-600 hover:text-rose-700 dark:text-rose-400 cursor-pointer"
                   >
                     Clear All
@@ -2418,26 +2549,76 @@ export default function OrdersPage() {
                     const lineSubtotal = row.quantity * row.unit_price;
                     const lineTax = (lineSubtotal * row.gst_rate) / 100;
                     const lineTotal = lineSubtotal + lineTax;
+                    const isPriceEdited = Math.abs(row.unit_price - row.base_unit_price) > 0.001;
 
                     return (
                       <div
                         key={row.product_id}
-                        className="p-3 rounded-xl bg-muted/40 dark:bg-slate-900 border border-border flex items-center justify-between gap-3"
+                        className="p-3 rounded-xl bg-muted/40 dark:bg-slate-900 border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                       >
-                        <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="flex items-start gap-2.5 min-w-0 flex-1">
                           <span className="text-xl shrink-0">{prod ? getProductEmoji(prod) : "📦"}</span>
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex-1 space-y-1">
                             <div className="font-black text-xs sm:text-sm text-foreground truncate">
                               {prod?.name || "Product"}
                             </div>
-                            <div className="text-[11px] text-muted-foreground flex items-center gap-2">
-                              <span>₹{row.unit_price} / unit</span>
-                              {row.gst_rate > 0 && <span>• GST {row.gst_rate}%</span>}
-                            </div>
+
+                            {isOwner ? (
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <div className="inline-flex items-center gap-1 bg-background border border-border rounded-lg px-2 py-0.5 focus-within:ring-2 focus-within:ring-sky-500">
+                                  <span className="text-[11px] font-bold text-muted-foreground">₹</span>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    step="0.01"
+                                    value={priceDrafts[row.product_id] ?? String(row.unit_price)}
+                                    onChange={(e) => updateItemRowPrice(row.product_id, e.target.value)}
+                                    aria-label={`Unit price for ${prod?.name || "product"}`}
+                                    className="w-16 text-xs font-black text-foreground bg-transparent focus:outline-none"
+                                  />
+                                  <span className="text-[10px] text-muted-foreground">/ unit</span>
+                                </div>
+
+                                {isPriceEdited && (
+                                  <button
+                                    type="button"
+                                    onClick={() => resetItemRowPrice(row.product_id)}
+                                    className="text-[10px] font-bold text-amber-600 dark:text-amber-400 hover:underline cursor-pointer"
+                                    title="Restore standard/contract price"
+                                  >
+                                    Std ₹{row.base_unit_price} • Reset
+                                  </button>
+                                )}
+
+                                {row.default_gst_rate > 0 ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleItemRowGst(row.product_id)}
+                                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition-colors cursor-pointer ${
+                                      row.gst_rate > 0
+                                        ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/20"
+                                        : "bg-slate-500/10 text-muted-foreground border-border hover:bg-muted line-through"
+                                    }`}
+                                    title="Click to enable or disable GST for this item"
+                                  >
+                                    {row.gst_rate > 0
+                                      ? `GST ${row.gst_rate}% ON`
+                                      : `No GST (0%)`}
+                                  </button>
+                                ) : (
+                                  <span className="text-[10px] text-muted-foreground">0% GST</span>
+                                )}
+                              </div>
+                            ) : (
+                              <div className="text-[11px] text-muted-foreground flex items-center gap-2">
+                                <span>₹{row.unit_price} / unit</span>
+                                {row.gst_rate > 0 && <span>• GST {row.gst_rate}%</span>}
+                              </div>
+                            )}
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-3 shrink-0">
+                        <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
                           {/* Stepper */}
                           <div className="flex items-center gap-1 bg-card dark:bg-slate-950 border border-border rounded-lg p-0.5">
                             <button
@@ -2468,6 +2649,11 @@ export default function OrdersPage() {
                             <span className="font-black text-xs sm:text-sm text-foreground block">
                               ₹{Math.round(lineTotal * 100) / 100}
                             </span>
+                            {row.gst_rate > 0 && (
+                              <span className="text-[10px] text-muted-foreground block">
+                                +₹{Math.round(lineTax * 100) / 100} GST
+                              </span>
+                            )}
                           </div>
 
                           {/* Remove */}
@@ -2482,6 +2668,78 @@ export default function OrdersPage() {
                       </div>
                     );
                   })}
+                </div>
+              )}
+
+              {/* Owner Price Override Reason & Save For Future Orders */}
+              {hasPriceOverride && (
+                <div
+                  ref={priceOverrideRef}
+                  className={`p-3.5 rounded-xl border-2 space-y-3 transition-colors ${
+                    orderFormErrors.priceOverrideReason
+                      ? "border-red-500 ring-2 ring-red-500/20 bg-red-50/40 dark:bg-red-950/20"
+                      : "border-amber-500/40 bg-amber-500/5"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-xs font-black text-foreground">
+                      Price Change Reason (দাম পরিবর্তনের কারণ) *
+                    </label>
+                    <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                      Owner Override ({overriddenRows.length} item{overriddenRows.length > 1 ? "s" : ""})
+                    </span>
+                  </div>
+
+                  <Input
+                    placeholder="e.g. Bulk order discount or regular customer agreed rate (min 5 chars)"
+                    value={priceOverrideReason}
+                    onChange={(e) => {
+                      setPriceOverrideReason(e.target.value);
+                      if (e.target.value.trim().length >= 5) {
+                        setOrderFormErrors((p) => ({ ...p, priceOverrideReason: undefined }));
+                      }
+                    }}
+                    error={orderFormErrors.priceOverrideReason}
+                    className="text-xs bg-background"
+                  />
+
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {[
+                      "Bulk order discount",
+                      "Regular customer rate",
+                      "Goodwill / loyalty discount",
+                      "Wholesale price match",
+                    ].map((presetReason) => (
+                      <button
+                        key={presetReason}
+                        type="button"
+                        onClick={() => {
+                          setPriceOverrideReason(presetReason);
+                          setOrderFormErrors((p) => ({ ...p, priceOverrideReason: undefined }));
+                        }}
+                        className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-card border border-border hover:bg-muted text-muted-foreground cursor-pointer"
+                      >
+                        + {presetReason}
+                      </button>
+                    ))}
+                  </div>
+
+                  <label className="flex items-start gap-2.5 pt-2 border-t border-border/60 cursor-pointer text-xs">
+                    <input
+                      type="checkbox"
+                      checked={savePriceForFutureOrders}
+                      onChange={(e) => setSavePriceForFutureOrders(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded text-sky-600 focus:ring-sky-500 cursor-pointer"
+                    />
+                    <span>
+                      <strong className="text-foreground block">
+                        Save modified price(s) for this customer&apos;s future orders
+                      </strong>
+                      <span className="text-[11px] text-muted-foreground">
+                        Automatically updates this customer&apos;s Special Price contract so future orders default to this rate.
+                      </span>
+                    </span>
+                  </label>
                 </div>
               )}
 

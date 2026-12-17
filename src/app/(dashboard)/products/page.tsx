@@ -159,6 +159,9 @@ export default function ProductsPage() {
   // Status toggle confirmation dialog
   const [confirmToggleTarget, setConfirmToggleTarget] = React.useState<ProductRecord | null>(null);
   const [isToggleLoading, setIsToggleLoading] = React.useState(false);
+  const [togglingGstProductId, setTogglingGstProductId] = React.useState<string | null>(null);
+  const lastNonZeroGstRef = React.useRef<Record<string, number>>({});
+  const formLastNonZeroGstRef = React.useRef<number>(18);
 
   // Load products and inventory balances
   const loadCatalogData = React.useCallback(async () => {
@@ -209,6 +212,9 @@ export default function ProductsPage() {
   const handleOpenEditModal = (prod: ProductRecord) => {
     setIsEditing(true);
     setCurrentProductId(prod.id);
+    if (prod.gst_rate > 0) {
+      formLastNonZeroGstRef.current = prod.gst_rate;
+    }
     setFormData({
       sku: prod.sku,
       name: prod.name,
@@ -233,6 +239,9 @@ export default function ProductsPage() {
 
   // Handle GST selection with automatic CGST, SGST, IGST breakdown
   const handleGstPresetChange = (rate: number) => {
+    if (rate > 0) {
+      formLastNonZeroGstRef.current = rate;
+    }
     const half = Number((rate / 2).toFixed(2));
     setFormData((prev) => ({
       ...prev,
@@ -241,6 +250,46 @@ export default function ProductsPage() {
       sgst_rate: half,
       igst_rate: rate,
     }));
+  };
+
+  // Toggle GST directly in the product catalog table
+  const handleToggleProductGst = async (prod: ProductRecord) => {
+    const currentRate = Number(prod.gst_rate || 0);
+    if (currentRate > 0) {
+      lastNonZeroGstRef.current[prod.id] = currentRate;
+    }
+    const nextRate = currentRate > 0 ? 0 : (lastNonZeroGstRef.current[prod.id] || 18);
+    const half = Number((nextRate / 2).toFixed(2));
+
+    setTogglingGstProductId(prod.id);
+    try {
+      const res = await updateProduct(prod.id, {
+        gst_rate: nextRate,
+        cgst_rate: half,
+        sgst_rate: half,
+        igst_rate: nextRate,
+      });
+
+      if (res.success && res.data) {
+        setProducts((prev) => prev.map((p) => (p.id === prod.id ? res.data! : p)));
+        addToast({
+          type: "success",
+          title: nextRate > 0 ? "GST Enabled" : "GST Disabled",
+          message:
+            nextRate > 0
+              ? `"${prod.name}" GST set to ${nextRate}%.`
+              : `"${prod.name}" set to 0% (GST Disabled).`,
+        });
+      } else {
+        addToast({
+          type: "error",
+          title: "GST Update Failed",
+          message: res.error || "Could not update GST setting.",
+        });
+      }
+    } finally {
+      setTogglingGstProductId(null);
+    }
   };
 
   // Form submit handler
@@ -710,13 +759,31 @@ export default function ProductsPage() {
 
                         {/* GST Rate */}
                         <td className="py-3.5 px-4 text-right">
-                          <div className="space-y-0.5">
-                            <span className="font-bold text-foreground">
-                              {prod.gst_rate}% GST
-                            </span>
-                            <span className="text-[10px] text-muted-foreground block font-mono">
-                              ({prod.cgst_rate}% + {prod.sgst_rate}%)
-                            </span>
+                          <div className="space-y-1 flex flex-col items-end">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleProductGst(prod)}
+                              disabled={togglingGstProductId === prod.id}
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold border transition-colors cursor-pointer disabled:opacity-50 ${
+                                Number(prod.gst_rate) > 0
+                                  ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/20"
+                                  : "bg-muted text-muted-foreground border-border hover:bg-muted/80"
+                              }`}
+                              title="Click to toggle GST ON/OFF for this product"
+                            >
+                              <span>
+                                {togglingGstProductId === prod.id
+                                  ? "Updating..."
+                                  : Number(prod.gst_rate) > 0
+                                    ? `GST ${prod.gst_rate}% ON`
+                                    : "GST OFF (0%)"}
+                              </span>
+                            </button>
+                            {Number(prod.gst_rate) > 0 && (
+                              <span className="text-[10px] text-muted-foreground block font-mono">
+                                ({prod.cgst_rate}% + {prod.sgst_rate}%)
+                              </span>
+                            )}
                           </div>
                         </td>
 
@@ -935,9 +1002,26 @@ export default function ProductsPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
-                GST Tax Rate Preset *
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  GST Tax Rate Preset *
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleGstPresetChange(
+                      formData.gst_rate > 0 ? 0 : (formLastNonZeroGstRef.current || 18)
+                    )
+                  }
+                  className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition-colors cursor-pointer ${
+                    formData.gst_rate > 0
+                      ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                      : "bg-muted text-muted-foreground border-border"
+                  }`}
+                >
+                  {formData.gst_rate > 0 ? "GST Enabled (Tap to Disable)" : "GST Disabled (Tap to Enable)"}
+                </button>
+              </div>
               <select
                 value={formData.gst_rate}
                 onChange={(e) => handleGstPresetChange(Number(e.target.value))}

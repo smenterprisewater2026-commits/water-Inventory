@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUserId } from "@/lib/auth/verify-user";
 import { ActionResponse, PaginatedResult } from "@/types/api.types";
 import {
   SpecialPriceInput,
@@ -324,6 +325,85 @@ export async function createSpecialPrice(
     return { success: true, data: data as SpecialPriceRecord };
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Failed to create special price.";
+    return { success: false, error: message };
+  }
+}
+
+/**
+ * Create or update a customer's ongoing special price contract (Owner only).
+ * Used when the owner checks "Save modified price for this customer's future orders" during order placement.
+ */
+export async function upsertCustomerSpecialPrice(input: {
+  customer_id: string;
+  product_id: string;
+  special_price: number;
+}): Promise<ActionResponse<SpecialPriceRecord>> {
+  try {
+    const supabase = await createClient();
+    const userId = await getVerifiedUserId(supabase);
+    if (!userId) {
+      return { success: false, error: "UNAUTHORIZED: Active session required." };
+    }
+
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role, is_active")
+      .eq("id", userId)
+      .maybeSingle();
+
+    if (!profile?.is_active || profile.role !== "owner") {
+      return { success: false, error: "FORBIDDEN: Administrative owner privileges required." };
+    }
+
+    const today = new Date().toISOString().split("T")[0];
+    const validated = SpecialPriceInputSchema.parse({
+      customer_id: input.customer_id,
+      product_id: input.product_id,
+      special_price: input.special_price,
+      effective_from: today,
+      effective_to: null,
+    });
+
+    const { data: existing } = await supabase
+      .from("customer_special_prices")
+      .select("id")
+      .eq("customer_id", validated.customer_id)
+      .eq("product_id", validated.product_id)
+      .maybeSingle();
+
+    if (existing?.id) {
+      const { data, error } = await supabase
+        .from("customer_special_prices")
+        .update({
+          special_price: validated.special_price,
+          effective_from: today,
+          effective_to: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", existing.id)
+        .select("*")
+        .single();
+
+      if (error) return { success: false, error: error.message };
+      return { success: true, data: data as SpecialPriceRecord };
+    }
+
+    const { data, error } = await supabase
+      .from("customer_special_prices")
+      .insert({
+        customer_id: validated.customer_id,
+        product_id: validated.product_id,
+        special_price: validated.special_price,
+        effective_from: today,
+        effective_to: null,
+      })
+      .select("*")
+      .single();
+
+    if (error) return { success: false, error: error.message };
+    return { success: true, data: data as SpecialPriceRecord };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Failed to save customer contract price.";
     return { success: false, error: message };
   }
 }
