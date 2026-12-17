@@ -969,15 +969,19 @@ export default function StaffSalaryPage() {
               </div>
             )}
 
-            <form onSubmit={handleAdvanceSubmit} className="space-y-3">
+            <form onSubmit={handleAdvanceSubmit} noValidate className="space-y-3">
               {/* Select Staff Member */}
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-foreground">Select Active Staff Member</label>
                 <select
                   value={advanceStaffId}
                   onChange={(e) => setAdvanceStaffId(e.target.value)}
-                  required
-                  className="w-full rounded-lg border border-border bg-background p-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                  aria-invalid={Boolean(advanceModalError && !advanceStaffId)}
+                  className={`w-full rounded-lg border bg-background p-2 text-xs text-foreground focus:outline-none focus:ring-1 ${
+                    advanceModalError && !advanceStaffId
+                      ? "border-red-500 ring-1 ring-red-500/30 bg-red-50/40 dark:bg-red-950/20 focus:ring-red-500"
+                      : "border-border focus:ring-primary"
+                  }`}
                 >
                   <option value="" disabled>Choose staff member...</option>
                   {summaries.map((s) => (
@@ -997,8 +1001,8 @@ export default function StaffSalaryPage() {
                     min={1}
                     value={advanceAmount || ""}
                     onChange={(e) => setAdvanceAmount(Number(e.target.value))}
+                    error={advanceModalError && advanceAmount <= 0 ? "Enter an amount > 0" : undefined}
                     placeholder="e.g. 2000"
-                    required
                     className="text-xs"
                   />
                 </div>
@@ -1008,7 +1012,7 @@ export default function StaffSalaryPage() {
                     type="date"
                     value={advanceDate}
                     onChange={(e) => setAdvanceDate(e.target.value)}
-                    required
+                    error={advanceModalError && !advanceDate ? "Date required" : undefined}
                     className="text-xs"
                   />
                 </div>
@@ -1076,7 +1080,7 @@ export default function StaffSalaryPage() {
                 <Button
                   type="submit"
                   size="sm"
-                  disabled={isRecordingAdvance || advanceAmount <= 0}
+                  disabled={isRecordingAdvance}
                   className="bg-amber-600 hover:bg-amber-500 text-white font-semibold"
                 >
                   {isRecordingAdvance ? "Recording..." : "Confirm Advance"}
@@ -1111,7 +1115,7 @@ export default function StaffSalaryPage() {
               </div>
             )}
 
-            <form onSubmit={handleDisburseSubmit} className="space-y-3">
+            <form onSubmit={handleDisburseSubmit} noValidate className="space-y-3">
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-foreground">Period Month</label>
@@ -1119,7 +1123,7 @@ export default function StaffSalaryPage() {
                     type="month"
                     value={periodMonth}
                     onChange={(e) => setPeriodMonth(e.target.value)}
-                    required
+                    error={salaryModalError && !periodMonth ? "Period month required" : undefined}
                     className="text-xs"
                   />
                 </div>
@@ -1235,7 +1239,7 @@ export default function StaffSalaryPage() {
                 <Button
                   type="submit"
                   size="sm"
-                  disabled={isDisbursing || amountPaid <= 0}
+                  disabled={isDisbursing}
                   className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold"
                 >
                   {isDisbursing ? "Disbursing..." : "Confirm Disbursement"}

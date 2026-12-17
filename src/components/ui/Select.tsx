@@ -35,9 +35,10 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
           <select
             id={selectId}
             ref={ref}
+            aria-invalid={Boolean(error)}
             className={cn(
               "flex min-h-[42px] sm:min-h-[36px] h-10 sm:h-9 w-full appearance-none rounded-md border border-input bg-background px-3 py-1.5 pr-8 text-base sm:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 transition-colors shadow-xs",
-              error && "border-destructive focus-visible:ring-destructive",
+              error && "border-red-500 ring-1 ring-red-500/30 bg-red-50/40 dark:bg-red-950/20 focus-visible:ring-red-500",
               className
             )}
             {...props}
@@ -55,7 +56,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
           </select>
           <ChevronDown className="pointer-events-none absolute right-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
         </div>
-        {error && <p className="text-xs font-medium text-destructive">{error}</p>}
+        {error && <p className="text-xs font-semibold text-red-600 dark:text-red-400">{error}</p>}
       </div>
     );
   }

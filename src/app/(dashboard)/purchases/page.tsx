@@ -119,6 +119,11 @@ export default function PurchasesPage() {
   const [poNotes, setPoNotes] = React.useState("");
   const [createItemRows, setCreateItemRows] = React.useState<PurchaseItemFormRow[]>([]);
   const [isSubmittingPO, setIsSubmittingPO] = React.useState(false);
+  const [poErrors, setPoErrors] = React.useState<{
+    supplier?: string;
+    purchaseDate?: string;
+    items?: string;
+  }>({});
 
   // Goods Receipt Modal
   const [isReceiveModalOpen, setIsReceiveModalOpen] = React.useState(false);
@@ -135,6 +140,10 @@ export default function PurchasesPage() {
   const [paymentDate, setPaymentDate] = React.useState(new Date().toISOString().split("T")[0]);
   const [paymentNotes, setPaymentNotes] = React.useState("");
   const [isSubmittingPayment, setIsSubmittingPayment] = React.useState(false);
+  const [payErrors, setPayErrors] = React.useState<{
+    amount?: string;
+    date?: string;
+  }>({});
 
   // Purchase Details Modal
   const [isDetailsModalOpen, setIsDetailsModalOpen] = React.useState(false);
@@ -165,9 +174,24 @@ export default function PurchasesPage() {
         throw new Error(purchasesRes.error || "Failed to load purchases.");
       }
 
+      if (!suppliersRes.success) {
+        addToast({
+          type: "error",
+          title: "Supplier Connection Issue",
+          message: suppliersRes.error || "Could not load suppliers.",
+        });
+      }
+      if (!productsRes.success) {
+        addToast({
+          type: "error",
+          title: "Product Connection Issue",
+          message: productsRes.error || "Could not load products.",
+        });
+      }
+
       const freshPurchases = purchasesRes.data || [];
-      const freshSuppliers = suppliersRes.success && suppliersRes.data?.items ? suppliersRes.data.items : [];
-      const freshProducts = productsRes.success && productsRes.data?.items ? productsRes.data.items : [];
+      const freshSuppliers = suppliersRes.success && suppliersRes.data?.items ? suppliersRes.data.items : cachedPurchasesState?.suppliers || [];
+      const freshProducts = productsRes.success && productsRes.data?.items ? productsRes.data.items : cachedPurchasesState?.products || [];
 
       setPurchases(freshPurchases);
       setSuppliers(freshSuppliers);
@@ -196,7 +220,7 @@ export default function PurchasesPage() {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, []);
+  }, [addToast]);
 
   React.useEffect(() => {
     loadData(false);
@@ -223,6 +247,7 @@ export default function PurchasesPage() {
     setExpectedDeliveryDate("");
     setPoNotes("");
     setAutoReceiveStock(true);
+    setPoErrors({});
 
     // Initialize with first product or reusable jar
     const defaultProduct = products.find((p) => p.is_reusable_jar) || products[0];
@@ -337,23 +362,27 @@ export default function PurchasesPage() {
   // Submit Create PO
   const handleSubmitCreatePO = async (e: React.FormEvent) => {
     e.preventDefault();
+    const errs: { supplier?: string; purchaseDate?: string; items?: string } = {};
     if (!selectedSupplierId) {
-      addToast({
-        type: "error",
-        title: "Validation Error",
-        message: "Please select a supplier.",
-      });
-      return;
+      errs.supplier = "Please select a supplier.";
+    }
+    if (!purchaseDate) {
+      errs.purchaseDate = "Purchase date is required.";
+    }
+    if (createItemRows.length === 0) {
+      errs.items = "Purchase order must contain at least one line item.";
     }
 
-    if (createItemRows.length === 0) {
+    if (Object.keys(errs).length > 0) {
+      setPoErrors(errs);
       addToast({
         type: "error",
-        title: "Validation Error",
-        message: "Purchase order must contain at least one line item.",
+        title: "Missing Required Fields",
+        message: Object.values(errs)[0],
       });
       return;
     }
+    setPoErrors({});
 
     // Validation checks
     const productSet = new Set<string>();
@@ -574,6 +603,7 @@ export default function PurchasesPage() {
     setPaymentReference("");
     setPaymentDate(new Date().toISOString().split("T")[0]);
     setPaymentNotes("");
+    setPayErrors({});
     setIsPaymentModalOpen(true);
   };
 
@@ -583,23 +613,26 @@ export default function PurchasesPage() {
     if (!purchaseToPay) return;
 
     const amount = Number(paymentAmount);
-    if (!amount || amount <= 0) {
-      addToast({
-        type: "error",
-        title: "Invalid Amount",
-        message: "Payment amount must be greater than zero.",
-      });
-      return;
+    const errs: { amount?: string; date?: string } = {};
+    if (!paymentAmount || isNaN(amount) || amount <= 0) {
+      errs.amount = "Payment amount must be greater than zero.";
+    } else if (amount > purchaseToPay.balance_due) {
+      errs.amount = `Cannot exceed balance due (${formatCurrency(purchaseToPay.balance_due)}).`;
+    }
+    if (!paymentDate) {
+      errs.date = "Payment date is required.";
     }
 
-    if (amount > purchaseToPay.balance_due) {
+    if (Object.keys(errs).length > 0) {
+      setPayErrors(errs);
       addToast({
         type: "error",
-        title: "Amount Exceeds Payable",
-        message: `Payment amount (${formatCurrency(amount)}) cannot exceed outstanding balance due (${formatCurrency(purchaseToPay.balance_due)}).`,
+        title: "Invalid Payment Details",
+        message: Object.values(errs)[0],
       });
       return;
     }
+    setPayErrors({});
 
     setIsSubmittingPayment(true);
     try {
@@ -1157,7 +1190,7 @@ export default function PurchasesPage() {
             </h3>
           </div>
 
-          <form onSubmit={handleSubmitCreatePO} className="space-y-4">
+          <form onSubmit={handleSubmitCreatePO} noValidate className="space-y-4">
             {/* Header Form Elements */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="space-y-1">
@@ -1166,9 +1199,16 @@ export default function PurchasesPage() {
                 </label>
                 <select
                   value={selectedSupplierId}
-                  onChange={(e) => setSelectedSupplierId(e.target.value)}
-                  required
-                  className="w-full rounded-lg border border-border bg-background p-2 text-xs text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
+                  onChange={(e) => {
+                    setSelectedSupplierId(e.target.value);
+                    if (e.target.value) setPoErrors((p) => ({ ...p, supplier: undefined }));
+                  }}
+                  aria-invalid={Boolean(poErrors.supplier)}
+                  className={`w-full rounded-lg border bg-background p-2 text-xs text-foreground focus:outline-hidden focus:ring-1 ${
+                    poErrors.supplier
+                      ? "border-red-500 ring-1 ring-red-500/30 bg-red-50/40 dark:bg-red-950/20 focus:ring-red-500"
+                      : "border-border focus:ring-primary"
+                  }`}
                 >
                   <option value="">-- Choose Supplier --</option>
                   {suppliers.map((s) => (
@@ -1177,6 +1217,11 @@ export default function PurchasesPage() {
                     </option>
                   ))}
                 </select>
+                {poErrors.supplier && (
+                  <p className="text-xs font-semibold text-red-600 dark:text-red-400">
+                    {poErrors.supplier}
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1">
@@ -1186,8 +1231,11 @@ export default function PurchasesPage() {
                 <Input
                   type="date"
                   value={purchaseDate}
-                  onChange={(e) => setPurchaseDate(e.target.value)}
-                  required
+                  onChange={(e) => {
+                    setPurchaseDate(e.target.value);
+                    if (e.target.value) setPoErrors((p) => ({ ...p, purchaseDate: undefined }));
+                  }}
+                  error={poErrors.purchaseDate}
                   className="text-xs"
                 />
               </div>
@@ -1428,7 +1476,7 @@ export default function PurchasesPage() {
               <Button
                 type="submit"
                 size="sm"
-                disabled={isSubmittingPO || !selectedSupplierId || createItemRows.length === 0}
+                disabled={isSubmittingPO}
                 className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
               >
                 {isSubmittingPO ? "Submitting..." : "Place Purchase Order"}
@@ -1581,7 +1629,7 @@ export default function PurchasesPage() {
           </div>
 
           {purchaseToPay && (
-            <form onSubmit={handleSubmitPayment} className="space-y-3">
+            <form onSubmit={handleSubmitPayment} noValidate className="space-y-3">
               <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/20 p-3 text-xs space-y-1">
                 <div className="flex justify-between text-foreground">
                   <span>Vendor:</span>
@@ -1627,8 +1675,11 @@ export default function PurchasesPage() {
                   min={1}
                   max={purchaseToPay.balance_due}
                   value={paymentAmount}
-                  onChange={(e) => setPaymentAmount(e.target.value)}
-                  required
+                  onChange={(e) => {
+                    setPaymentAmount(e.target.value);
+                    if (payErrors.amount) setPayErrors((p) => ({ ...p, amount: undefined }));
+                  }}
+                  error={payErrors.amount}
                   className="text-xs font-bold"
                 />
               </div>
@@ -1641,8 +1692,11 @@ export default function PurchasesPage() {
                   <Input
                     type="date"
                     value={paymentDate}
-                    onChange={(e) => setPaymentDate(e.target.value)}
-                    required
+                    onChange={(e) => {
+                      setPaymentDate(e.target.value);
+                      if (e.target.value) setPayErrors((p) => ({ ...p, date: undefined }));
+                    }}
+                    error={payErrors.date}
                     className="text-xs"
                   />
                 </div>
@@ -1685,7 +1739,7 @@ export default function PurchasesPage() {
                 <Button
                   type="submit"
                   size="sm"
-                  disabled={isSubmittingPayment || !paymentAmount}
+                  disabled={isSubmittingPayment}
                   className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold"
                 >
                   {isSubmittingPayment ? "Posting..." : "Post Payment & Reduce Payable"}

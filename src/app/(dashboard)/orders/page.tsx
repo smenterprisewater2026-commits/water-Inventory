@@ -45,8 +45,12 @@ import {
   assignOrderStaff,
 } from "@/modules/orders/order.service";
 import { OrderRecord, CreateOrderInput, OrderStatus } from "@/modules/orders/order.schema";
-import { getStaffMembers } from "@/modules/staff/staff.service";
-import { getCustomers, getCustomerSpecialPrices } from "@/modules/customers/customer.service";
+import { getOperationalStaffList } from "@/modules/staff/staff.service";
+import {
+  getCustomers,
+  getCustomerSpecialPrices,
+  createCustomer,
+} from "@/modules/customers/customer.service";
 import { getProducts } from "@/modules/products/product.service";
 import { CustomerRecord } from "@/modules/customers/customer.schema";
 import { StaffRecord } from "@/modules/staff/staff.schema";
@@ -129,7 +133,30 @@ export default function OrdersPage() {
   const [orderCatalogCategory, setOrderCatalogCategory] = React.useState<string>("ALL");
   const [orderCatalogSearch, setOrderCatalogSearch] = React.useState<string>("");
   const [customerSearch, setCustomerSearch] = React.useState<string>("");
+  const [serverSearchedCustomers, setServerSearchedCustomers] = React.useState<CustomerRecord[]>([]);
+  const [isSearchingCustomers, setIsSearchingCustomers] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [orderFormErrors, setOrderFormErrors] = React.useState<{
+    customer?: string;
+    deliveryDate?: string;
+    deliveryAddress?: string;
+    items?: string;
+  }>({});
+  const [showQuickAddCustomer, setShowQuickAddCustomer] = React.useState(false);
+  const [quickCustName, setQuickCustName] = React.useState("");
+  const [quickCustPhone, setQuickCustPhone] = React.useState("");
+  const [quickCustAddress, setQuickCustAddress] = React.useState("");
+  const [quickCustErrors, setQuickCustErrors] = React.useState<{
+    name?: string;
+    phone?: string;
+    address?: string;
+  }>({});
+  const [isCreatingQuickCustomer, setIsCreatingQuickCustomer] = React.useState(false);
+
+  const customerSectionRef = React.useRef<HTMLDivElement | null>(null);
+  const deliveryDateRef = React.useRef<HTMLDivElement | null>(null);
+  const deliveryAddressRef = React.useRef<HTMLDivElement | null>(null);
+  const itemsSectionRef = React.useRef<HTMLDivElement | null>(null);
 
   // Cancellation Modal State
   const [orderToCancel, setOrderToCancel] = React.useState<OrderRecord | null>(null);
@@ -144,6 +171,7 @@ export default function OrdersPage() {
   const [amountCollected, setAmountCollected] = React.useState<number>(0);
   const [paymentMethod, setPaymentMethod] = React.useState<"CASH" | "UPI" | "CREDIT">("CASH");
   const [deliveryNotes, setDeliveryNotes] = React.useState<string>("");
+  const [deliverStaffError, setDeliverStaffError] = React.useState<string>("");
   const [isDelivering, setIsDelivering] = React.useState(false);
 
   // Quick Staff Reassignment Modal State
@@ -175,19 +203,41 @@ export default function OrdersPage() {
     try {
       const [ordersRes, custRes, staffRes, prodRes] = await Promise.all([
         getOrders(),
-        getCustomers({ pageSize: 100 }),
-        getStaffMembers(),
-        getProducts({ isActive: true, pageSize: 100 }),
+        getCustomers({ status: "ACTIVE", pageSize: 500 }),
+        getOperationalStaffList(),
+        getProducts({ isActive: true, pageSize: 500 }),
       ]);
 
       if (!ordersRes.success) {
         throw new Error(ordersRes.error || "Failed to load orders.");
       }
 
+      if (!custRes.success) {
+        addToast({
+          type: "error",
+          title: "Customer Connection Issue",
+          message: custRes.error || "Could not load customers from database.",
+        });
+      }
+      if (!prodRes.success) {
+        addToast({
+          type: "error",
+          title: "Product Connection Issue",
+          message: prodRes.error || "Could not load products from database.",
+        });
+      }
+      if (!staffRes.success) {
+        addToast({
+          type: "error",
+          title: "Staff Connection Issue",
+          message: staffRes.error || "Could not load delivery staff list.",
+        });
+      }
+
       const freshOrders = ordersRes.data || [];
-      const freshCustomers = custRes.success && custRes.data ? custRes.data.items : [];
-      const freshStaff = staffRes.success && staffRes.data ? staffRes.data.filter((s) => s.is_active !== false) : [];
-      const freshProducts = prodRes.success && prodRes.data?.items ? prodRes.data.items.filter((p) => p.is_active) : [];
+      const freshCustomers = custRes.success && custRes.data ? custRes.data.items : cachedOrdersState?.customers || [];
+      const freshStaff = staffRes.success && staffRes.data ? staffRes.data.filter((s) => s.is_active !== false) : cachedOrdersState?.staffList || [];
+      const freshProducts = prodRes.success && prodRes.data?.items ? prodRes.data.items.filter((p) => p.is_active) : cachedOrdersState?.products || [];
 
       setOrders(freshOrders);
       setCustomers(freshCustomers);
@@ -217,7 +267,7 @@ export default function OrdersPage() {
       ordersLoadInFlightRef.current = false;
       setIsLoading(false);
     }
-  }, []);
+  }, [addToast]);
 
   React.useEffect(() => {
     loadData();
@@ -226,10 +276,24 @@ export default function OrdersPage() {
   // Handle Customer Selection in Create Modal
   const handleCustomerChange = async (customerId: string) => {
     setSelectedCustomerId(customerId);
-    const cust = customers.find((c) => c.id === customerId);
+    if (customerId) {
+      setOrderFormErrors((prev) => ({ ...prev, customer: undefined }));
+    }
+    const cust =
+      customers.find((c) => c.id === customerId) ||
+      serverSearchedCustomers.find((c) => c.id === customerId);
     if (cust) {
-      setDeliveryAddress(cust.address || "");
-    } else {
+      if (!isSelfPickup) {
+        setDeliveryAddress(cust.address || "");
+        if ((cust.address || "").trim().length >= 5) {
+          setOrderFormErrors((prev) => ({ ...prev, deliveryAddress: undefined }));
+        }
+      }
+      // Ensure selected customer exists in primary customers array
+      if (!customers.some((c) => c.id === cust.id)) {
+        setCustomers((prev) => [cust, ...prev]);
+      }
+    } else if (!isSelfPickup) {
       setDeliveryAddress("");
     }
 
@@ -262,6 +326,16 @@ export default function OrdersPage() {
     setDeliveryDate(new Date().toISOString().split("T")[0]);
     setDeliveryAddress("");
     setOrderNotes("");
+    setCustomerSearch("");
+    setServerSearchedCustomers([]);
+    setOrderCatalogSearch("");
+    setOrderCatalogCategory("ALL");
+    setOrderFormErrors({});
+    setShowQuickAddCustomer(false);
+    setQuickCustName("");
+    setQuickCustPhone("");
+    setQuickCustAddress("");
+    setQuickCustErrors({});
     setCustomerSpecialPrices({});
 
     // Start with default reusable jar or first active product
@@ -299,6 +373,7 @@ export default function OrdersPage() {
     const jarProd = products.find((p) => p.is_reusable_jar) || products[0];
     if (!jarProd) return;
 
+    setOrderFormErrors((prev) => ({ ...prev, items: undefined }));
     const price = customerSpecialPrices[jarProd.id] ?? Number(jarProd.default_sale_price);
 
     setItemRows((prev) => {
@@ -330,6 +405,7 @@ export default function OrdersPage() {
     if (newQty <= 0) {
       setItemRows((prev) => prev.filter((r) => r.product_id !== prod.id));
     } else {
+      setOrderFormErrors((prev) => ({ ...prev, items: undefined }));
       setItemRows((prev) => {
         const idx = prev.findIndex((r) => r.product_id === prod.id);
         if (idx >= 0) {
@@ -354,21 +430,118 @@ export default function OrdersPage() {
   };
 
   const selectedCustomer = React.useMemo(
-    () => customers.find((c) => c.id === selectedCustomerId),
-    [customers, selectedCustomerId]
+    () =>
+      customers.find((c) => c.id === selectedCustomerId) ||
+      serverSearchedCustomers.find((c) => c.id === selectedCustomerId),
+    [customers, serverSearchedCustomers, selectedCustomerId]
   );
+
+  // Server-side customer search fallback so stores with >500 customers still match every customer
+  React.useEffect(() => {
+    const q = customerSearch.trim();
+    if (!isCreateModalOpen || q.length < 2) {
+      setServerSearchedCustomers([]);
+      setIsSearchingCustomers(false);
+      return;
+    }
+    let cancelled = false;
+    setIsSearchingCustomers(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await getCustomers({ search: q, status: "ACTIVE", pageSize: 50 });
+        if (!cancelled && res.success && res.data) {
+          setServerSearchedCustomers(res.data.items);
+        }
+      } finally {
+        if (!cancelled) setIsSearchingCustomers(false);
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [customerSearch, isCreateModalOpen]);
 
   const filteredCustomers = React.useMemo(() => {
     if (!customerSearch.trim()) return customers;
     const q = customerSearch.toLowerCase().trim();
-    return customers.filter(
+    const localMatches = customers.filter(
       (c) =>
         c.contact_name.toLowerCase().includes(q) ||
         (c.business_name && c.business_name.toLowerCase().includes(q)) ||
         (c.phone && c.phone.includes(q)) ||
         (c.address && c.address.toLowerCase().includes(q))
     );
-  }, [customers, customerSearch]);
+    const seen = new Set(localMatches.map((c) => c.id));
+    const merged = [...localMatches];
+    for (const sc of serverSearchedCustomers) {
+      if (!seen.has(sc.id)) {
+        seen.add(sc.id);
+        merged.push(sc);
+      }
+    }
+    return merged;
+  }, [customers, serverSearchedCustomers, customerSearch]);
+
+  const handleQuickAddCustomer = async () => {
+    const name = quickCustName.trim();
+    const phone = quickCustPhone.trim();
+    const address = quickCustAddress.trim();
+
+    const errs: { name?: string; phone?: string; address?: string } = {};
+    if (name.length < 2) errs.name = "Customer name must be at least 2 characters.";
+    if (phone.length < 6) errs.phone = "Phone number must be at least 6 digits.";
+    if (address.length < 3) errs.address = "Delivery address must be at least 3 characters.";
+
+    if (Object.keys(errs).length > 0) {
+      setQuickCustErrors(errs);
+      return;
+    }
+
+    setIsCreatingQuickCustomer(true);
+    try {
+      const res = await createCustomer({
+        customer_type: "B2C",
+        contact_name: name,
+        phone,
+        address,
+        credit_limit: 1000,
+        max_jar_limit: 5,
+        payment_terms_days: 0,
+      });
+
+      if (!res.success || !res.data) {
+        throw new Error(res.error || "Failed to add customer.");
+      }
+
+      const newCust = res.data;
+      setCustomers((prev) => [newCust, ...prev]);
+      if (cachedOrdersState) {
+        cachedOrdersState.customers = [newCust, ...cachedOrdersState.customers];
+      }
+      setShowQuickAddCustomer(false);
+      setCustomerSearch("");
+      setQuickCustName("");
+      setQuickCustPhone("");
+      setQuickCustAddress("");
+      setQuickCustErrors({});
+      await handleCustomerChange(newCust.id);
+
+      addToast({
+        type: "success",
+        title: "Customer Created & Selected",
+        message: `${newCust.contact_name} was added and selected for this order.`,
+      });
+    } catch (err: unknown) {
+      addToast({
+        type: "error",
+        title: "Quick Add Failed",
+        message: err instanceof Error ? err.message : "Could not create customer.",
+      });
+    } finally {
+      setIsCreatingQuickCustomer(false);
+    }
+  };
 
   const filteredCatalogProducts = React.useMemo(() => {
     return products.filter((p) => {
@@ -412,6 +585,8 @@ export default function OrdersPage() {
     }
     setDeliveryDate(new Date().toISOString().split("T")[0]);
     applyJarBundle(10);
+    setOrderFormErrors({});
+    setShowQuickAddCustomer(false);
     addToast({
       type: "success",
       title: "Fast Template Applied",
@@ -451,23 +626,50 @@ export default function OrdersPage() {
   // Submit Order Creation
   const handleCreateOrder = async (e: React.FormEvent) => {
     e.preventDefault();
+    const errors: {
+      customer?: string;
+      deliveryDate?: string;
+      deliveryAddress?: string;
+      items?: string;
+    } = {};
+
     if (!selectedCustomerId) {
+      errors.customer = customerSearch.trim()
+        ? `You typed "${customerSearch.trim()}" in search, but haven't clicked/selected a customer yet. Select one below or click "+ Add New Customer".`
+        : "Please select a customer for this order.";
+    }
+
+    if (!isSelfPickup && !deliveryDate) {
+      errors.deliveryDate = "Delivery date is required.";
+    }
+
+    if (!isSelfPickup && deliveryAddress.trim().length < 5) {
+      errors.deliveryAddress = "Enter a delivery address (at least 5 characters).";
+    }
+
+    if (itemRows.length === 0) {
+      errors.items = "Please add at least 1 product to the order cart.";
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setOrderFormErrors(errors);
+      const firstTarget = errors.customer
+        ? customerSectionRef.current
+        : errors.deliveryDate
+          ? deliveryDateRef.current
+          : errors.deliveryAddress
+            ? deliveryAddressRef.current
+            : itemsSectionRef.current;
+      firstTarget?.scrollIntoView({ behavior: "smooth", block: "center" });
       addToast({
         type: "error",
-        title: "Validation Error",
-        message: "Please select a customer for this order.",
+        title: "Missing Required Fields",
+        message: Object.values(errors)[0],
       });
       return;
     }
 
-    if (itemRows.length === 0) {
-      addToast({
-        type: "error",
-        title: "Validation Error",
-        message: "Please add at least one product line item.",
-      });
-      return;
-    }
+    setOrderFormErrors({});
 
     // Verify no zero or negative quantities or duplicate products
     const productSet = new Set<string>();
@@ -643,11 +845,23 @@ export default function OrdersPage() {
     setAmountCollected(Number(order.total_amount || 0));
     setPaymentMethod("CASH");
     setDeliveryNotes("");
+    setDeliverStaffError("");
   };
 
   const handleConfirmDelivery = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!orderToDeliver) return;
+
+    if (!deliverStaffId) {
+      setDeliverStaffError("Please select the staff member who completed this delivery.");
+      addToast({
+        type: "error",
+        title: "Missing Staff Member",
+        message: "Please select who delivered this order.",
+      });
+      return;
+    }
+    setDeliverStaffError("");
 
     const hasReusableJars = Boolean(orderToDeliver.items && orderToDeliver.items.some((i) => i.is_reusable_jar));
     const jarsDelivered = hasReusableJars ? deliverQty : 0;
@@ -1548,7 +1762,7 @@ export default function OrdersPage() {
                 POS-Style Rapid Order Creator • Zero Typing Required
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 pr-10">
               <button
                 type="button"
                 onClick={handleInstantSampleFill}
@@ -1558,35 +1772,59 @@ export default function OrdersPage() {
                 <Zap className="h-3.5 w-3.5 fill-slate-950" />
                 <span>⚡ 1-Tap Fast Fill</span>
               </button>
-              <button
-                type="button"
-                onClick={() => setIsCreateModalOpen(false)}
-                disabled={isSubmitting}
-                className="h-8 w-8 rounded-lg bg-card hover:bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center border border-border cursor-pointer transition-colors"
-              >
-                <X className="h-4 w-4" />
-              </button>
             </div>
           </div>
 
-          <form onSubmit={handleCreateOrder} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
+          <form onSubmit={handleCreateOrder} noValidate className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
             {/* 1. CUSTOMER & DISPATCH ROUTE SECTION */}
-            <div className="p-4 rounded-2xl bg-card border-2 border-border space-y-3.5 shadow-xs">
-              <div className="flex items-center justify-between">
+            <div
+              ref={customerSectionRef}
+              className={`p-4 rounded-2xl bg-card border-2 space-y-3.5 shadow-xs transition-colors ${
+                orderFormErrors.customer
+                  ? "border-red-500 ring-2 ring-red-500/20 bg-red-50/30 dark:bg-red-950/15"
+                  : "border-border"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 flex-wrap">
                 <label className="text-xs font-black uppercase tracking-wider text-foreground flex items-center gap-1.5">
-                  <Users className="h-4 w-4 text-sky-500" />
+                  <Users className={`h-4 w-4 ${orderFormErrors.customer ? "text-red-500" : "text-sky-500"}`} />
                   <span>1. Select Customer (কাস্টমার নির্বাচন করুন) *</span>
                 </label>
-                {selectedCustomer && (
-                  <button
-                    type="button"
-                    onClick={() => handleCustomerChange("")}
-                    className="text-[11px] font-bold text-rose-600 hover:text-rose-700 dark:text-rose-400 cursor-pointer"
-                  >
-                    Change Customer
-                  </button>
-                )}
+                <div className="flex items-center gap-2">
+                  {!selectedCustomer && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowQuickAddCustomer((prev) => !prev);
+                        if (!showQuickAddCustomer && customerSearch.trim()) {
+                          setQuickCustName(customerSearch.trim());
+                        }
+                        setQuickCustErrors({});
+                      }}
+                      className="text-[11px] font-bold text-sky-600 hover:text-sky-700 dark:text-sky-400 cursor-pointer flex items-center gap-1"
+                    >
+                      <Plus className="h-3 w-3" />
+                      {showQuickAddCustomer ? "Back to Search" : "+ Add New Customer"}
+                    </button>
+                  )}
+                  {selectedCustomer && (
+                    <button
+                      type="button"
+                      onClick={() => handleCustomerChange("")}
+                      className="text-[11px] font-bold text-rose-600 hover:text-rose-700 dark:text-rose-400 cursor-pointer"
+                    >
+                      Change Customer
+                    </button>
+                  )}
+                </div>
               </div>
+
+              {orderFormErrors.customer && !selectedCustomer && (
+                <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-600 dark:text-red-400 flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  <span>{orderFormErrors.customer}</span>
+                </div>
+              )}
 
               {selectedCustomer ? (
                 /* Selected Customer Banner */
@@ -1634,6 +1872,67 @@ export default function OrdersPage() {
                     </div>
                   </div>
                 </div>
+              ) : showQuickAddCustomer ? (
+                /* Inline Quick Add Customer */
+                <div className="p-3.5 rounded-xl bg-sky-500/5 border border-sky-500/30 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-foreground">
+                      Quick Register New Customer (নতুন কাস্টমার যোগ করুন)
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <Input
+                      placeholder="Customer Name *"
+                      value={quickCustName}
+                      onChange={(e) => {
+                        setQuickCustName(e.target.value);
+                        if (quickCustErrors.name) setQuickCustErrors((p) => ({ ...p, name: undefined }));
+                      }}
+                      error={quickCustErrors.name}
+                      className="text-xs h-9"
+                    />
+                    <Input
+                      placeholder="Phone Number (min 6 digits) *"
+                      value={quickCustPhone}
+                      onChange={(e) => {
+                        setQuickCustPhone(e.target.value);
+                        if (quickCustErrors.phone) setQuickCustErrors((p) => ({ ...p, phone: undefined }));
+                      }}
+                      error={quickCustErrors.phone}
+                      className="text-xs h-9"
+                    />
+                  </div>
+                  <Input
+                    placeholder="Delivery Address (street, building, floor) *"
+                    value={quickCustAddress}
+                    onChange={(e) => {
+                      setQuickCustAddress(e.target.value);
+                      if (quickCustErrors.address) setQuickCustErrors((p) => ({ ...p, address: undefined }));
+                    }}
+                    error={quickCustErrors.address}
+                    className="text-xs h-9"
+                  />
+                  <div className="flex items-center justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setShowQuickAddCustomer(false)}
+                      disabled={isCreatingQuickCustomer}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={handleQuickAddCustomer}
+                      disabled={isCreatingQuickCustomer}
+                      className="bg-sky-600 hover:bg-sky-500 text-white font-bold"
+                    >
+                      {isCreatingQuickCustomer ? "Saving..." : "Save & Select Customer"}
+                    </Button>
+                  </div>
+                </div>
               ) : (
                 /* Customer Picker: Search + Frequent Chips + Dropdown */
                 <div className="space-y-2.5">
@@ -1643,15 +1942,18 @@ export default function OrdersPage() {
                       placeholder="Type customer name, phone, or shop name..."
                       value={customerSearch}
                       onChange={(e) => setCustomerSearch(e.target.value)}
+                      error={orderFormErrors.customer ? " " : undefined}
                       className="pl-9 text-xs h-9"
                     />
                   </div>
 
                   {/* Frequent 1-Tap Customer Chips */}
-                  {customers.length > 0 && (
+                  {isSearchingCustomers ? (
+                    <div className="text-[11px] text-muted-foreground py-1">Searching customer directory...</div>
+                  ) : filteredCustomers.length > 0 ? (
                     <div className="space-y-1">
                       <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">
-                        Tap Frequent Customer (১-ট্যাপে নির্বাচন):
+                        Tap Customer to Select (১-ট্যাপে নির্বাচন):
                       </span>
                       <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
                         {filteredCustomers.slice(0, 10).map((c) => (
@@ -1659,7 +1961,7 @@ export default function OrdersPage() {
                             key={c.id}
                             type="button"
                             onClick={() => handleCustomerChange(c.id)}
-                            className="px-3 py-1.5 rounded-xl text-xs font-bold bg-muted/60 hover:bg-sky-500 hover:text-white dark:bg-slate-800 dark:hover:bg-sky-600 text-foreground border border-border transition-all active:scale-95 cursor-pointer text-left"
+                            className="px-3 py-1.5 rounded-xl text-xs font-bold bg-muted/60 hover:bg-sky-500 hover:text-white dark:bg-slate-800 dark:hover:bg-sky-600 text-foreground border border-border transition-all active:scale-95 cursor-pointer text-left shrink-0"
                           >
                             <div>{c.contact_name}</div>
                             <div className="text-[10px] opacity-80 font-normal">
@@ -1669,14 +1971,43 @@ export default function OrdersPage() {
                         ))}
                       </div>
                     </div>
+                  ) : (
+                    <div className="p-3 rounded-xl border border-dashed border-amber-500/40 bg-amber-500/5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                      <span className="text-muted-foreground">
+                        {customerSearch.trim()
+                          ? `No customer found matching "${customerSearch.trim()}".`
+                          : "No customers loaded yet."}
+                      </span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => {
+                          setQuickCustName(customerSearch.trim());
+                          setQuickCustPhone("");
+                          setQuickCustAddress("");
+                          setQuickCustErrors({});
+                          setShowQuickAddCustomer(true);
+                        }}
+                        className="h-7 text-xs bg-sky-600 hover:bg-sky-500 text-white font-bold shrink-0"
+                      >
+                        <Plus className="h-3.5 w-3.5 mr-1" />
+                        {customerSearch.trim()
+                          ? `Add "${customerSearch.trim()}" as New Customer`
+                          : "Add New Customer"}
+                      </Button>
+                    </div>
                   )}
 
                   {/* Dropdown fallback */}
                   <select
                     value={selectedCustomerId}
                     onChange={(e) => handleCustomerChange(e.target.value)}
-                    required
-                    className="w-full rounded-xl border border-border bg-background p-2 text-xs text-foreground font-semibold"
+                    aria-invalid={Boolean(orderFormErrors.customer)}
+                    className={`w-full rounded-xl border bg-background p-2 text-xs text-foreground font-semibold ${
+                      orderFormErrors.customer
+                        ? "border-red-500 ring-1 ring-red-500/30 bg-red-50/40 dark:bg-red-950/20"
+                        : "border-border"
+                    }`}
                   >
                     <option value="">-- Or Choose From Full Customer Directory --</option>
                     {filteredCustomers.map((c) => (
@@ -1718,7 +2049,12 @@ export default function OrdersPage() {
                       onClick={() => {
                         setIsSelfPickup(true);
                         setAssignedStaffId("");
-                                               setDeliveryAddress("Store Counter Pickup (গ্রাহক নিজে সংগ্রহ করবেন)");
+                        setDeliveryAddress("Store Counter Pickup (গ্রাহক নিজে সংগ্রহ করবেন)");
+                        setOrderFormErrors((p) => ({
+                          ...p,
+                          deliveryDate: undefined,
+                          deliveryAddress: undefined,
+                        }));
                       }}
                       className={`p-2.5 rounded-xl text-xs font-black flex items-center justify-center gap-2 border transition-all cursor-pointer ${
                         isSelfPickup
@@ -1770,7 +2106,7 @@ export default function OrdersPage() {
                     </div>
 
                     {/* Delivery Target Date */}
-                    <div className="space-y-1">
+                    <div ref={deliveryDateRef} className="space-y-1">
                       <div className="flex items-center justify-between">
                         <label className="text-xs font-semibold text-foreground">
                           Delivery Date (তারিখ) *
@@ -1778,7 +2114,10 @@ export default function OrdersPage() {
                         <div className="flex items-center gap-1">
                           <button
                             type="button"
-                            onClick={() => setDeliveryDate(new Date().toISOString().split("T")[0])}
+                            onClick={() => {
+                              setDeliveryDate(new Date().toISOString().split("T")[0]);
+                              setOrderFormErrors((p) => ({ ...p, deliveryDate: undefined }));
+                            }}
                             className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-muted hover:bg-muted/80 text-foreground cursor-pointer"
                           >
                             Today
@@ -1789,6 +2128,7 @@ export default function OrdersPage() {
                               const d = new Date();
                               d.setDate(d.getDate() + 1);
                               setDeliveryDate(d.toISOString().split("T")[0]);
+                              setOrderFormErrors((p) => ({ ...p, deliveryDate: undefined }));
                             }}
                             className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-muted hover:bg-muted/80 text-foreground cursor-pointer"
                           >
@@ -1799,21 +2139,29 @@ export default function OrdersPage() {
                       <Input
                         type="date"
                         value={deliveryDate}
-                        onChange={(e) => setDeliveryDate(e.target.value)}
-                        required
+                        onChange={(e) => {
+                          setDeliveryDate(e.target.value);
+                          if (e.target.value) setOrderFormErrors((p) => ({ ...p, deliveryDate: undefined }));
+                        }}
+                        error={orderFormErrors.deliveryDate}
                         className="text-xs font-semibold"
                       />
                     </div>
 
                     {/* Delivery Address */}
-                    <div className="space-y-1">
+                    <div ref={deliveryAddressRef} className="space-y-1">
                       <label className="text-xs font-semibold text-foreground">
                         Delivery Address (ঠিকানা) *
                       </label>
                       <Input
                         value={deliveryAddress}
-                        onChange={(e) => setDeliveryAddress(e.target.value)}
-                        required
+                        onChange={(e) => {
+                          setDeliveryAddress(e.target.value);
+                          if (e.target.value.trim().length >= 5) {
+                            setOrderFormErrors((p) => ({ ...p, deliveryAddress: undefined }));
+                          }
+                        }}
+                        error={orderFormErrors.deliveryAddress}
                         placeholder="Street, floor, unit # or landmark"
                         className="text-xs"
                       />
@@ -1880,8 +2228,41 @@ export default function OrdersPage() {
               </div>
 
               {/* Product Cards Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                {filteredCatalogProducts.map((p) => {
+              {filteredCatalogProducts.length === 0 ? (
+                <div className="p-6 rounded-xl border border-dashed border-border text-center space-y-2">
+                  <p className="text-xs text-muted-foreground">
+                    {orderCatalogSearch.trim()
+                      ? `No products matched "${orderCatalogSearch.trim()}" in the selected category.`
+                      : "No active products found in this category."}
+                  </p>
+                  <div className="flex items-center justify-center gap-2">
+                    {orderCatalogCategory !== "ALL" && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setOrderCatalogCategory("ALL")}
+                        className="h-7 text-xs"
+                      >
+                        Show All Categories
+                      </Button>
+                    )}
+                    {orderCatalogSearch.trim() && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setOrderCatalogSearch("")}
+                        className="h-7 text-xs"
+                      >
+                        Clear Product Search
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                  {filteredCatalogProducts.map((p) => {
                   const qty = getProductQty(p.id);
                   const isSelected = qty > 0;
                   const specialPrice = customerSpecialPrices[p.id];
@@ -1991,15 +2372,23 @@ export default function OrdersPage() {
                     </div>
                   );
                 })}
-              </div>
+                </div>
+              )}
             </div>
 
             {/* 3. ORDER CART SUMMARY & LINE ITEMS */}
-            <div className="p-4 rounded-2xl bg-card border-2 border-border space-y-3.5 shadow-xs">
+            <div
+              ref={itemsSectionRef}
+              className={`p-4 rounded-2xl bg-card border-2 space-y-3.5 shadow-xs transition-colors ${
+                orderFormErrors.items
+                  ? "border-red-500 ring-2 ring-red-500/20 bg-red-50/30 dark:bg-red-950/15"
+                  : "border-border"
+              }`}
+            >
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-black uppercase tracking-wider text-foreground flex items-center gap-1.5">
-                  <Receipt className="h-4 w-4 text-emerald-500" />
-                  <span>3. Order Items Cart (নির্বাচিত পণ্যের তালিকা — {itemRows.length})</span>
+                  <Receipt className={`h-4 w-4 ${orderFormErrors.items ? "text-red-500" : "text-emerald-500"}`} />
+                  <span>3. Order Items Cart (নির্বাচিত পণ্যের তালিকা — {itemRows.length}) *</span>
                 </h4>
                 {itemRows.length > 0 && (
                   <button
@@ -2013,8 +2402,14 @@ export default function OrdersPage() {
               </div>
 
               {itemRows.length === 0 ? (
-                <div className="p-6 rounded-xl border border-dashed border-border text-center text-muted-foreground text-xs italic">
-                  No items in cart yet. Tap on any product card above to add items.
+                <div
+                  className={`p-6 rounded-xl border border-dashed text-center text-xs italic ${
+                    orderFormErrors.items
+                      ? "border-red-500 bg-red-500/10 text-red-600 dark:text-red-400 font-semibold not-italic"
+                      : "border-border text-muted-foreground"
+                  }`}
+                >
+                  {orderFormErrors.items || "No items in cart yet. Tap on any product card above to add items."}
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -2142,28 +2537,36 @@ export default function OrdersPage() {
             </div>
 
             {/* Modal Bottom Sticky Bar */}
-            <div className="sticky bottom-0 bg-background/95 backdrop-blur-md pt-3 pb-1 border-t border-border flex items-center justify-between gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setIsCreateModalOpen(false)}
-                disabled={isSubmitting}
-                className="font-bold"
-              >
-                Cancel
-              </Button>
+            <div className="sticky bottom-0 bg-background/95 backdrop-blur-md pt-3 pb-1 border-t border-border space-y-2">
+              {Object.values(orderFormErrors).some(Boolean) && (
+                <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-[11px] font-semibold text-red-600 dark:text-red-400 flex items-center gap-1.5">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                  <span>Please fill the fields highlighted in red above before dispatching.</span>
+                </div>
+              )}
+              <div className="flex items-center justify-between gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsCreateModalOpen(false)}
+                  disabled={isSubmitting}
+                  className="font-bold"
+                >
+                  Cancel
+                </Button>
 
-              <Button
-                type="submit"
-                size="lg"
-                disabled={isSubmitting || !selectedCustomerId || itemRows.length === 0}
-                className="flex-1 sm:flex-initial bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-500 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs sm:text-sm shadow-md shadow-emerald-500/20 active:scale-95 transition-all"
-              >
-                {isSubmitting
-                  ? "Dispatching Order..."
-                  : `🚀 Confirm & Dispatch Order (অর্ডার নিশ্চিত করুন) — ${formatCurrency(orderSummary.totalAmount)}`}
-              </Button>
+                <Button
+                  type="submit"
+                  size="lg"
+                  disabled={isSubmitting}
+                  className="flex-1 sm:flex-initial bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-500 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs sm:text-sm shadow-md shadow-emerald-500/20 active:scale-95 transition-all"
+                >
+                  {isSubmitting
+                    ? "Dispatching Order..."
+                    : `🚀 Confirm & Dispatch Order (অর্ডার নিশ্চিত করুন) — ${formatCurrency(orderSummary.totalAmount)}`}
+                </Button>
+              </div>
             </div>
           </form>
         </div>
@@ -2228,7 +2631,7 @@ export default function OrdersPage() {
         className="max-w-md"
       >
         {orderToDeliver && (
-          <form onSubmit={handleConfirmDelivery} className="p-4 sm:p-6 space-y-4">
+          <form onSubmit={handleConfirmDelivery} noValidate className="p-4 sm:p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div>
                 <h3 className="text-base font-bold text-foreground flex items-center gap-2">
@@ -2265,9 +2668,16 @@ export default function OrdersPage() {
                 </label>
                 <select
                   value={deliverStaffId}
-                  onChange={(e) => setDeliverStaffId(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-background p-2 text-xs text-foreground font-semibold"
-                  required
+                  onChange={(e) => {
+                    setDeliverStaffId(e.target.value);
+                    if (e.target.value) setDeliverStaffError("");
+                  }}
+                  aria-invalid={Boolean(deliverStaffError)}
+                  className={`w-full rounded-lg border bg-background p-2 text-xs text-foreground font-semibold ${
+                    deliverStaffError
+                      ? "border-red-500 ring-1 ring-red-500/30 bg-red-50/40 dark:bg-red-950/20"
+                      : "border-border"
+                  }`}
                 >
                   <option value="">-- Choose Staff Member --</option>
                   {staffList.map((s) => (
@@ -2276,6 +2686,11 @@ export default function OrdersPage() {
                     </option>
                   ))}
                 </select>
+                {deliverStaffError && (
+                  <p className="text-xs font-semibold text-red-600 dark:text-red-400">
+                    {deliverStaffError}
+                  </p>
+                )}
               </div>
 
               {/* Conditional Jar Steppers */}

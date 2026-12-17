@@ -37,7 +37,7 @@ import {
 import {
   AdminDeliveriesData,
 } from "@/modules/delivery/delivery.schema";
-import { getStaffMembers } from "@/modules/staff/staff.service";
+import { getOperationalStaffList } from "@/modules/staff/staff.service";
 import { StaffRecord } from "@/modules/staff/staff.schema";
 
 // Module-level client cache for instant deliveries navigation
@@ -76,6 +76,7 @@ export default function DeliveriesPage() {
   // Assign order state
   const [assigningOrderId, setAssigningOrderId] = React.useState<string | null>(null);
   const [assigneeDriverId, setAssigneeDriverId] = React.useState<string>("");
+  const [assignDriverError, setAssignDriverError] = React.useState<string>("");
   const [isAssigning, setIsAssigning] = React.useState<boolean>(false);
 
   const fetchOverview = React.useCallback(
@@ -137,7 +138,7 @@ export default function DeliveriesPage() {
   React.useEffect(() => {
     let cancelled = false;
     async function loadStaff() {
-      const res = await getStaffMembers();
+      const res = await getOperationalStaffList();
       if (!cancelled && res.success && res.data) {
         setStaffList(res.data);
       }
@@ -173,6 +174,7 @@ export default function DeliveriesPage() {
 
   const handleAssignOrder = async (orderId: string) => {
     if (!assigneeDriverId) {
+      setAssignDriverError("Select a driver");
       addToast({
         type: "error",
         title: "Driver Required",
@@ -180,6 +182,7 @@ export default function DeliveriesPage() {
       });
       return;
     }
+    setAssignDriverError("");
 
     setIsAssigning(true);
     const res = await assignOrderToDriver({
@@ -826,8 +829,16 @@ export default function DeliveriesPage() {
                             <div className="flex items-center gap-2">
                               <select
                                 value={assigneeDriverId}
-                                onChange={(e) => setAssigneeDriverId(e.target.value)}
-                                className="h-8 flex-1 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
+                                onChange={(e) => {
+                                  setAssigneeDriverId(e.target.value);
+                                  if (e.target.value) setAssignDriverError("");
+                                }}
+                                aria-invalid={Boolean(assignDriverError)}
+                                className={`h-8 flex-1 rounded-lg border bg-background px-2 text-xs text-foreground ${
+                                  assignDriverError
+                                    ? "border-red-500 ring-1 ring-red-500/30 bg-red-50/40 dark:bg-red-950/20"
+                                    : "border-border"
+                                }`}
                               >
                                 <option value="">Select Driver...</option>
                                 {staffList.map((s) => (
@@ -913,8 +924,16 @@ export default function DeliveriesPage() {
                               <div className="flex items-center justify-end gap-2">
                                 <select
                                   value={assigneeDriverId}
-                                  onChange={(e) => setAssigneeDriverId(e.target.value)}
-                                  className="h-8 rounded-lg border border-border bg-background px-2 text-xs text-foreground focus:outline-hidden"
+                                  onChange={(e) => {
+                                    setAssigneeDriverId(e.target.value);
+                                    if (e.target.value) setAssignDriverError("");
+                                  }}
+                                  aria-invalid={Boolean(assignDriverError)}
+                                  className={`h-8 rounded-lg border bg-background px-2 text-xs text-foreground focus:outline-hidden ${
+                                    assignDriverError
+                                      ? "border-red-500 ring-1 ring-red-500/30 bg-red-50/40 dark:bg-red-950/20"
+                                      : "border-border"
+                                  }`}
                                 >
                                   <option value="">Select Driver...</option>
                                   {staffList.map((s) => (

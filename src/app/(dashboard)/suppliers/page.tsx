@@ -80,6 +80,11 @@ export default function SuppliersPage() {
   const [address, setAddress] = React.useState("");
   const [gstin, setGstin] = React.useState("");
   const [paymentTermsDays, setPaymentTermsDays] = React.useState("15");
+  const [addErrors, setAddErrors] = React.useState<{
+    name?: string;
+    contactPerson?: string;
+    phone?: string;
+  }>({});
 
   // Edit Supplier Modal
   const [isEditModalOpen, setIsEditModalOpen] = React.useState(false);
@@ -92,6 +97,11 @@ export default function SuppliersPage() {
   const [editGstin, setEditGstin] = React.useState("");
   const [editPaymentTermsDays, setEditPaymentTermsDays] = React.useState("15");
   const [editIsActive, setEditIsActive] = React.useState(true);
+  const [editErrors, setEditErrors] = React.useState<{
+    name?: string;
+    contactPerson?: string;
+    phone?: string;
+  }>({});
 
   // Supplier History Modal
   const [selectedSupplierForHistory, setSelectedSupplierForHistory] =
@@ -139,30 +149,26 @@ export default function SuppliersPage() {
   const handleCreateSupplier = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    const errs: { name?: string; contactPerson?: string; phone?: string } = {};
     if (!name.trim() || name.trim().length < 2) {
-      addToast({
-        type: "error",
-        title: "Name Required",
-        message: "Supplier / Plant name must be at least 2 characters.",
-      });
-      return;
+      errs.name = "Supplier / Plant name must be at least 2 characters.";
     }
     if (!contactPerson.trim() || contactPerson.trim().length < 2) {
-      addToast({
-        type: "error",
-        title: "Contact Person Required",
-        message: "Contact person name must be at least 2 characters.",
-      });
-      return;
+      errs.contactPerson = "Contact person name must be at least 2 characters.";
     }
     if (phone.trim().length < 6) {
+      errs.phone = "Phone number must be at least 6 digits.";
+    }
+    if (Object.keys(errs).length > 0) {
+      setAddErrors(errs);
       addToast({
         type: "error",
-        title: "Invalid Phone Number",
-        message: "Phone number must be at least 6 digits (e.g. 9845011223 or 676878).",
+        title: "Missing Required Fields",
+        message: Object.values(errs)[0],
       });
       return;
     }
+    setAddErrors({});
 
     setIsSubmitting(true);
 
@@ -222,6 +228,7 @@ export default function SuppliersPage() {
     setEditGstin(s.gstin || "");
     setEditPaymentTermsDays(String(s.payment_terms_days));
     setEditIsActive(s.is_active);
+    setEditErrors({});
     setIsEditModalOpen(true);
   };
 
@@ -229,30 +236,26 @@ export default function SuppliersPage() {
     e.preventDefault();
     if (!editingSupplier) return;
 
+    const errs: { name?: string; contactPerson?: string; phone?: string } = {};
     if (!editName.trim() || editName.trim().length < 2) {
-      addToast({
-        type: "error",
-        title: "Name Required",
-        message: "Supplier name must be at least 2 characters.",
-      });
-      return;
+      errs.name = "Supplier name must be at least 2 characters.";
     }
     if (!editContactPerson.trim() || editContactPerson.trim().length < 2) {
-      addToast({
-        type: "error",
-        title: "Contact Person Required",
-        message: "Contact person must be at least 2 characters.",
-      });
-      return;
+      errs.contactPerson = "Contact person must be at least 2 characters.";
     }
     if (editPhone.trim().length < 6) {
+      errs.phone = "Phone number must be at least 6 digits.";
+    }
+    if (Object.keys(errs).length > 0) {
+      setEditErrors(errs);
       addToast({
         type: "error",
-        title: "Invalid Phone Number",
-        message: "Phone number must be at least 6 digits.",
+        title: "Missing Required Fields",
+        message: Object.values(errs)[0],
       });
       return;
     }
+    setEditErrors({});
 
     setIsSubmitting(true);
 
@@ -649,7 +652,7 @@ export default function SuppliersPage() {
             </h3>
           </div>
 
-          <form onSubmit={handleCreateSupplier} className="space-y-3">
+          <form onSubmit={handleCreateSupplier} noValidate className="space-y-3">
             <div className="space-y-1">
               <label className="text-xs font-bold text-foreground">
                 Supplier / Company Name *
@@ -657,8 +660,11 @@ export default function SuppliersPage() {
               <Input
                 placeholder="e.g. Ganga Water Bottling & Purifiers"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
+                onChange={(e) => {
+                  setName(e.target.value);
+                  if (e.target.value.trim().length >= 2) setAddErrors((p) => ({ ...p, name: undefined }));
+                }}
+                error={addErrors.name}
                 className="text-xs"
               />
             </div>
@@ -671,8 +677,11 @@ export default function SuppliersPage() {
                 <Input
                   placeholder="e.g. Ramesh Kumar"
                   value={contactPerson}
-                  onChange={(e) => setContactPerson(e.target.value)}
-                  required
+                  onChange={(e) => {
+                    setContactPerson(e.target.value);
+                    if (e.target.value.trim().length >= 2) setAddErrors((p) => ({ ...p, contactPerson: undefined }));
+                  }}
+                  error={addErrors.contactPerson}
                   className="text-xs"
                 />
               </div>
@@ -684,8 +693,11 @@ export default function SuppliersPage() {
                 <Input
                   placeholder="e.g. 9845011223"
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  required
+                  onChange={(e) => {
+                    setPhone(e.target.value);
+                    if (e.target.value.trim().length >= 6) setAddErrors((p) => ({ ...p, phone: undefined }));
+                  }}
+                  error={addErrors.phone}
                   className="text-xs"
                 />
               </div>
@@ -775,13 +787,16 @@ export default function SuppliersPage() {
             </h3>
           </div>
 
-          <form onSubmit={handleUpdateSupplier} className="space-y-3">
+          <form onSubmit={handleUpdateSupplier} noValidate className="space-y-3">
             <div className="space-y-1">
               <label className="text-xs font-bold text-foreground">Company Name *</label>
               <Input
                 value={editName}
-                onChange={(e) => setEditName(e.target.value)}
-                required
+                onChange={(e) => {
+                  setEditName(e.target.value);
+                  if (e.target.value.trim().length >= 2) setEditErrors((p) => ({ ...p, name: undefined }));
+                }}
+                error={editErrors.name}
                 className="text-xs"
               />
             </div>
@@ -791,8 +806,11 @@ export default function SuppliersPage() {
                 <label className="text-xs font-bold text-foreground">Contact Person *</label>
                 <Input
                   value={editContactPerson}
-                  onChange={(e) => setEditContactPerson(e.target.value)}
-                  required
+                  onChange={(e) => {
+                    setEditContactPerson(e.target.value);
+                    if (e.target.value.trim().length >= 2) setEditErrors((p) => ({ ...p, contactPerson: undefined }));
+                  }}
+                  error={editErrors.contactPerson}
                   className="text-xs"
                 />
               </div>
@@ -801,8 +819,11 @@ export default function SuppliersPage() {
                 <label className="text-xs font-bold text-foreground">Phone *</label>
                 <Input
                   value={editPhone}
-                  onChange={(e) => setEditPhone(e.target.value)}
-                  required
+                  onChange={(e) => {
+                    setEditPhone(e.target.value);
+                    if (e.target.value.trim().length >= 6) setEditErrors((p) => ({ ...p, phone: undefined }));
+                  }}
+                  error={editErrors.phone}
                   className="text-xs"
                 />
               </div>

@@ -811,7 +811,7 @@ export default function ProductsPage() {
         }
         className="max-w-2xl"
       >
-        <form onSubmit={handleFormSubmit} className="space-y-4 pt-2">
+        <form onSubmit={handleFormSubmit} noValidate className="space-y-4 pt-2">
           {/* Row 1: Name and SKU */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>

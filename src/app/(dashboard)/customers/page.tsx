@@ -169,6 +169,12 @@ export default function CustomersPage() {
   const [addPaymentTerms, setAddPaymentTerms] = React.useState("15");
   const [addNotes, setAddNotes] = React.useState("");
   const [showAddAdvanced, setShowAddAdvanced] = React.useState(false);
+  const [addFormErrors, setAddFormErrors] = React.useState<{
+    businessName?: string;
+    contactName?: string;
+    phone?: string;
+    address?: string;
+  }>({});
 
   // Check URL query parameter to auto-open add customer modal
   React.useEffect(() => {
@@ -220,6 +226,12 @@ export default function CustomersPage() {
   const [editMaxJarLimit, setEditMaxJarLimit] = React.useState("5");
   const [editPaymentTerms, setEditPaymentTerms] = React.useState("0");
   const [editNotes, setEditNotes] = React.useState("");
+  const [editFormErrors, setEditFormErrors] = React.useState<{
+    businessName?: string;
+    contactName?: string;
+    phone?: string;
+    address?: string;
+  }>({});
 
   // Payment Form States
   const [paymentAmount, setPaymentAmount] = React.useState("");
@@ -228,6 +240,10 @@ export default function CustomersPage() {
   const [paymentReference, setPaymentReference] = React.useState("");
   const [paymentInvoiceId, setPaymentInvoiceId] = React.useState<string>("");
   const [paymentNotes, setPaymentNotes] = React.useState("");
+  const [paymentFormErrors, setPaymentFormErrors] = React.useState<{
+    amount?: string;
+    date?: string;
+  }>({});
 
   // Collect Returned Jars Modal States
   const [isReturnJarsOpen, setIsReturnJarsOpen] = React.useState(false);
@@ -505,41 +521,36 @@ export default function CustomersPage() {
 
     if (createCustomerInFlightRef.current) return;
 
-    if (!addContactName.trim() || addContactName.trim().length < 2) {
-      addToast({
-        type: "error",
-        title: "Name Required",
-        message: "Customer contact name must be at least 2 characters.",
-      });
-      return;
-    }
+    const errs: {
+      businessName?: string;
+      contactName?: string;
+      phone?: string;
+      address?: string;
+    } = {};
 
     if (addCustomerType === "B2B" && !addBusinessName.trim()) {
-      addToast({
-        type: "error",
-        title: "Business Name Required",
-        message: "Company / Business name is required for B2B accounts.",
-      });
-      return;
+      errs.businessName = "Company / Business name is required for B2B accounts.";
     }
-
+    if (!addContactName.trim() || addContactName.trim().length < 2) {
+      errs.contactName = "Customer contact name must be at least 2 characters.";
+    }
     if (addPhone.trim().length < 6) {
-      addToast({
-        type: "error",
-        title: "Invalid Phone Number",
-        message: "Phone number must be at least 6 digits (e.g. 9845011223 or 676878).",
-      });
-      return;
+      errs.phone = "Phone number must be at least 6 digits.";
+    }
+    if (!addAddress.trim() || addAddress.trim().length < 3) {
+      errs.address = "Delivery address must be at least 3 characters.";
     }
 
-    if (!addAddress.trim() || addAddress.trim().length < 3) {
+    if (Object.keys(errs).length > 0) {
+      setAddFormErrors(errs);
       addToast({
         type: "error",
-        title: "Address Required",
-        message: "Delivery address must be at least 3 characters.",
+        title: "Missing Required Fields",
+        message: Object.values(errs)[0],
       });
       return;
     }
+    setAddFormErrors({});
 
     setIsSubmitting(true);
     createCustomerInFlightRef.current = true;
@@ -586,6 +597,7 @@ export default function CustomersPage() {
         setAddDeliveryInstructions("");
         setAddGstin("");
         setAddNotes("");
+        setAddFormErrors({});
         loadCustomers(1, true);
       } else {
         addToast({
@@ -595,13 +607,14 @@ export default function CustomersPage() {
         });
       }
     } catch {
-      setIsSubmitting(false);
-      createCustomerInFlightRef.current = false;
       addToast({
         type: "error",
         title: "Registration Failed",
         message: "Network error. Please try again.",
       });
+    } finally {
+      setIsSubmitting(false);
+      createCustomerInFlightRef.current = false;
     }
   };
 
@@ -618,6 +631,7 @@ export default function CustomersPage() {
     setEditMaxJarLimit(String(cust.max_jar_limit || 5));
     setEditPaymentTerms(String(cust.payment_terms_days || 0));
     setEditNotes(cust.notes || "");
+    setEditFormErrors({});
     setIsEditModalOpen(true);
   };
 
@@ -626,41 +640,36 @@ export default function CustomersPage() {
     e.preventDefault();
     if (!selectedCustomer) return;
 
-    if (!editContactName.trim() || editContactName.trim().length < 2) {
-      addToast({
-        type: "error",
-        title: "Name Required",
-        message: "Customer contact name must be at least 2 characters.",
-      });
-      return;
-    }
+    const errs: {
+      businessName?: string;
+      contactName?: string;
+      phone?: string;
+      address?: string;
+    } = {};
 
     if (selectedCustomer.customer_type === "B2B" && !editBusinessName.trim()) {
-      addToast({
-        type: "error",
-        title: "Business Name Required",
-        message: "Company / Business name is required for B2B accounts.",
-      });
-      return;
+      errs.businessName = "Company / Business name is required for B2B accounts.";
     }
-
+    if (!editContactName.trim() || editContactName.trim().length < 2) {
+      errs.contactName = "Customer contact name must be at least 2 characters.";
+    }
     if (editPhone.trim().length < 6) {
-      addToast({
-        type: "error",
-        title: "Invalid Phone Number",
-        message: "Phone number must be at least 6 digits (e.g. 9845011223 or 676878).",
-      });
-      return;
+      errs.phone = "Phone number must be at least 6 digits.";
+    }
+    if (!editAddress.trim() || editAddress.trim().length < 3) {
+      errs.address = "Delivery address must be at least 3 characters.";
     }
 
-    if (!editAddress.trim() || editAddress.trim().length < 3) {
+    if (Object.keys(errs).length > 0) {
+      setEditFormErrors(errs);
       addToast({
         type: "error",
-        title: "Address Required",
-        message: "Delivery address must be at least 3 characters.",
+        title: "Missing Required Fields",
+        message: Object.values(errs)[0],
       });
       return;
     }
+    setEditFormErrors({});
 
     setIsSubmitting(true);
     const updatePayload: CustomerUpdateInput = {
@@ -773,6 +782,7 @@ export default function CustomersPage() {
     setPaymentDate(new Date().toISOString().split("T")[0]);
     setPaymentReference("");
     setPaymentNotes("");
+    setPaymentFormErrors({});
     setIsPaymentModalOpen(true);
 
     // Background refresh of the invoice dropdown; never blocks the modal.
@@ -793,14 +803,23 @@ export default function CustomersPage() {
     if (!selectedCustomer) return;
 
     const amt = parseFloat(paymentAmount);
-    if (isNaN(amt) || amt <= 0) {
+    const errs: { amount?: string; date?: string } = {};
+    if (!paymentAmount || isNaN(amt) || amt <= 0) {
+      errs.amount = "Payment amount must be greater than zero.";
+    }
+    if (!paymentDate) {
+      errs.date = "Collection date is required.";
+    }
+    if (Object.keys(errs).length > 0) {
+      setPaymentFormErrors(errs);
       addToast({
         type: "error",
-        title: "Invalid Amount",
-        message: "Payment amount must be greater than zero.",
+        title: "Invalid Payment Details",
+        message: Object.values(errs)[0],
       });
       return;
     }
+    setPaymentFormErrors({});
 
     setIsSubmitting(true);
     const res = await recordDirectCustomerPayment({
@@ -2171,7 +2190,7 @@ export default function CustomersPage() {
                   </div>
                 </div>
 
-                <form onSubmit={handleCreateCustomer} className="space-y-4">
+                <form onSubmit={handleCreateCustomer} noValidate className="space-y-4">
                   {/* Type toggle */}
                   <div className="flex rounded-xl bg-muted p-1 border border-border">
                     <button
@@ -2219,15 +2238,13 @@ export default function CustomersPage() {
                       <Input
                         placeholder="e.g. Apex Tech Park Pvt Ltd"
                         value={addBusinessName}
-                        onChange={(e) => setAddBusinessName(e.target.value)}
-                        required
+                        onChange={(e) => {
+                          setAddBusinessName(e.target.value);
+                          if (e.target.value.trim()) setAddFormErrors((p) => ({ ...p, businessName: undefined }));
+                        }}
+                        error={addFormErrors.businessName}
                         className="text-xs"
                       />
-                      {addBusinessName.trim().length === 0 && (
-                        <span className="text-[10px] text-amber-500 font-medium block">
-                          ⚠️ Business name is required for corporate customers
-                        </span>
-                      )}
                     </div>
                   )}
 
@@ -2243,15 +2260,13 @@ export default function CustomersPage() {
                       <Input
                         placeholder="e.g. Rajesh Varma"
                         value={addContactName}
-                        onChange={(e) => setAddContactName(e.target.value)}
-                        required
+                        onChange={(e) => {
+                          setAddContactName(e.target.value);
+                          if (e.target.value.trim().length >= 2) setAddFormErrors((p) => ({ ...p, contactName: undefined }));
+                        }}
+                        error={addFormErrors.contactName}
                         className="text-xs"
                       />
-                      {addContactName.trim().length > 0 && addContactName.trim().length < 2 && (
-                        <span className="text-[10px] text-amber-500 font-medium block">
-                          ⚠️ Name must be at least 2 characters
-                        </span>
-                      )}
                     </div>
 
                     <div className="space-y-1">
@@ -2264,15 +2279,13 @@ export default function CustomersPage() {
                       <Input
                         placeholder="e.g. 9845011223 or 676878"
                         value={addPhone}
-                        onChange={(e) => setAddPhone(e.target.value)}
-                        required
+                        onChange={(e) => {
+                          setAddPhone(e.target.value);
+                          if (e.target.value.trim().length >= 6) setAddFormErrors((p) => ({ ...p, phone: undefined }));
+                        }}
+                        error={addFormErrors.phone}
                         className="text-xs"
                       />
-                      {addPhone.trim().length > 0 && addPhone.trim().length < 6 && (
-                        <span className="text-[10px] text-amber-500 font-medium block">
-                          ⚠️ Needs at least 6 digits ({addPhone.trim().length}/6)
-                        </span>
-                      )}
                     </div>
                   </div>
 
@@ -2286,15 +2299,13 @@ export default function CustomersPage() {
                     <Input
                       placeholder="Street address, building, floor, flat/unit #"
                       value={addAddress}
-                      onChange={(e) => setAddAddress(e.target.value)}
-                      required
+                      onChange={(e) => {
+                        setAddAddress(e.target.value);
+                        if (e.target.value.trim().length >= 3) setAddFormErrors((p) => ({ ...p, address: undefined }));
+                      }}
+                      error={addFormErrors.address}
                       className="text-xs"
                     />
-                    {addAddress.trim().length > 0 && addAddress.trim().length < 3 && (
-                      <span className="text-[10px] text-amber-500 font-medium block">
-                        ⚠️ Address must be at least 3 characters
-                      </span>
-                    )}
                   </div>
 
                   {/* Progressive Disclosure: Collapsible Advanced Fields */}
@@ -2452,7 +2463,7 @@ export default function CustomersPage() {
                   </button>
                 </div>
 
-                <form onSubmit={handleUpdateCustomer} className="space-y-4">
+                <form onSubmit={handleUpdateCustomer} noValidate className="space-y-4">
                   {selectedCustomer.customer_type === "B2B" && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1">
@@ -2461,8 +2472,11 @@ export default function CustomersPage() {
                         </label>
                         <Input
                           value={editBusinessName}
-                          onChange={(e) => setEditBusinessName(e.target.value)}
-                          required
+                          onChange={(e) => {
+                            setEditBusinessName(e.target.value);
+                            if (e.target.value.trim()) setEditFormErrors((p) => ({ ...p, businessName: undefined }));
+                          }}
+                          error={editFormErrors.businessName}
                           className="text-xs"
                         />
                       </div>
@@ -2487,8 +2501,11 @@ export default function CustomersPage() {
                       </label>
                       <Input
                         value={editContactName}
-                        onChange={(e) => setEditContactName(e.target.value)}
-                        required
+                        onChange={(e) => {
+                          setEditContactName(e.target.value);
+                          if (e.target.value.trim().length >= 2) setEditFormErrors((p) => ({ ...p, contactName: undefined }));
+                        }}
+                        error={editFormErrors.contactName}
                         className="text-xs"
                       />
                     </div>
@@ -2499,8 +2516,11 @@ export default function CustomersPage() {
                       </label>
                       <Input
                         value={editPhone}
-                        onChange={(e) => setEditPhone(e.target.value)}
-                        required
+                        onChange={(e) => {
+                          setEditPhone(e.target.value);
+                          if (e.target.value.trim().length >= 6) setEditFormErrors((p) => ({ ...p, phone: undefined }));
+                        }}
+                        error={editFormErrors.phone}
                         className="text-xs"
                       />
                     </div>
@@ -2524,8 +2544,11 @@ export default function CustomersPage() {
                     </label>
                     <Input
                       value={editAddress}
-                      onChange={(e) => setEditAddress(e.target.value)}
-                      required
+                      onChange={(e) => {
+                        setEditAddress(e.target.value);
+                        if (e.target.value.trim().length >= 3) setEditFormErrors((p) => ({ ...p, address: undefined }));
+                      }}
+                      error={editFormErrors.address}
                       className="text-xs"
                     />
                   </div>
@@ -2647,7 +2670,7 @@ export default function CustomersPage() {
                   </div>
                 </div>
 
-                <form onSubmit={handleRecordPayment} className="space-y-4">
+                <form onSubmit={handleRecordPayment} noValidate className="space-y-4">
                   {/* Optional Invoice Allocation */}
                   <div className="space-y-1">
                     <label className="text-xs font-semibold text-foreground">
@@ -2689,8 +2712,11 @@ export default function CustomersPage() {
                       min="0.01"
                       placeholder="e.g. 500"
                       value={paymentAmount}
-                      onChange={(e) => setPaymentAmount(e.target.value)}
-                      required
+                      onChange={(e) => {
+                        setPaymentAmount(e.target.value);
+                        if (paymentFormErrors.amount) setPaymentFormErrors((p) => ({ ...p, amount: undefined }));
+                      }}
+                      error={paymentFormErrors.amount}
                       className="text-xs font-bold"
                     />
                   </div>
@@ -2727,8 +2753,11 @@ export default function CustomersPage() {
                       <Input
                         type="date"
                         value={paymentDate}
-                        onChange={(e) => setPaymentDate(e.target.value)}
-                        required
+                        onChange={(e) => {
+                          setPaymentDate(e.target.value);
+                          if (e.target.value) setPaymentFormErrors((p) => ({ ...p, date: undefined }));
+                        }}
+                        error={paymentFormErrors.date}
                         className="text-xs"
                       />
                     </div>
@@ -3002,7 +3031,7 @@ export default function CustomersPage() {
                     <Button
                       type="submit"
                       size="sm"
-                      disabled={isSubmittingReturn || returnQty <= 0}
+                      disabled={isSubmittingReturn}
                       className="bg-gradient-to-r from-cyan-600 via-teal-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-black rounded-xl shadow-md shadow-cyan-600/20 active:scale-95 transition-all cursor-pointer"
                     >
                       {isSubmittingReturn ? "Depositing..." : `Confirm Return (+${returnQty} to Stock)`}

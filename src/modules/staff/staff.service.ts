@@ -1,8 +1,9 @@
 "use server";
 
 import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { getServerEnv } from "@/lib/supabase/env";
 import { ActionResponse } from "@/types/api.types";
-import { requireOwner, getCurrentUser } from "@/lib/auth/server-auth";
+import { requireOwner, requireStaffPermission, getCurrentUser } from "@/lib/auth/server-auth";
 import { formatErrorMessage } from "@/lib/utils";
 import {
   StaffRecord,
@@ -146,6 +147,55 @@ export async function getStaffMembers(): Promise<ActionResponse<StaffRecord[]>> 
     return { success: true, data: (data || []) as StaffRecord[] };
   } catch (err: unknown) {
     const message = formatErrorMessage(err, "Failed to retrieve staff.");
+    return { success: false, error: message };
+  }
+}
+
+/**
+ * Retrieve active operational staff list for order/route assignment dropdowns.
+ * Accessible to Owners and Staff with `can_manage_orders`; omits sensitive fields (PIN, salary, email).
+ */
+export async function getOperationalStaffList(): Promise<ActionResponse<StaffRecord[]>> {
+  try {
+    const context = await requireStaffPermission("canManageOrders");
+    const env = getServerEnv();
+    const dbClient =
+      context.profile.role === "owner" || !env.isServerConfigured
+        ? await createClient()
+        : createAdminClient();
+
+    const { data, error } = await dbClient
+      .from("profiles")
+      .select(
+        "id, full_name, phone, role, avatar_url, is_active, can_pos, can_warehouse, can_manage_customers, can_manage_orders, created_at, updated_at"
+      )
+      .eq("is_active", true)
+      .order("full_name", { ascending: true });
+
+    if (error) {
+      return { success: false, error: error.message };
+    }
+
+    const records: StaffRecord[] = (data || []).map((row) => ({
+      id: row.id,
+      full_name: row.full_name,
+      phone: row.phone,
+      role: row.role === "owner" ? "owner" : "staff",
+      avatar_url: row.avatar_url,
+      is_active: Boolean(row.is_active),
+      can_pos: Boolean(row.can_pos),
+      can_warehouse: Boolean(row.can_warehouse),
+      can_manage_customers: Boolean(row.can_manage_customers),
+      can_manage_orders: Boolean(row.can_manage_orders),
+      salary_amount: 0,
+      salary_type: "MONTHLY",
+      created_at: row.created_at,
+      updated_at: row.updated_at || row.created_at,
+    }));
+
+    return { success: true, data: records };
+  } catch (err: unknown) {
+    const message = formatErrorMessage(err, "Failed to retrieve active staff list.");
     return { success: false, error: message };
   }
 }

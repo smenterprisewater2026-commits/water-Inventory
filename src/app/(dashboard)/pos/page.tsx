@@ -84,22 +84,30 @@ export default function PosPage() {
   const [tenderedAmount, setTenderedAmount] = React.useState<string>("");
   const [discountPercent, setDiscountPercent] = React.useState<number>(0);
   const [lastReceipt, setLastReceipt] = React.useState<PosSaleRecord | null>(null);
+  const [isSubmittingSale, setIsSubmittingSale] = React.useState<boolean>(false);
+  const [posErrors, setPosErrors] = React.useState<{ cart?: string; tendered?: string }>({});
 
   React.useEffect(() => {
     async function loadCatalog() {
       const [prodRes, invRes, custRes] = await Promise.all([
-        getProducts({ pageSize: 100 }),
+        getProducts({ isActive: true, pageSize: 500 }),
         getInventoryStockLevels(),
-        getCustomers({ pageSize: 150 }),
+        getCustomers({ status: "ACTIVE", pageSize: 500 }),
       ]);
 
       const stockMap = new Map<string, number>();
       if (invRes.success && invRes.data) {
         invRes.data.forEach((inv) => stockMap.set(inv.product_id, inv.available_stock));
+      } else if (!invRes.success) {
+        addToast({
+          type: "error",
+          title: "Inventory Connection Issue",
+          message: invRes.error || "Could not load warehouse stock levels.",
+        });
       }
 
-      let freshItems: SellableItem[] = [];
-      let freshCustomers: CustomerRecord[] = [];
+      let freshItems: SellableItem[] = cachedPosState?.catalogItems || [];
+      let freshCustomers: CustomerRecord[] = cachedPosState?.customers || [];
 
       if (prodRes.success && prodRes.data?.items) {
         freshItems = prodRes.data.items.map((p) => ({
@@ -113,6 +121,12 @@ export default function PosPage() {
           isReusableJar: p.is_reusable_jar,
         }));
         setCatalogItems(freshItems);
+      } else if (!prodRes.success) {
+        addToast({
+          type: "error",
+          title: "Catalog Connection Issue",
+          message: prodRes.error || "Could not load products for POS.",
+        });
       }
 
       if (custRes.success && custRes.data) {
@@ -120,22 +134,24 @@ export default function PosPage() {
         setCustomers(freshCustomers);
       }
 
-      const freshState = {
-        catalogItems: freshItems,
-        customers: freshCustomers,
-      };
-      cachedPosState = freshState;
+      if (freshItems.length > 0) {
+        const freshState = {
+          catalogItems: freshItems,
+          customers: freshCustomers,
+        };
+        cachedPosState = freshState;
 
-      if (typeof window !== "undefined") {
-        try {
-          localStorage.setItem(POS_STORAGE_KEY, JSON.stringify(freshState));
-        } catch {
-          // Ignore quota errors
+        if (typeof window !== "undefined") {
+          try {
+            localStorage.setItem(POS_STORAGE_KEY, JSON.stringify(freshState));
+          } catch {
+            // Ignore quota errors
+          }
         }
       }
     }
     loadCatalog();
-  }, []);
+  }, [addToast]);
 
   const handleCustomerChange = async (customerId: string) => {
     setSelectedCustomerId(customerId);
@@ -213,6 +229,7 @@ export default function PosPage() {
     const specPrice = customerSpecialPrices[product.id];
     const effectivePrice = specPrice !== undefined ? specPrice : product.price;
 
+    setPosErrors((prev) => ({ ...prev, cart: undefined }));
     setCart((prev) => {
       const existing = prev.find((i) => i.product_id === product.id);
       if (existing) {
@@ -302,35 +319,65 @@ export default function PosPage() {
   const taxPortion = cart.reduce((sum, item) => sum + item.tax_amount * item.quantity, 0);
 
   const handleCompleteSale = async () => {
-    if (cart.length === 0) return;
+    const errs: { cart?: string; tendered?: string } = {};
+    if (cart.length === 0) {
+      errs.cart = "Please tap at least 1 product from the catalog to complete a sale.";
+    }
+    if (paymentMode === "CASH" && tenderedAmount.trim() !== "") {
+      const parsedTendered = Number(tenderedAmount);
+      if (isNaN(parsedTendered) || parsedTendered < finalTotal) {
+        errs.tendered = `Cash given (${formatCurrency(isNaN(parsedTendered) ? 0 : parsedTendered)}) is less than payable total (${formatCurrency(finalTotal)}).`;
+      }
+    }
+    if (Object.keys(errs).length > 0) {
+      setPosErrors(errs);
+      addToast({
+        type: "error",
+        title: "Cannot Complete Sale",
+        message: errs.cart || errs.tendered || "Please fix highlighted fields.",
+      });
+      return;
+    }
+    setPosErrors({});
 
     const tendered = Number(tenderedAmount) || finalTotal;
     const change = Math.max(0, tendered - finalTotal);
     const totalDiscount = Math.round((discountAmount + contractSavings) * 100) / 100;
 
-    const res = await completePosSale({
-      customer_id: selectedCustomerId || null,
-      walk_in_name: customerName,
-      items: cart,
-      subtotal: catalogGrossSubtotal,
-      discount_amount: totalDiscount,
-      tax_amount: taxPortion,
-      total_amount: finalTotal,
-      payment_method: paymentMode,
-      tendered_amount: tendered,
-      change_returned: change,
-    });
-
-    if (res.success && res.data) {
-      setLastReceipt(res.data);
-      addToast({
-        type: "success",
-        title: "Sale Completed!",
-        message: `Issued Receipt #${res.data.receipt_number}. Stock auto-decremented.`,
+    setIsSubmittingSale(true);
+    try {
+      const res = await completePosSale({
+        customer_id: selectedCustomerId || null,
+        walk_in_name: customerName,
+        items: cart,
+        subtotal: catalogGrossSubtotal,
+        discount_amount: totalDiscount,
+        tax_amount: taxPortion,
+        total_amount: finalTotal,
+        payment_method: paymentMode,
+        tendered_amount: tendered,
+        change_returned: change,
       });
-      setCart([]);
-      setTenderedAmount("");
-      setDiscountPercent(0);
+
+      if (res.success && res.data) {
+        setLastReceipt(res.data);
+        addToast({
+          type: "success",
+          title: "Sale Completed!",
+          message: `Issued Receipt #${res.data.receipt_number}. Stock auto-decremented.`,
+        });
+        setCart([]);
+        setTenderedAmount("");
+        setDiscountPercent(0);
+      } else {
+        addToast({
+          type: "error",
+          title: "POS Sale Failed",
+          message: res.error || "Failed to complete POS sale. Please try again.",
+        });
+      }
+    } finally {
+      setIsSubmittingSale(false);
     }
   };
 
@@ -383,9 +430,9 @@ export default function PosPage() {
                 <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none flex-nowrap pb-1 sm:pb-0">
                   {[
                     { id: "ALL", label: "All (সবগুলো)" },
-                    { id: "WATER_JAR", label: "Water Jars (২০ লিটার জার)" },
-                    { id: "BEVERAGE", label: "Drinks (কোল্ড ড্রিংকস)" },
+                    { id: "REFILLABLE_WATER", label: "Water Jars (২০ লিটার জার)" },
                     { id: "PACKAGED_WATER", label: "Small Bottles (ছোট জলের বোতল)" },
+                    { id: "BEVERAGE", label: "Drinks (কোল্ড ড্রিংকস)" },
                   ].map((cat) => (
                     <button
                       key={cat.id}
@@ -586,10 +633,22 @@ export default function PosPage() {
               </div>
 
               {/* Cart Items List */}
-              <div className="space-y-2 max-h-56 overflow-y-auto pr-1 divide-y divide-border/60">
+              <div
+                className={`space-y-2 max-h-56 overflow-y-auto pr-1 divide-y divide-border/60 rounded-xl transition-colors ${
+                  posErrors.cart
+                    ? "border-2 border-red-500 bg-red-50/40 dark:bg-red-950/20 p-2"
+                    : ""
+                }`}
+              >
                 {cart.length === 0 ? (
-                  <div className="py-8 text-center text-xs text-muted-foreground">
-                    Tap any beverage or water jar from catalog to add to cart.
+                  <div
+                    className={`py-8 text-center text-xs ${
+                      posErrors.cart
+                        ? "text-red-600 dark:text-red-400 font-semibold"
+                        : "text-muted-foreground"
+                    }`}
+                  >
+                    {posErrors.cart || "Tap any beverage or water jar from catalog to add to cart."}
                   </div>
                 ) : (
                   cart.map((item) => (
@@ -786,7 +845,11 @@ export default function PosPage() {
                     type="number"
                     placeholder={`Cash Given (₹${finalTotal})`}
                     value={tenderedAmount}
-                    onChange={(e) => setTenderedAmount(e.target.value)}
+                    onChange={(e) => {
+                      setTenderedAmount(e.target.value);
+                      if (posErrors.tendered) setPosErrors((p) => ({ ...p, tendered: undefined }));
+                    }}
+                    error={posErrors.tendered}
                     className="text-xs h-9 bg-card dark:bg-slate-800 font-bold"
                   />
                 </div>
@@ -795,11 +858,13 @@ export default function PosPage() {
               {/* Complete Order Button */}
               <Button
                 onClick={handleCompleteSale}
-                disabled={cart.length === 0}
+                disabled={isSubmittingSale}
                 className="w-full min-h-[50px] h-12 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-sm shadow-md shadow-emerald-600/30 gap-2 touch-manipulation active:scale-[0.99]"
               >
                 <CheckCircle2 className="h-5 w-5" />
-                Complete Sale & Print Bill ({formatCurrency(finalTotal)})
+                {isSubmittingSale
+                  ? "Completing Sale..."
+                  : `Complete Sale & Print Bill (${formatCurrency(finalTotal)})`}
               </Button>
             </CardContent>
           </Card>

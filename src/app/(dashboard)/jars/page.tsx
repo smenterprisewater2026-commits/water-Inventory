@@ -923,7 +923,7 @@ export default function JarTrackingInventoryPage() {
                 <Button
                   type="submit"
                   size="sm"
-                  disabled={isSubmittingReturn || returnQty <= 0}
+                  disabled={isSubmittingReturn}
                   className="bg-cyan-600 hover:bg-cyan-500 text-white font-black rounded-xl shadow-xs cursor-pointer"
                 >
                   {isSubmittingReturn ? "Depositing..." : `Confirm Return (+${returnQty} to Stock)`}

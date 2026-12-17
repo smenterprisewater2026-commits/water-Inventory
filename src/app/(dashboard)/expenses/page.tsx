@@ -90,6 +90,11 @@ export default function UnifiedExpensesFinancialPage() {
   const [description, setDescription] = React.useState("");
   const [vehicleNumber, setVehicleNumber] = React.useState("");
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [expenseErrors, setExpenseErrors] = React.useState<{
+    amount?: string;
+    description?: string;
+    expenseDate?: string;
+  }>({});
 
   // Auto-open the record-expense modal when navigated from a dashboard quick action.
   React.useEffect(() => {
@@ -186,23 +191,26 @@ export default function UnifiedExpensesFinancialPage() {
   const handleRecordExpense = async (e: React.FormEvent) => {
     e.preventDefault();
     const parsedAmount = Number(amount);
-    if (!parsedAmount || parsedAmount <= 0) {
-      addToast({
-        type: "error",
-        title: "Invalid Amount",
-        message: "Expense amount must be greater than zero.",
-      });
-      return;
+    const errs: { amount?: string; description?: string; expenseDate?: string } = {};
+    if (!amount || isNaN(parsedAmount) || parsedAmount <= 0) {
+      errs.amount = "Expense amount must be greater than zero.";
     }
-
     if (!description.trim() || description.trim().length < 2) {
+      errs.description = "Please enter a brief expense description (min 2 chars).";
+    }
+    if (!expenseDate) {
+      errs.expenseDate = "Expense date is required.";
+    }
+    if (Object.keys(errs).length > 0) {
+      setExpenseErrors(errs);
       addToast({
         type: "error",
-        title: "Description Required",
-        message: "Please enter a brief expense description.",
+        title: "Missing Required Fields",
+        message: Object.values(errs)[0],
       });
       return;
     }
+    setExpenseErrors({});
 
     setIsSubmitting(true);
     try {
@@ -644,7 +652,7 @@ export default function UnifiedExpensesFinancialPage() {
               </button>
             </div>
 
-            <form onSubmit={handleRecordExpense} className="space-y-4 mt-4">
+            <form onSubmit={handleRecordExpense} noValidate className="space-y-4 mt-4">
               {/* Quick Preset Buttons */}
               <div>
                 <label className="text-xs font-bold text-foreground block mb-1.5">
@@ -695,15 +703,18 @@ export default function UnifiedExpensesFinancialPage() {
                   Expense Amount (টাকার পরিমাণ) *
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-muted-foreground text-sm">₹</span>
+                  <span className="absolute left-3 top-2.5 font-bold text-muted-foreground text-sm z-10">₹</span>
                   <Input
                     type="number"
                     min="1"
                     placeholder="e.g. 500"
                     value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
+                    onChange={(e) => {
+                      setAmount(e.target.value);
+                      if (expenseErrors.amount) setExpenseErrors((p) => ({ ...p, amount: undefined }));
+                    }}
+                    error={expenseErrors.amount}
                     className="pl-8 text-base font-black rounded-xl bg-background"
-                    required
                   />
                 </div>
               </div>
@@ -716,9 +727,12 @@ export default function UnifiedExpensesFinancialPage() {
                 <Input
                   placeholder="e.g. Van diesel at Shell bunk, or Oil change"
                   value={description}
-                  onChange={(e) => setDescription(e.target.value)}
+                  onChange={(e) => {
+                    setDescription(e.target.value);
+                    if (e.target.value.trim().length >= 2) setExpenseErrors((p) => ({ ...p, description: undefined }));
+                  }}
+                  error={expenseErrors.description}
                   className="text-xs rounded-xl bg-background"
-                  required
                 />
               </div>
 
@@ -726,12 +740,16 @@ export default function UnifiedExpensesFinancialPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-bold text-foreground block mb-1.5">
-                    Expense Date (তারিখ)
+                    Expense Date (তারিখ) *
                   </label>
                   <Input
                     type="date"
                     value={expenseDate}
-                    onChange={(e) => setExpenseDate(e.target.value)}
+                    onChange={(e) => {
+                      setExpenseDate(e.target.value);
+                      if (e.target.value) setExpenseErrors((p) => ({ ...p, expenseDate: undefined }));
+                    }}
+                    error={expenseErrors.expenseDate}
                     className="text-xs rounded-xl bg-background"
                   />
                 </div>

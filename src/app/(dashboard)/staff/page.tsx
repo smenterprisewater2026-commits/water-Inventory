@@ -179,10 +179,17 @@ export default function StaffManagementPage() {
   const [newCanCustomers, setNewCanCustomers] = React.useState(false);
   const [newCanOrders, setNewCanOrders] = React.useState(true);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [createErrors, setCreateErrors] = React.useState<{
+    fullName?: string;
+    phone?: string;
+    pin?: string;
+    email?: string;
+  }>({});
 
   // Edit PIN Modal State
   const [editingPinStaff, setEditingPinStaff] = React.useState<StaffRecord | null>(null);
   const [editPinValue, setEditPinValue] = React.useState("");
+  const [pinError, setPinError] = React.useState("");
   const [isUpdatingPin, setIsUpdatingPin] = React.useState(false);
 
   // Delete Staff State
@@ -445,32 +452,30 @@ export default function StaffManagementPage() {
   const handleCreateStaff = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!newFullName.trim()) {
-      addToast({
-        type: "error",
-        title: "Name Required",
-        message: "Please enter the staff member's full name.",
-      });
-      return;
+    const errs: { fullName?: string; phone?: string; pin?: string; email?: string } = {};
+    if (!newFullName.trim() || newFullName.trim().length < 2) {
+      errs.fullName = "Full name must be at least 2 characters.";
     }
-
     if (newPhone.trim().length < 6) {
-      addToast({
-        type: "error",
-        title: "Invalid Phone Number",
-        message: "Phone number must be at least 6 digits (ফোন নম্বর কমপক্ষে ৬ ডিজিট হতে হবে).",
-      });
-      return;
+      errs.phone = "Phone number must be at least 6 digits (ফোন নম্বর কমপক্ষে ৬ ডিজিট হতে হবে).";
+    }
+    if (!/^\d{6}$/.test(newPin.trim())) {
+      errs.pin = "Staff login PIN must be exactly 6 numeric digits.";
+    }
+    if (newEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail.trim())) {
+      errs.email = "Please enter a valid email address.";
     }
 
-    if (!/^\d{6}$/.test(newPin.trim())) {
+    if (Object.keys(errs).length > 0) {
+      setCreateErrors(errs);
       addToast({
         type: "error",
-        title: "Invalid PIN",
-        message: "Staff login PIN must be exactly 6 numeric digits.",
+        title: "Missing Required Fields",
+        message: Object.values(errs)[0],
       });
       return;
     }
+    setCreateErrors({});
 
     setIsSubmitting(true);
 
@@ -526,6 +531,7 @@ export default function StaffManagementPage() {
     e.preventDefault();
     if (!editingPinStaff) return;
     if (!/^\d{6}$/.test(editPinValue.trim())) {
+      setPinError("PIN must be exactly 6 numeric digits.");
       addToast({
         type: "error",
         title: "Invalid PIN",
@@ -533,6 +539,7 @@ export default function StaffManagementPage() {
       });
       return;
     }
+    setPinError("");
     setIsUpdatingPin(true);
     const res = await updateStaffPin(editingPinStaff.id, editPinValue.trim());
     setIsUpdatingPin(false);
@@ -1798,7 +1805,7 @@ export default function StaffManagementPage() {
               </button>
             </div>
 
-            <form onSubmit={handleCreateStaff} className="space-y-4">
+            <form onSubmit={handleCreateStaff} noValidate className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
@@ -1808,15 +1815,13 @@ export default function StaffManagementPage() {
                   <Input
                     placeholder="e.g. Ramesh Kumar"
                     value={newFullName}
-                    onChange={(e) => setNewFullName(e.target.value)}
-                    required
+                    onChange={(e) => {
+                      setNewFullName(e.target.value);
+                      if (e.target.value.trim().length >= 2) setCreateErrors((p) => ({ ...p, fullName: undefined }));
+                    }}
+                    error={createErrors.fullName}
                     className="text-xs"
                   />
-                  {newFullName.trim().length > 0 && newFullName.trim().length < 2 && (
-                    <span className="text-[10px] text-amber-500 font-medium block">
-                      ⚠️ Name must be at least 2 characters
-                    </span>
-                  )}
                 </div>
 
                 <div className="space-y-1">
@@ -1827,15 +1832,13 @@ export default function StaffManagementPage() {
                   <Input
                     placeholder="e.g. 9845012345 or 676878"
                     value={newPhone}
-                    onChange={(e) => setNewPhone(e.target.value)}
-                    required
+                    onChange={(e) => {
+                      setNewPhone(e.target.value);
+                      if (e.target.value.trim().length >= 6) setCreateErrors((p) => ({ ...p, phone: undefined }));
+                    }}
+                    error={createErrors.phone}
                     className="text-xs"
                   />
-                  {newPhone.trim().length > 0 && newPhone.trim().length < 6 && (
-                    <span className="text-[10px] text-amber-500 font-medium block">
-                      ⚠️ Needs at least 6 digits ({newPhone.trim().length}/6)
-                    </span>
-                  )}
                 </div>
               </div>
 
@@ -1851,6 +1854,7 @@ export default function StaffManagementPage() {
                       onClick={() => {
                         const randomPin = Math.floor(100000 + Math.random() * 900000).toString();
                         setNewPin(randomPin);
+                        setCreateErrors((p) => ({ ...p, pin: undefined }));
                       }}
                       className="text-[10px] font-bold text-sky-600 hover:text-sky-700 dark:text-sky-400 cursor-pointer"
                     >
@@ -1860,16 +1864,16 @@ export default function StaffManagementPage() {
                   <Input
                     placeholder="e.g. 123456"
                     value={newPin}
-                    onChange={(e) => setNewPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                    required
+                    onChange={(e) => {
+                      const v = e.target.value.replace(/\D/g, "").slice(0, 6);
+                      setNewPin(v);
+                      if (v.length === 6) setCreateErrors((p) => ({ ...p, pin: undefined }));
+                    }}
+                    error={createErrors.pin}
                     maxLength={6}
                     className="text-xs font-mono font-bold tracking-widest text-center"
                   />
-                  {newPin.trim().length > 0 && newPin.trim().length < 6 ? (
-                    <span className="text-[10px] text-amber-500 font-medium block">
-                      ⚠️ PIN must be exactly 6 digits ({newPin.trim().length}/6)
-                    </span>
-                  ) : (
+                  {!createErrors.pin && (
                     <span className="text-[10px] text-muted-foreground block">
                       Staff logs in by selecting their name and this 6-digit PIN.
                     </span>
@@ -1878,21 +1882,19 @@ export default function StaffManagementPage() {
 
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-foreground">Login Email (Optional)</label>
-                  <div className="relative">
-                    <Mail className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-                    <Input
-                      type="email"
-                      placeholder="Leave blank for auto-generated"
-                      value={newEmail}
-                      onChange={(e) => setNewEmail(e.target.value)}
-                      className="pl-8 text-xs"
-                    />
-                  </div>
-                  {newEmail.trim().length > 0 && !newEmail.includes("@") ? (
-                    <span className="text-[10px] text-amber-500 font-medium block">
-                      ⚠️ Please enter a valid email address (e.g. name@domain.com)
-                    </span>
-                  ) : (
+                  <Input
+                    type="email"
+                    placeholder="Leave blank for auto-generated"
+                    value={newEmail}
+                    onChange={(e) => {
+                      setNewEmail(e.target.value);
+                      if (createErrors.email) setCreateErrors((p) => ({ ...p, email: undefined }));
+                    }}
+                    error={createErrors.email}
+                    leftIcon={<Mail className="h-3.5 w-3.5" />}
+                    className="text-xs"
+                  />
+                  {!createErrors.email && (
                     <span className="text-[10px] text-muted-foreground block">
                       Auto-defaults to phone if empty.
                     </span>
@@ -2145,7 +2147,7 @@ export default function StaffManagementPage() {
               </button>
             </div>
 
-            <form onSubmit={handleUpdatePin} className="space-y-4">
+            <form onSubmit={handleUpdatePin} noValidate className="space-y-4">
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold text-foreground">6-Digit PIN *</label>
@@ -2154,6 +2156,7 @@ export default function StaffManagementPage() {
                     onClick={() => {
                       const randomPin = Math.floor(100000 + Math.random() * 900000).toString();
                       setEditPinValue(randomPin);
+                      setPinError("");
                     }}
                     className="text-[10px] font-bold text-sky-600 hover:text-sky-700 dark:text-sky-400 cursor-pointer"
                   >
@@ -2164,17 +2167,17 @@ export default function StaffManagementPage() {
                   type="text"
                   maxLength={6}
                   value={editPinValue}
-                  onChange={(e) => setEditPinValue(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  onChange={(e) => {
+                    const v = e.target.value.replace(/\D/g, "").slice(0, 6);
+                    setEditPinValue(v);
+                    if (v.length === 6) setPinError("");
+                  }}
+                  error={pinError}
                   placeholder="e.g. 123456"
-                  required
                   className="text-center font-mono font-black text-lg tracking-widest h-12"
                   autoFocus
                 />
-                {editPinValue.trim().length > 0 && editPinValue.trim().length < 6 ? (
-                  <span className="text-[11px] text-amber-500 font-bold block text-center">
-                    ⚠️ PIN must be exactly 6 digits ({editPinValue.trim().length}/6)
-                  </span>
-                ) : (
+                {!pinError && (
                   <p className="text-[11px] text-muted-foreground text-center">
                     Staff member will enter this 6-digit PIN on the Staff Login tab to sign in.
                   </p>
@@ -2194,7 +2197,7 @@ export default function StaffManagementPage() {
                 <Button
                   type="submit"
                   size="sm"
-                  disabled={isUpdatingPin || editPinValue.length !== 6}
+                  disabled={isUpdatingPin}
                   className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold"
                 >
                   {isUpdatingPin ? "Updating..." : "Save PIN"}

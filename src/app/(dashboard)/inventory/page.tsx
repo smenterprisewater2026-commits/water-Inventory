@@ -138,6 +138,7 @@ export default function SingleWarehouseInventoryPage() {
   const [selectedProduct, setSelectedProduct] = React.useState<InventoryItemRecord | null>(null);
   const [stockMode, setStockMode] = React.useState<"add" | "remove">("add");
   const [qtyString, setQtyString] = React.useState<string>("");
+  const [qtyError, setQtyError] = React.useState<string>("");
   const [adjustReason, setAdjustReason] = React.useState("");
   const [adjustType, setAdjustType] = React.useState<StockMovementType>("PURCHASE_RECEIPT");
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -155,6 +156,7 @@ export default function SingleWarehouseInventoryPage() {
     setSelectedProduct(targetProduct);
     setStockMode("add");
     setQtyString("");
+    setQtyError("");
     setAdjustReason("");
     setAdjustType("PURCHASE_RECEIPT");
     setIsAdjustModalOpen(true);
@@ -164,6 +166,7 @@ export default function SingleWarehouseInventoryPage() {
     setSelectedProduct(product);
     setStockMode(mode);
     setQtyString("");
+    setQtyError("");
     setAdjustReason("");
     setAdjustType(mode === "add" ? "PURCHASE_RECEIPT" : "DAMAGE_WRITEOFF");
     setIsAdjustModalOpen(true);
@@ -268,6 +271,7 @@ export default function SingleWarehouseInventoryPage() {
 
     const parsedQty = parseInt(qtyString, 10);
     if (isNaN(parsedQty) || parsedQty <= 0) {
+      setQtyError("Please enter a valid positive quantity.");
       addToast({
         type: "error",
         title: "Invalid Quantity",
@@ -277,13 +281,16 @@ export default function SingleWarehouseInventoryPage() {
     }
 
     if (stockMode === "remove" && parsedQty > selectedProduct.available_stock) {
+      const msg = `Cannot deduct ${parsedQty} units. Only ${selectedProduct.available_stock} available in warehouse.`;
+      setQtyError(msg);
       addToast({
         type: "error",
         title: "Insufficient Stock",
-        message: `Cannot deduct ${parsedQty} units. Only ${selectedProduct.available_stock} available in warehouse.`,
+        message: msg,
       });
       return;
     }
+    setQtyError("");
 
     const appliedQty = stockMode === "add" ? parsedQty : -parsedQty;
     const finalReason = adjustReason.trim()
@@ -1320,7 +1327,7 @@ export default function SingleWarehouseInventoryPage() {
             </div>
 
             {/* Form Inputs */}
-            <form onSubmit={handleAdjustSubmit} className="space-y-4">
+            <form onSubmit={handleAdjustSubmit} noValidate className="space-y-4">
               {/* Quantity Input with Tactile Quick-Add Buttons */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
@@ -1340,10 +1347,13 @@ export default function SingleWarehouseInventoryPage() {
                     min="1"
                     placeholder="Enter quantity (e.g. 50)"
                     value={qtyString}
-                    onChange={(e) => setQtyString(e.target.value)}
+                    onChange={(e) => {
+                      setQtyString(e.target.value);
+                      if (qtyError) setQtyError("");
+                    }}
+                    error={qtyError}
                     className="text-base sm:text-lg font-black h-12 rounded-2xl bg-background border-2 border-input text-foreground px-4"
                     autoFocus
-                    required
                   />
                 </div>
 
@@ -1353,7 +1363,10 @@ export default function SingleWarehouseInventoryPage() {
                     <button
                       key={preset}
                       type="button"
-                      onClick={() => setQtyString(String(preset))}
+                      onClick={() => {
+                        setQtyString(String(preset));
+                        setQtyError("");
+                      }}
                       className="px-3 py-1.5 rounded-xl text-xs font-black bg-card hover:bg-muted text-foreground border-2 border-border dark:border-slate-700 active:scale-95 transition-all shrink-0 cursor-pointer shadow-2xs"
                     >
                       +{preset}
@@ -1440,7 +1453,7 @@ export default function SingleWarehouseInventoryPage() {
 
                 <Button
                   type="submit"
-                  disabled={isSubmitting || !qtyString}
+                  disabled={isSubmitting}
                   className={`flex-2 h-11 font-black text-xs sm:text-sm rounded-xl shadow-md transition-all active:scale-95 cursor-pointer ${
                     stockMode === "add"
                       ? "bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white shadow-emerald-500/25"

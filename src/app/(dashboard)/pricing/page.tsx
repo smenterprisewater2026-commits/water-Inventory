@@ -109,11 +109,23 @@ export default function PricingPage() {
     () => new Date().toISOString().split("T")[0]
   );
   const [addEffectiveTo, setAddEffectiveTo] = React.useState("");
+  const [addFormErrors, setAddFormErrors] = React.useState<{
+    customer?: string;
+    product?: string;
+    price?: string;
+    effectiveFrom?: string;
+    effectiveTo?: string;
+  }>({});
 
   // Edit Form State
   const [editSpecialPrice, setEditSpecialPrice] = React.useState("");
   const [editEffectiveFrom, setEditEffectiveFrom] = React.useState("");
   const [editEffectiveTo, setEditEffectiveTo] = React.useState("");
+  const [editFormErrors, setEditFormErrors] = React.useState<{
+    price?: string;
+    effectiveFrom?: string;
+    effectiveTo?: string;
+  }>({});
 
   // Load KPI metrics and agreements
   const loadData = React.useCallback(
@@ -209,27 +221,36 @@ export default function PricingPage() {
   const handleCreateAgreement = async (e: React.FormEvent) => {
     e.preventDefault();
     const priceNum = parseFloat(addSpecialPrice);
+    const errs: {
+      customer?: string;
+      product?: string;
+      price?: string;
+      effectiveFrom?: string;
+      effectiveTo?: string;
+    } = {};
 
     if (!addCustomerId) {
-      addToast({ type: "error", title: "Validation Error", message: "Customer is required." });
-      return;
+      errs.customer = "Please select a customer.";
     }
     if (!addProductId) {
-      addToast({ type: "error", title: "Validation Error", message: "Product is required." });
+      errs.product = "Please select a product.";
+    }
+    if (!addSpecialPrice || isNaN(priceNum) || priceNum < 0) {
+      errs.price = "Enter a valid non-negative special price.";
+    }
+    if (!addEffectiveFrom) {
+      errs.effectiveFrom = "Start date is required.";
+    }
+    if (addEffectiveTo && addEffectiveFrom && addEffectiveTo < addEffectiveFrom) {
+      errs.effectiveTo = "Expiry date cannot precede start date.";
+    }
+
+    if (Object.keys(errs).length > 0) {
+      setAddFormErrors(errs);
+      addToast({ type: "error", title: "Missing Required Fields", message: Object.values(errs)[0] });
       return;
     }
-    if (isNaN(priceNum) || priceNum < 0) {
-      addToast({ type: "error", title: "Validation Error", message: "Special price cannot be negative." });
-      return;
-    }
-    if (addEffectiveTo && addEffectiveTo < addEffectiveFrom) {
-      addToast({
-        type: "error",
-        title: "Validation Error",
-        message: "Expiry date cannot precede start date.",
-      });
-      return;
-    }
+    setAddFormErrors({});
 
     setIsSubmitting(true);
     const input: SpecialPriceInput = {
@@ -272,6 +293,7 @@ export default function PricingPage() {
     setEditSpecialPrice(String(agreement.special_price));
     setEditEffectiveFrom(agreement.effective_from);
     setEditEffectiveTo(agreement.effective_to || "");
+    setEditFormErrors({});
     setIsEditModalOpen(true);
   };
 
@@ -281,18 +303,23 @@ export default function PricingPage() {
     if (!activeAgreement) return;
 
     const priceNum = parseFloat(editSpecialPrice);
-    if (isNaN(priceNum) || priceNum < 0) {
-      addToast({ type: "error", title: "Validation Error", message: "Special price cannot be negative." });
+    const errs: { price?: string; effectiveFrom?: string; effectiveTo?: string } = {};
+    if (!editSpecialPrice || isNaN(priceNum) || priceNum < 0) {
+      errs.price = "Enter a valid non-negative special price.";
+    }
+    if (!editEffectiveFrom) {
+      errs.effectiveFrom = "Start date is required.";
+    }
+    if (editEffectiveTo && editEffectiveFrom && editEffectiveTo < editEffectiveFrom) {
+      errs.effectiveTo = "Expiry date cannot precede start date.";
+    }
+
+    if (Object.keys(errs).length > 0) {
+      setEditFormErrors(errs);
+      addToast({ type: "error", title: "Missing Required Fields", message: Object.values(errs)[0] });
       return;
     }
-    if (editEffectiveTo && editEffectiveTo < editEffectiveFrom) {
-      addToast({
-        type: "error",
-        title: "Validation Error",
-        message: "Expiry date cannot precede start date.",
-      });
-      return;
-    }
+    setEditFormErrors({});
 
     setIsSubmitting(true);
     const updateInput: SpecialPriceUpdateInput = {
@@ -933,7 +960,7 @@ export default function PricingPage() {
               </button>
             </div>
 
-            <form onSubmit={handleCreateAgreement} className="space-y-4">
+            <form onSubmit={handleCreateAgreement} noValidate className="space-y-4">
               {/* Customer Selector */}
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-foreground">
@@ -941,9 +968,16 @@ export default function PricingPage() {
                 </label>
                 <select
                   value={addCustomerId}
-                  onChange={(e) => setAddCustomerId(e.target.value)}
-                  required
-                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
+                  onChange={(e) => {
+                    setAddCustomerId(e.target.value);
+                    if (e.target.value) setAddFormErrors((p) => ({ ...p, customer: undefined }));
+                  }}
+                  aria-invalid={Boolean(addFormErrors.customer)}
+                  className={`w-full rounded-lg border bg-background px-3 py-2 text-xs text-foreground focus:outline-hidden focus:ring-1 ${
+                    addFormErrors.customer
+                      ? "border-red-500 ring-1 ring-red-500/30 bg-red-50/40 dark:bg-red-950/20 focus:ring-red-500"
+                      : "border-border focus:ring-primary"
+                  }`}
                 >
                   <option value="">-- Choose Customer --</option>
                   {customers.map((c) => (
@@ -952,6 +986,11 @@ export default function PricingPage() {
                     </option>
                   ))}
                 </select>
+                {addFormErrors.customer && (
+                  <p className="text-xs font-semibold text-red-600 dark:text-red-400">
+                    {addFormErrors.customer}
+                  </p>
+                )}
               </div>
 
               {/* Product Selector */}
@@ -963,13 +1002,19 @@ export default function PricingPage() {
                   value={addProductId}
                   onChange={(e) => {
                     setAddProductId(e.target.value);
+                    if (e.target.value) setAddFormErrors((p) => ({ ...p, product: undefined }));
                     const prod = products.find((p) => p.id === e.target.value);
                     if (prod && !addSpecialPrice) {
                       setAddSpecialPrice(String(prod.default_sale_price));
+                      setAddFormErrors((p) => ({ ...p, price: undefined }));
                     }
                   }}
-                  required
-                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
+                  aria-invalid={Boolean(addFormErrors.product)}
+                  className={`w-full rounded-lg border bg-background px-3 py-2 text-xs text-foreground focus:outline-hidden focus:ring-1 ${
+                    addFormErrors.product
+                      ? "border-red-500 ring-1 ring-red-500/30 bg-red-50/40 dark:bg-red-950/20 focus:ring-red-500"
+                      : "border-border focus:ring-primary"
+                  }`}
                 >
                   <option value="">-- Choose Product --</option>
                   {products.map((p) => (
@@ -978,6 +1023,11 @@ export default function PricingPage() {
                     </option>
                   ))}
                 </select>
+                {addFormErrors.product && (
+                  <p className="text-xs font-semibold text-red-600 dark:text-red-400">
+                    {addFormErrors.product}
+                  </p>
+                )}
               </div>
 
               {/* Live Price Comparison Banner */}
@@ -1026,8 +1076,11 @@ export default function PricingPage() {
                   min="0"
                   placeholder="e.g. 75"
                   value={addSpecialPrice}
-                  onChange={(e) => setAddSpecialPrice(e.target.value)}
-                  required
+                  onChange={(e) => {
+                    setAddSpecialPrice(e.target.value);
+                    if (e.target.value !== "") setAddFormErrors((p) => ({ ...p, price: undefined }));
+                  }}
+                  error={addFormErrors.price}
                   className="text-xs font-bold"
                 />
               </div>
@@ -1041,8 +1094,11 @@ export default function PricingPage() {
                   <Input
                     type="date"
                     value={addEffectiveFrom}
-                    onChange={(e) => setAddEffectiveFrom(e.target.value)}
-                    required
+                    onChange={(e) => {
+                      setAddEffectiveFrom(e.target.value);
+                      if (e.target.value) setAddFormErrors((p) => ({ ...p, effectiveFrom: undefined }));
+                    }}
+                    error={addFormErrors.effectiveFrom}
                     className="text-xs"
                   />
                 </div>
@@ -1054,7 +1110,11 @@ export default function PricingPage() {
                   <Input
                     type="date"
                     value={addEffectiveTo}
-                    onChange={(e) => setAddEffectiveTo(e.target.value)}
+                    onChange={(e) => {
+                      setAddEffectiveTo(e.target.value);
+                      if (addFormErrors.effectiveTo) setAddFormErrors((p) => ({ ...p, effectiveTo: undefined }));
+                    }}
+                    error={addFormErrors.effectiveTo}
                     placeholder="Leave empty for ongoing"
                     className="text-xs"
                   />
@@ -1123,7 +1183,7 @@ export default function PricingPage() {
               </div>
             </div>
 
-            <form onSubmit={handleUpdateAgreement} className="space-y-4">
+            <form onSubmit={handleUpdateAgreement} noValidate className="space-y-4">
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-foreground">
                   Agreed Special Unit Price (₹) *
@@ -1133,8 +1193,11 @@ export default function PricingPage() {
                   step="0.01"
                   min="0"
                   value={editSpecialPrice}
-                  onChange={(e) => setEditSpecialPrice(e.target.value)}
-                  required
+                  onChange={(e) => {
+                    setEditSpecialPrice(e.target.value);
+                    if (e.target.value !== "") setEditFormErrors((p) => ({ ...p, price: undefined }));
+                  }}
+                  error={editFormErrors.price}
                   className="text-xs font-bold"
                 />
               </div>
@@ -1147,8 +1210,11 @@ export default function PricingPage() {
                   <Input
                     type="date"
                     value={editEffectiveFrom}
-                    onChange={(e) => setEditEffectiveFrom(e.target.value)}
-                    required
+                    onChange={(e) => {
+                      setEditEffectiveFrom(e.target.value);
+                      if (e.target.value) setEditFormErrors((p) => ({ ...p, effectiveFrom: undefined }));
+                    }}
+                    error={editFormErrors.effectiveFrom}
                     className="text-xs"
                   />
                 </div>
@@ -1160,7 +1226,11 @@ export default function PricingPage() {
                   <Input
                     type="date"
                     value={editEffectiveTo}
-                    onChange={(e) => setEditEffectiveTo(e.target.value)}
+                    onChange={(e) => {
+                      setEditEffectiveTo(e.target.value);
+                      if (editFormErrors.effectiveTo) setEditFormErrors((p) => ({ ...p, effectiveTo: undefined }));
+                    }}
+                    error={editFormErrors.effectiveTo}
                     className="text-xs"
                   />
                 </div>
