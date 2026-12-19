@@ -1552,7 +1552,15 @@ export default function OrdersPage() {
               return (
                 <div
                   key={o.id}
-                  className="rounded-2xl border-2 border-border/80 bg-card p-4 shadow-sm hover:border-blue-500/50 transition-all space-y-3"
+                  className={`rounded-2xl border-2 border-l-4 p-4 shadow-sm transition-all space-y-3 ${
+                    isDelivered
+                      ? "border-emerald-300 dark:border-emerald-700 border-l-emerald-600 bg-gradient-to-br from-emerald-100/90 via-teal-50/85 to-emerald-50 dark:from-emerald-950/60 dark:via-teal-950/40 dark:to-slate-900"
+                      : isCancelled
+                      ? "border-rose-300 dark:border-rose-800 border-l-rose-600 bg-gradient-to-br from-rose-100/85 via-pink-50/80 to-rose-50 dark:from-rose-950/50 dark:via-pink-950/30 dark:to-slate-900 opacity-85"
+                      : o.status === "ASSIGNED" || o.status === "OUT_FOR_DELIVERY"
+                      ? "border-sky-300 dark:border-sky-700 border-l-sky-600 bg-gradient-to-br from-sky-100/90 via-cyan-50/85 to-blue-50 dark:from-sky-950/60 dark:via-cyan-950/40 dark:to-slate-900"
+                      : "border-amber-300 dark:border-amber-700 border-l-amber-500 bg-gradient-to-br from-amber-100/95 via-yellow-50/85 to-orange-50 dark:from-amber-950/60 dark:via-orange-950/40 dark:to-slate-900"
+                  }`}
                 >
                   {/* Top Row: Order # + Date + Total Price */}
                   <div className="flex items-start justify-between gap-2">

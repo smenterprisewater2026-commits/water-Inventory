@@ -434,14 +434,16 @@ export function OrderBookingCalendar({
               return (
                 <div
                   key={order.id}
-                  className={`rounded-xl border p-3 space-y-2 ${
+                  className={`rounded-xl border-2 border-l-4 p-3 space-y-2 shadow-sm transition-all ${
                     isDelivered
-                      ? "border-emerald-500/35 bg-emerald-500/5"
+                      ? "border-emerald-300 dark:border-emerald-700 border-l-emerald-600 bg-gradient-to-br from-emerald-100/90 via-teal-50/90 to-emerald-50 dark:from-emerald-950/60 dark:via-teal-950/40 dark:to-slate-900"
                       : isCancelled
-                      ? "border-rose-500/25 bg-rose-500/5 opacity-75"
+                      ? "border-rose-300 dark:border-rose-800 border-l-rose-600 bg-gradient-to-br from-rose-100/80 via-pink-50/80 to-rose-50 dark:from-rose-950/50 dark:via-pink-950/30 dark:to-slate-900 opacity-85"
                       : isSelectedFuture
-                      ? "border-indigo-500/35 bg-indigo-500/5"
-                      : "border-amber-500/40 bg-amber-500/5"
+                      ? "border-indigo-300 dark:border-indigo-700 border-l-indigo-600 bg-gradient-to-br from-indigo-100/90 via-violet-50/90 to-sky-50 dark:from-indigo-950/60 dark:via-violet-950/40 dark:to-slate-900"
+                      : order.status === "ASSIGNED" || order.status === "OUT_FOR_DELIVERY"
+                      ? "border-sky-300 dark:border-sky-700 border-l-sky-600 bg-gradient-to-br from-sky-100/90 via-cyan-50/90 to-blue-50 dark:from-sky-950/60 dark:via-cyan-950/40 dark:to-slate-900"
+                      : "border-amber-300 dark:border-amber-700 border-l-amber-500 bg-gradient-to-br from-amber-100/95 via-yellow-50/90 to-orange-50 dark:from-amber-950/60 dark:via-orange-950/40 dark:to-slate-900"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
