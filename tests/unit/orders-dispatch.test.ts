@@ -292,8 +292,8 @@ describe("Orders & Dispatch Management Module", () => {
       expect(mockRpc).toHaveBeenCalledWith("rpc_create_customer_order", expect.objectContaining({
         p_customer_id: dummyCustomerId,
         p_items: [
-          { product_id: productA, quantity: 8, unit_price: 100, gst_rate: 18 },
-          { product_id: productB, quantity: 2, unit_price: 100, gst_rate: 18 },
+          { product_id: productA, quantity: 8, unit_price: 100, gst_rate: 0 },
+          { product_id: productB, quantity: 2, unit_price: 100, gst_rate: 0 },
         ],
       }));
     });

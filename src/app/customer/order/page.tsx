@@ -25,7 +25,6 @@ import { ProductRecord } from "@/modules/products/product.schema";
 import { formatCurrency } from "@/lib/utils";
 
 const PRICE_PER_JAR = 70; // 20L Purified Drinking Water
-const GST_RATE = 0.05; // 5% GST on packaged 20L water
 const DEPOSIT_PER_NEW_JAR = 150; // Refundable deposit if ordering more full than returning empty
 
 export default function PlaceOrderPage() {
@@ -66,9 +65,8 @@ export default function PlaceOrderPage() {
   // If customer orders more full jars than returning empty jars, extra jar deposit applies
   const extraJarsNeeded = Math.max(0, fullJarsQty - emptyJarsReturn);
   const waterSubtotal = fullJarsQty * PRICE_PER_JAR;
-  const waterTax = Math.round(waterSubtotal * GST_RATE);
   const extraDeposit = extraJarsNeeded * DEPOSIT_PER_NEW_JAR;
-  const orderTotal = waterSubtotal + waterTax + extraDeposit;
+  const orderTotal = waterSubtotal + extraDeposit;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,9 +97,9 @@ export default function PlaceOrderPage() {
             product_name: prodName,
             quantity: fullJarsQty,
             unit_price: PRICE_PER_JAR,
-            gst_rate: 5,
-            tax_amount: waterTax,
-            total_amount: waterSubtotal + waterTax,
+            gst_rate: 0,
+            tax_amount: 0,
+            total_amount: waterSubtotal,
             is_reusable_jar: true,
           },
         ],
@@ -155,7 +153,7 @@ export default function PlaceOrderPage() {
                     20L Purified Water Refill
                   </h4>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    ₹70 per jar (inclusive of 5% GST snapshot)
+                    ₹70 per jar
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
@@ -333,12 +331,6 @@ export default function PlaceOrderPage() {
                   </span>
                   <span className="font-medium text-foreground">
                     {formatCurrency(waterSubtotal)}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">GST (5% HSN 2201)</span>
-                  <span className="font-medium text-foreground">
-                    {formatCurrency(waterTax)}
                   </span>
                 </div>
                 {extraDeposit > 0 && (

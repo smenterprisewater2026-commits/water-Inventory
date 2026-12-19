@@ -280,7 +280,7 @@ export async function createOrder(
           product_id: item.product_id,
           quantity: item.quantity,
           unit_price: item.unit_price,
-          gst_rate: item.gst_rate,
+          gst_rate: 0,
         })),
         p_idempotency_key: validated.idempotency_key || null,
         p_price_override_reason: validated.price_override_reason || null,
@@ -300,10 +300,9 @@ export async function createOrder(
     const orderNumber = resObj.order_number || resObj.order_num || `ORD-${Date.now()}`;
 
     const calculatedSubtotal = validated.items.reduce((sum, i) => sum + i.quantity * i.unit_price, 0);
-    const calculatedTax = validated.items.reduce((sum, i) => sum + i.tax_amount, 0);
     const subtotal = Number(resObj.subtotal ?? calculatedSubtotal);
-    const taxTotal = Number(resObj.tax_total ?? calculatedTax);
-    const totalAmount = Number(resObj.total_amount ?? (subtotal + taxTotal));
+    const taxTotal = 0;
+    const totalAmount = Number(resObj.total_amount ?? subtotal);
 
     const record: OrderRecord = {
       id: orderId,

@@ -64,8 +64,6 @@ interface OrderItemFormRow {
   quantity: number;
   unit_price: number;
   base_unit_price: number;
-  gst_rate: number;
-  default_gst_rate: number;
 }
 
 const ORDERS_STORAGE_KEY = "aquatrack_orders_cache_v2";
@@ -374,15 +372,12 @@ export default function OrdersPage() {
     const defaultProd = products.find((p) => p.is_reusable_jar) || products[0];
     if (defaultProd) {
       const defPrice = Number(defaultProd.default_sale_price);
-      const defGst = Number(defaultProd.gst_rate || 0);
       setItemRows([
         {
           product_id: defaultProd.id,
           quantity: 2,
           unit_price: defPrice,
           base_unit_price: defPrice,
-          gst_rate: defGst,
-          default_gst_rate: defGst,
         },
       ]);
       setPriceDrafts({ [defaultProd.id]: String(defPrice) });
@@ -412,7 +407,6 @@ export default function OrdersPage() {
 
     setOrderFormErrors((prev) => ({ ...prev, items: undefined }));
     const price = customerSpecialPrices[jarProd.id] ?? Number(jarProd.default_sale_price);
-    const gst = Number(jarProd.gst_rate || 0);
 
     setItemRows((prev) => {
       const idx = prev.findIndex((r) => r.product_id === jarProd.id);
@@ -426,8 +420,6 @@ export default function OrdersPage() {
           quantity: targetQty,
           unit_price: price,
           base_unit_price: price,
-          gst_rate: gst,
-          default_gst_rate: gst,
         },
       ];
     });
@@ -443,7 +435,6 @@ export default function OrdersPage() {
 
   const updateProductQty = (prod: ProductRecord, newQty: number) => {
     const price = customerSpecialPrices[prod.id] ?? Number(prod.default_sale_price);
-    const gst = Number(prod.gst_rate || 0);
     if (newQty <= 0) {
       setItemRows((prev) => prev.filter((r) => r.product_id !== prod.id));
       setPriceDrafts((prev) => {
@@ -465,8 +456,6 @@ export default function OrdersPage() {
             quantity: newQty,
             unit_price: price,
             base_unit_price: price,
-            gst_rate: gst,
-            default_gst_rate: gst,
           },
         ];
       });
@@ -491,19 +480,6 @@ export default function OrdersPage() {
         if (r.product_id === productId) {
           setPriceDrafts((d) => ({ ...d, [productId]: String(r.base_unit_price) }));
           return { ...r, unit_price: r.base_unit_price };
-        }
-        return r;
-      })
-    );
-  };
-
-  const toggleItemRowGst = (productId: string) => {
-    if (!isOwner) return;
-    setItemRows((prev) =>
-      prev.map((r) => {
-        if (r.product_id === productId) {
-          const nextGst = r.gst_rate > 0 ? 0 : r.default_gst_rate;
-          return { ...r, gst_rate: nextGst };
         }
         return r;
       })
@@ -699,26 +675,22 @@ export default function OrdersPage() {
     }
   };
 
-  // Calculated Order Totals
+  // Calculated Order Totals (no GST)
   const orderSummary = React.useMemo(() => {
     let subtotal = 0;
-    let taxTotal = 0;
     let totalUnits = 0;
 
     itemRows.forEach((row) => {
       const lineSubtotal = row.quantity * row.unit_price;
-      const lineTax = (lineSubtotal * row.gst_rate) / 100;
       subtotal += lineSubtotal;
-      taxTotal += lineTax;
       totalUnits += row.quantity;
     });
 
-    const totalAmount = subtotal + taxTotal;
+    const totalAmount = Math.round(subtotal * 100) / 100;
 
     return {
-      subtotal: Math.round(subtotal * 100) / 100,
-      taxTotal: Math.round(taxTotal * 100) / 100,
-      totalAmount: Math.round(totalAmount * 100) / 100,
+      subtotal: totalAmount,
+      totalAmount,
       totalUnits,
     };
   }, [itemRows]);
@@ -822,17 +794,15 @@ export default function OrdersPage() {
 
       const payloadItems = itemRows.map((row) => {
         const prod = products.find((p) => p.id === row.product_id);
-        const lineSubtotal = row.quantity * row.unit_price;
-        const lineTax = Math.round(((lineSubtotal * row.gst_rate) / 100) * 100) / 100;
-        const lineTotal = Math.round((lineSubtotal + lineTax) * 100) / 100;
+        const lineTotal = Math.round(row.quantity * row.unit_price * 100) / 100;
 
         return {
           product_id: row.product_id,
           product_name: prod?.name || "Product",
           quantity: row.quantity,
           unit_price: row.unit_price,
-          gst_rate: row.gst_rate,
-          tax_amount: lineTax,
+          gst_rate: 0,
+          tax_amount: 0,
           total_amount: lineTotal,
           is_reusable_jar: Boolean(prod?.is_reusable_jar),
         };
@@ -2546,9 +2516,7 @@ export default function OrdersPage() {
                 <div className="space-y-2">
                   {itemRows.map((row, idx) => {
                     const prod = products.find((p) => p.id === row.product_id);
-                    const lineSubtotal = row.quantity * row.unit_price;
-                    const lineTax = (lineSubtotal * row.gst_rate) / 100;
-                    const lineTotal = lineSubtotal + lineTax;
+                    const lineTotal = row.quantity * row.unit_price;
                     const isPriceEdited = Math.abs(row.unit_price - row.base_unit_price) > 0.001;
 
                     return (
@@ -2589,30 +2557,10 @@ export default function OrdersPage() {
                                     Std ₹{row.base_unit_price} • Reset
                                   </button>
                                 )}
-
-                                {row.default_gst_rate > 0 ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => toggleItemRowGst(row.product_id)}
-                                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition-colors cursor-pointer ${
-                                      row.gst_rate > 0
-                                        ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/20"
-                                        : "bg-slate-500/10 text-muted-foreground border-border hover:bg-muted line-through"
-                                    }`}
-                                    title="Click to enable or disable GST for this item"
-                                  >
-                                    {row.gst_rate > 0
-                                      ? `GST ${row.gst_rate}% ON`
-                                      : `No GST (0%)`}
-                                  </button>
-                                ) : (
-                                  <span className="text-[10px] text-muted-foreground">0% GST</span>
-                                )}
                               </div>
                             ) : (
                               <div className="text-[11px] text-muted-foreground flex items-center gap-2">
                                 <span>₹{row.unit_price} / unit</span>
-                                {row.gst_rate > 0 && <span>• GST {row.gst_rate}%</span>}
                               </div>
                             )}
                           </div>
@@ -2649,11 +2597,6 @@ export default function OrdersPage() {
                             <span className="font-black text-xs sm:text-sm text-foreground block">
                               ₹{Math.round(lineTotal * 100) / 100}
                             </span>
-                            {row.gst_rate > 0 && (
-                              <span className="text-[10px] text-muted-foreground block">
-                                +₹{Math.round(lineTax * 100) / 100} GST
-                              </span>
-                            )}
                           </div>
 
                           {/* Remove */}
@@ -2781,12 +2724,8 @@ export default function OrdersPage() {
                 <span className="font-bold text-white">{orderSummary.totalUnits} units</span>
               </div>
               <div className="flex justify-between text-xs text-slate-400">
-                <span>Subtotal (Net):</span>
+                <span>Subtotal:</span>
                 <span className="font-medium text-white">{formatCurrency(orderSummary.subtotal)}</span>
-              </div>
-              <div className="flex justify-between text-xs text-slate-400">
-                <span>GST Tax:</span>
-                <span className="font-medium text-white">{formatCurrency(orderSummary.taxTotal)}</span>
               </div>
               <div className="flex justify-between text-base sm:text-lg font-black text-white pt-2 border-t border-slate-800">
                 <span>Grand Total:</span>

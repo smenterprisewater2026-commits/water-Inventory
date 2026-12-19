@@ -245,8 +245,6 @@ export default function PosPage() {
         );
       }
 
-      const taxAmount = (effectivePrice * product.gstRate) / (100 + product.gstRate);
-
       const newItem: PosCartItem = {
         product_id: product.id,
         product_sku: product.sku,
@@ -255,8 +253,8 @@ export default function PosPage() {
         quantity: addQty,
         discount_percent: 0,
         discount_amount: 0,
-        gst_rate: product.gstRate,
-        tax_amount: taxAmount,
+        gst_rate: 0,
+        tax_amount: 0,
         total: effectivePrice * addQty,
         is_reusable_jar: product.isReusableJar,
       };
@@ -316,7 +314,6 @@ export default function PosPage() {
   const contractSavings = Math.max(0, Math.round((catalogGrossSubtotal - grossSubtotal) * 100) / 100);
   const discountAmount = Number(((grossSubtotal * discountPercent) / 100).toFixed(2));
   const finalTotal = Math.max(0, grossSubtotal - discountAmount);
-  const taxPortion = cart.reduce((sum, item) => sum + item.tax_amount * item.quantity, 0);
 
   const handleCompleteSale = async () => {
     const errs: { cart?: string; tendered?: string } = {};
@@ -352,7 +349,7 @@ export default function PosPage() {
         items: cart,
         subtotal: catalogGrossSubtotal,
         discount_amount: totalDiscount,
-        tax_amount: taxPortion,
+        tax_amount: 0,
         total_amount: finalTotal,
         payment_method: paymentMode,
         tendered_amount: tendered,
@@ -760,10 +757,6 @@ export default function PosPage() {
                     <span>-{formatCurrency(discountAmount)}</span>
                   </div>
                 )}
-                <div className="flex justify-between text-muted-foreground text-[11px]">
-                  <span>Included GST:</span>
-                  <span>{formatCurrency(taxPortion)}</span>
-                </div>
                 <div className="flex justify-between text-base font-extrabold text-foreground pt-1.5 border-t border-border">
                   <span>Total Payable:</span>
                   <span className="text-primary">{formatCurrency(finalTotal)}</span>
