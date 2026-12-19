@@ -6,10 +6,18 @@ export const CustomerInputSchema = z.object({
   id: z.string().uuid().optional(),
   customer_type: CustomerTypeEnum,
   business_name: z.string().max(200).optional().nullable(),
-  contact_name: z.string().min(2, "Contact name must be at least 2 characters").max(150),
-  phone: z.string().min(6, "Valid phone number required (min 6 digits)").max(20),
+  contact_name: z.string().max(150).optional().default(""),
+  phone: z
+    .string()
+    .max(20)
+    .optional()
+    .nullable()
+    .refine((val) => !val || val.trim().length === 0 || val.trim().length >= 6, {
+      message: "Valid phone number required (min 6 digits)",
+    })
+    .transform((val) => (val ? val.trim() : "")),
   email: z.string().email("Valid email required").optional().nullable(),
-  address: z.string().min(3, "Address is required").max(500),
+  address: z.string().max(500).optional().default(""),
   delivery_instructions: z.string().max(500).optional().nullable(),
   gstin: z.string().max(30).optional().nullable(),
   credit_limit: z.number().nonnegative("Credit limit must be positive").default(0),

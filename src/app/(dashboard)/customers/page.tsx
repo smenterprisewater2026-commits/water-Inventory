@@ -531,14 +531,8 @@ export default function CustomersPage() {
     if (addCustomerType === "B2B" && !addBusinessName.trim()) {
       errs.businessName = "Company / Business name is required for B2B accounts.";
     }
-    if (!addContactName.trim() || addContactName.trim().length < 2) {
-      errs.contactName = "Customer contact name must be at least 2 characters.";
-    }
-    if (addPhone.trim().length < 6) {
-      errs.phone = "Phone number must be at least 6 digits.";
-    }
-    if (!addAddress.trim() || addAddress.trim().length < 3) {
-      errs.address = "Delivery address must be at least 3 characters.";
+    if (addPhone.trim().length > 0 && addPhone.trim().length < 6) {
+      errs.phone = "Phone number must be at least 6 digits if provided.";
     }
 
     if (Object.keys(errs).length > 0) {
@@ -2253,9 +2247,9 @@ export default function CustomersPage() {
                     <div className="space-y-1">
                       <div className="flex items-center justify-between">
                         <label className="text-xs font-semibold text-foreground">
-                          Contact Person Name *
+                          Contact Person Name
                         </label>
-                        <span className="text-[10px] text-muted-foreground">Min. 2 chars</span>
+                        <span className="text-[10px] text-muted-foreground">Optional</span>
                       </div>
                       <Input
                         placeholder="e.g. Rajesh Varma"
@@ -2272,9 +2266,9 @@ export default function CustomersPage() {
                     <div className="space-y-1">
                       <div className="flex items-center justify-between">
                         <label className="text-xs font-semibold text-foreground">
-                          Phone Number *
+                          Phone Number
                         </label>
-                        <span className="text-[10px] text-muted-foreground">Min. 6 digits</span>
+                        <span className="text-[10px] text-muted-foreground">Optional</span>
                       </div>
                       <Input
                         placeholder="e.g. 9845011223 or 676878"
@@ -2292,9 +2286,9 @@ export default function CustomersPage() {
                   <div className="space-y-1">
                     <div className="flex items-center justify-between">
                       <label className="text-xs font-semibold text-foreground">
-                        Delivery Physical Address *
+                        Delivery Physical Address
                       </label>
-                      <span className="text-[10px] text-muted-foreground">Min. 3 chars</span>
+                      <span className="text-[10px] text-muted-foreground">Optional</span>
                     </div>
                     <Input
                       placeholder="Street address, building, floor, flat/unit #"
