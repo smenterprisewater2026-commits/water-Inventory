@@ -1307,10 +1307,10 @@ export default function CustomersPage() {
               {/* Customer Header Profile Card (Bold Gradient & Organized Actions) */}
               <Card className="border-border shadow-md overflow-hidden">
                 <div
-                  className={`p-4 sm:p-5 text-white space-y-3.5 ${
+                  className={`p-3.5 sm:p-5 text-white space-y-2.5 ${
                     selectedCustomer.is_active
-                      ? "bg-gradient-to-r from-sky-600 via-blue-600 to-indigo-600"
-                      : "bg-gradient-to-r from-slate-700 to-slate-800"
+                      ? "bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600"
+                      : "bg-gradient-to-r from-slate-600 to-slate-700"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -1347,15 +1347,15 @@ export default function CustomersPage() {
                     </div>
                   </div>
 
-                  {/* Clean Organized Action Buttons Grid (easy to tap on mobile) */}
-                  <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+                  {/* Clean Single-Row/2-Col Action Bar (never wraps awkwardly on mobile) */}
+                  <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
                     <Button
                       size="sm"
                       onClick={() => openDirectPaymentModal(selectedCustomer)}
-                      className="h-9 gap-1.5 text-xs bg-emerald-500 hover:bg-emerald-400 text-white font-black shadow-sm cursor-pointer justify-center"
+                      className="flex-1 sm:flex-none h-9 gap-1.5 text-xs bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-black shadow-sm cursor-pointer justify-center whitespace-nowrap"
                     >
                       <DollarSign className="h-3.5 w-3.5" />
-                      Receive Money (জমা)
+                      Receive Money
                     </Button>
 
                     {((selectedCustomer.total_full_jars_holding || 0) +
@@ -1363,29 +1363,29 @@ export default function CustomersPage() {
                       <Button
                         size="sm"
                         onClick={() => openCollectJarsModal(selectedCustomer)}
-                        className="h-9 gap-1.5 text-xs bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black shadow-sm cursor-pointer justify-center"
+                        className="flex-1 sm:flex-none h-9 gap-1.5 text-xs bg-white text-blue-700 hover:bg-sky-50 font-black shadow-sm cursor-pointer justify-center whitespace-nowrap"
                       >
                         <Droplets className="h-3.5 w-3.5" />
-                        Collect Jars (ফেরত)
+                        Collect Jars
                       </Button>
                     )}
 
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => openEditModal(selectedCustomer)}
-                      className="h-9 gap-1.5 text-xs bg-white/15 hover:bg-white/25 border-white/25 text-white hover:text-white font-bold cursor-pointer justify-center"
-                    >
-                      <Edit3 className="h-3.5 w-3.5" />
-                      Edit
-                    </Button>
+                    <div className="flex items-center gap-1.5 w-full sm:w-auto">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => openEditModal(selectedCustomer)}
+                        className="flex-1 sm:flex-none h-9 gap-1 text-xs bg-white/15 hover:bg-white/25 border-white/30 text-white hover:text-white font-bold cursor-pointer justify-center"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                        Edit
+                      </Button>
 
-                    <div className="flex items-center gap-2">
                       <Button
                         size="sm"
                         variant="outline"
                         onClick={() => setIsToggleActiveOpen(true)}
-                        className="flex-1 h-9 gap-1 text-xs bg-white/15 hover:bg-white/25 border-white/25 text-white hover:text-white font-bold cursor-pointer justify-center"
+                        className="flex-1 sm:flex-none h-9 gap-1 text-xs bg-white/15 hover:bg-white/25 border-white/30 text-white hover:text-white font-bold cursor-pointer justify-center"
                       >
                         {selectedCustomer.is_active ? (
                           <>
@@ -1404,7 +1404,7 @@ export default function CustomersPage() {
                         size="sm"
                         variant="outline"
                         onClick={() => setIsDeleteOpen(true)}
-                        className="h-9 px-2.5 text-xs bg-rose-500/80 hover:bg-rose-500 border-rose-300/40 text-white hover:text-white font-bold cursor-pointer"
+                        className="h-9 w-9 p-0 shrink-0 text-xs bg-rose-500/85 hover:bg-rose-500 border-rose-300/40 text-white hover:text-white font-bold cursor-pointer"
                         title="Delete or archive this customer"
                         aria-label="Delete customer"
                       >
@@ -1415,137 +1415,124 @@ export default function CustomersPage() {
                 </div>
 
                 <CardContent className="p-3 sm:p-4 space-y-3">
-                  {/* Compact Single-Card Contact & Limits Strip (no wasted scrolling) */}
-                  <div className="rounded-xl border border-purple-200/80 dark:border-purple-800/50 bg-purple-500/5 p-3 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-                    <div className="col-span-2 sm:col-span-1 min-w-0">
+                  {/* Compact Single-Card Contact & Limits Strip */}
+                  <div className="rounded-2xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-card p-2.5 sm:p-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs shadow-xs">
+                    <div className="min-w-0">
                       <span className="text-[10px] font-bold uppercase text-muted-foreground block">Phone</span>
                       <a
                         href={`tel:${selectedCustomer.phone}`}
-                        className="font-black text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 mt-0.5"
+                        className="font-black text-sky-600 dark:text-sky-400 hover:underline inline-flex items-center gap-1 mt-0.5 truncate"
                       >
                         <Phone className="h-3 w-3 shrink-0" />
                         {selectedCustomer.phone || "—"}
                       </a>
                     </div>
-                    <div className="col-span-2 sm:col-span-1 min-w-0">
+                    <div className="min-w-0">
+                      <span className="text-[10px] font-bold uppercase text-muted-foreground block">Limits</span>
+                      <span className="font-black text-foreground mt-0.5 block truncate">
+                        {formatCurrency(selectedCustomer.credit_limit)} • {selectedCustomer.max_jar_limit}J
+                      </span>
+                    </div>
+                    <div className="col-span-2 min-w-0 pt-1.5 sm:pt-0 border-t sm:border-t-0 border-border/50">
                       <span className="text-[10px] font-bold uppercase text-muted-foreground block">Address</span>
-                      <p className="font-bold text-foreground truncate mt-0.5">
+                      <p className="font-semibold text-foreground truncate mt-0.5">
                         {selectedCustomer.address || "—"}
                       </p>
                     </div>
-                    <div>
-                      <span className="text-[10px] font-bold uppercase text-muted-foreground block">Max Due</span>
-                      <span className="font-black text-foreground mt-0.5 block">
-                        {formatCurrency(selectedCustomer.credit_limit)}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] font-bold uppercase text-muted-foreground block">Max Jars</span>
-                      <span className="font-black text-foreground mt-0.5 block">
-                        {selectedCustomer.max_jar_limit} Jars
-                      </span>
-                    </div>
                   </div>
 
-                  {/* 2 COMPACT SIDE-BY-SIDE KPI CARDS (Even on Mobile!) */}
+                  {/* 2 CLEAN, CRUSH-PROOF SIDE-BY-SIDE KPI CARDS (Orders-matched) */}
                   <div className="grid grid-cols-2 gap-2.5">
                     {/* 1. Jars Held at Customer House */}
-                    <div className="rounded-2xl border-2 border-cyan-400 dark:border-cyan-500/50 bg-gradient-to-br from-cyan-500/15 via-sky-500/10 to-blue-500/15 dark:from-cyan-950/40 dark:via-sky-950/30 dark:to-blue-950/40 p-4 space-y-2 shadow-sm transition-all">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-black uppercase tracking-wider text-cyan-900 dark:text-cyan-300 flex items-center gap-1.5">
-                          <Droplets className="h-4 w-4 text-cyan-600 dark:text-cyan-400" />
-                          গ্রাহকের কাছে মোট জার (Jars with Customer)
+                    <div className="rounded-2xl border border-sky-200 dark:border-sky-600/50 bg-gradient-to-b from-white to-sky-50/80 dark:from-card dark:to-sky-950/30 p-3 shadow-xs flex flex-col justify-between gap-2">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-sky-700 dark:text-sky-300 truncate">
+                          Jars Held
                         </span>
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-800 dark:text-cyan-200 font-extrabold">
-                          বাড়িতে বর্তমান
+                        <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300 font-black whitespace-nowrap shrink-0">
+                          বাড়িতে
                         </span>
                       </div>
-                      <div className="flex items-baseline justify-between gap-2 flex-wrap">
-                        <div className="flex items-baseline gap-2">
-                          <p className="text-3xl sm:text-4xl font-black text-cyan-700 dark:text-cyan-300">
-                            {(selectedCustomer.total_full_jars_holding || 0) + (selectedCustomer.total_empty_jars_holding || 0)}
-                          </p>
-                          <span className="text-xs font-bold text-cyan-800/80 dark:text-cyan-400/80">
-                            টি জার (Jars)
-                          </span>
-                        </div>
-                        {((selectedCustomer.total_full_jars_holding || 0) + (selectedCustomer.total_empty_jars_holding || 0)) > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => openCollectJarsModal(selectedCustomer)}
-                            className="px-3 py-1.5 rounded-xl text-xs font-black bg-cyan-600 hover:bg-cyan-500 text-white shadow-xs cursor-pointer active:scale-95 transition-all flex items-center gap-1.5"
-                          >
-                            <Droplets className="h-3.5 w-3.5" />
-                            জার ফেরত নিন (Return)
-                          </button>
-                        )}
+
+                      <div className="flex items-baseline gap-1.5">
+                        <p className="text-2xl sm:text-3xl font-black text-sky-600 dark:text-sky-300 leading-none">
+                          {(selectedCustomer.total_full_jars_holding || 0) + (selectedCustomer.total_empty_jars_holding || 0)}
+                        </p>
+                        <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                          jars
+                        </span>
                       </div>
-                      <span className="text-[11px] text-cyan-800/80 dark:text-cyan-400/80 font-bold block">
-                        পরের ডেলিভারিতে বা আজই ফেরত নিয়ে গুদামে জমা করা যাবে (Collect jars back to stock)
-                      </span>
+
+                      {((selectedCustomer.total_full_jars_holding || 0) + (selectedCustomer.total_empty_jars_holding || 0)) > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => openCollectJarsModal(selectedCustomer)}
+                          className="w-full h-8 rounded-xl text-[11px] font-black bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs cursor-pointer active:scale-95 transition-all"
+                        >
+                          Collect Jars (ফেরত)
+                        </button>
+                      ) : (
+                        <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate">
+                          No jars pending
+                        </span>
+                      )}
                     </div>
 
                     {/* 2. Pending Udhaari */}
                     <div
-                      className={`rounded-2xl border-2 p-4 space-y-1.5 shadow-sm transition-all ${
+                      className={`rounded-2xl border p-3 shadow-xs flex flex-col justify-between gap-2 ${
                         Number(selectedCustomer.current_balance) > 0
-                          ? "border-rose-500 dark:border-rose-500/60 bg-gradient-to-br from-rose-500/20 via-red-500/15 to-rose-500/25 dark:from-rose-950/50 dark:via-red-950/40 dark:to-rose-950/50"
-                          : "border-emerald-400 dark:border-emerald-500/50 bg-gradient-to-br from-emerald-500/15 via-teal-500/10 to-emerald-500/15 dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-emerald-950/40"
+                          ? "border-rose-200 dark:border-rose-600/50 bg-gradient-to-b from-white to-rose-50/80 dark:from-card dark:to-rose-950/30"
+                          : "border-emerald-200 dark:border-emerald-600/50 bg-gradient-to-b from-white to-emerald-50/80 dark:from-card dark:to-emerald-950/30"
                       }`}
                     >
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-1">
                         <span
-                          className={`text-xs font-black uppercase tracking-wider flex items-center gap-1.5 ${
+                          className={`text-[10px] font-black uppercase tracking-wider truncate ${
                             Number(selectedCustomer.current_balance) > 0
-                              ? "text-rose-900 dark:text-rose-300"
-                              : "text-emerald-900 dark:text-emerald-300"
-                          }`}
-                        >
-                          <DollarSign className="h-4 w-4" />
-                          বাকি ধারের টাকা (Pending Udhaari)
-                        </span>
-                        <span
-                          className={`text-[10px] px-2 py-0.5 rounded-full font-extrabold ${
-                            Number(selectedCustomer.current_balance) > 0
-                              ? "bg-rose-500/25 text-rose-800 dark:text-rose-200"
-                              : "bg-emerald-500/25 text-emerald-800 dark:text-emerald-200"
-                          }`}
-                        >
-                          {Number(selectedCustomer.current_balance) > 0 ? "পাওনা বাকি আছে" : "সব শোধ"}
-                        </span>
-                      </div>
-                      <div className="flex items-baseline justify-between">
-                        <p
-                          className={`text-3xl sm:text-4xl font-black ${
-                            Number(selectedCustomer.current_balance) > 0
-                              ? "text-rose-600 dark:text-rose-400"
+                              ? "text-rose-700 dark:text-rose-300"
                               : "text-emerald-700 dark:text-emerald-300"
                           }`}
                         >
-                          {formatCurrency(selectedCustomer.current_balance)}
-                        </p>
-                        {Number(selectedCustomer.current_balance) > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setPaymentAmount(selectedCustomer.current_balance.toString());
-                              setIsPaymentModalOpen(true);
-                            }}
-                            className="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-xs cursor-pointer active:scale-95"
-                          >
-                            টাকা জমা নিন
-                          </button>
-                        )}
+                          {Number(selectedCustomer.current_balance) > 0 ? "Pending Due" : "Balance"}
+                        </span>
+                        <span
+                          className={`text-[9px] px-1.5 py-0.5 rounded-full font-black whitespace-nowrap shrink-0 ${
+                            Number(selectedCustomer.current_balance) > 0
+                              ? "bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300"
+                              : "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
+                          }`}
+                        >
+                          {Number(selectedCustomer.current_balance) > 0 ? "বাকি" : "শোধ"}
+                        </span>
                       </div>
-                      <span
-                        className={`text-[11px] font-bold block ${
+
+                      <p
+                        className={`text-2xl sm:text-3xl font-black leading-none truncate ${
                           Number(selectedCustomer.current_balance) > 0
-                            ? "text-rose-700/90 dark:text-rose-400/90"
-                            : "text-emerald-700/90 dark:text-emerald-400/90"
+                            ? "text-rose-600 dark:text-rose-400"
+                            : "text-emerald-600 dark:text-emerald-300"
                         }`}
                       >
-                        {Number(selectedCustomer.current_balance) > 0 ? "Outstanding balance to collect" : "All dues settled"}
-                      </span>
+                        {formatCurrency(selectedCustomer.current_balance)}
+                      </p>
+
+                      {Number(selectedCustomer.current_balance) > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPaymentAmount(selectedCustomer.current_balance.toString());
+                            setIsPaymentModalOpen(true);
+                          }}
+                          className="w-full h-8 rounded-xl text-[11px] font-black bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-xs cursor-pointer active:scale-95 transition-all"
+                        >
+                          Receive Money (জমা)
+                        </button>
+                      ) : (
+                        <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 truncate">
+                          All dues settled ✓
+                        </span>
+                      )}
                     </div>
                   </div>
 

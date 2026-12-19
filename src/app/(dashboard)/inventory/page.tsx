@@ -7,7 +7,6 @@ import {
   AlertTriangle,
   ArrowUpDown,
   Warehouse,
-  CheckCircle2,
   History,
   RotateCcw,
   Plus,
@@ -495,52 +494,52 @@ export default function SingleWarehouseInventoryPage() {
   const getProductTheme = (cat: string, isLowStock: boolean) => {
     if (isLowStock) {
       return {
-        cardBg: "bg-card border-2 border-rose-300 hover:border-rose-500 dark:bg-slate-900/90 dark:border-rose-500/70 shadow-xs hover:shadow-md",
-        topBar: "from-rose-500 via-orange-500 to-amber-500",
-        badgeBg: "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/80 dark:text-rose-300 dark:border-rose-500/50",
-        qtyBg: "bg-rose-50 text-rose-800 border-2 border-rose-200 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-500/50",
-        tag: "Low Stock Alert",
+        cardBg: "bg-gradient-to-b from-white to-rose-50/70 dark:from-card dark:to-rose-950/25 border border-rose-300/90 dark:border-rose-500/60 shadow-xs",
+        topBar: "from-rose-500 to-red-500",
+        badgeBg: "bg-rose-100 text-rose-700 border-rose-200 dark:bg-rose-950/80 dark:text-rose-300 dark:border-rose-500/40",
+        qtyBg: "bg-rose-50/80 text-rose-700 border border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/40",
+        tag: "Low Stock",
       };
     }
     switch (cat) {
       case "REFILLABLE_WATER":
         return {
-          cardBg: "bg-card border-2 border-border hover:border-cyan-400 dark:bg-slate-900/90 dark:border-slate-800 dark:hover:border-cyan-500/60 shadow-xs hover:shadow-md",
-          topBar: "from-cyan-400 via-teal-400 to-emerald-400",
-          badgeBg: "bg-cyan-50 text-cyan-800 border-cyan-200 dark:bg-cyan-950/80 dark:text-cyan-300 dark:border-cyan-500/50",
-          qtyBg: "bg-cyan-50 text-cyan-900 border-2 border-cyan-200 dark:bg-cyan-500/20 dark:text-cyan-300 dark:border-cyan-500/40",
-          tag: "20L Refill Jar",
+          cardBg: "bg-gradient-to-b from-white to-sky-50/70 dark:from-card dark:to-sky-950/25 border border-sky-200/90 dark:border-sky-700/50 shadow-xs",
+          topBar: "from-sky-500 to-blue-600",
+          badgeBg: "bg-sky-100 text-sky-700 border-sky-200 dark:bg-sky-950/80 dark:text-sky-300 dark:border-sky-500/40",
+          qtyBg: "bg-sky-50/80 text-sky-700 border border-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/40",
+          tag: "Refill Jar",
         };
       case "PACKAGED_WATER":
         return {
-          cardBg: "bg-card border-2 border-border hover:border-sky-400 dark:bg-slate-900/90 dark:border-slate-800 dark:hover:border-blue-500/60 shadow-xs hover:shadow-md",
-          topBar: "from-sky-400 via-blue-500 to-indigo-500",
-          badgeBg: "bg-sky-50 text-sky-800 border-sky-200 dark:bg-blue-950/80 dark:text-sky-300 dark:border-blue-500/50",
-          qtyBg: "bg-sky-50 text-sky-900 border-2 border-sky-200 dark:bg-sky-500/20 dark:text-sky-300 dark:border-sky-500/40",
+          cardBg: "bg-gradient-to-b from-white to-indigo-50/60 dark:from-card dark:to-indigo-950/25 border border-indigo-200/90 dark:border-indigo-700/50 shadow-xs",
+          topBar: "from-blue-500 to-indigo-600",
+          badgeBg: "bg-indigo-100 text-indigo-700 border-indigo-200 dark:bg-indigo-950/80 dark:text-indigo-300 dark:border-indigo-500/40",
+          qtyBg: "bg-indigo-50/80 text-indigo-700 border border-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/40",
           tag: "Packaged Bottle",
         };
       case "EMPTY_JAR_ASSET":
         return {
-          cardBg: "bg-card border-2 border-border hover:border-amber-400 dark:bg-slate-900/90 dark:border-slate-800 dark:hover:border-amber-500/60 shadow-xs hover:shadow-md",
-          topBar: "from-amber-400 via-orange-400 to-yellow-400",
-          badgeBg: "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/80 dark:text-amber-300 dark:border-amber-500/50",
-          qtyBg: "bg-amber-50 text-amber-900 border-2 border-amber-200 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/40",
-          tag: "Empty Container",
+          cardBg: "bg-gradient-to-b from-white to-amber-50/60 dark:from-card dark:to-amber-950/25 border border-amber-200/90 dark:border-amber-700/50 shadow-xs",
+          topBar: "from-amber-400 to-orange-500",
+          badgeBg: "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/80 dark:text-amber-300 dark:border-amber-500/40",
+          qtyBg: "bg-amber-50/80 text-amber-800 border border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/40",
+          tag: "Empty Jar",
         };
       case "DISPENSER_EQUIPMENT":
         return {
-          cardBg: "bg-card border-2 border-border hover:border-purple-400 dark:bg-slate-900/90 dark:border-slate-800 dark:hover:border-purple-500/60 shadow-xs hover:shadow-md",
-          topBar: "from-purple-400 via-fuchsia-500 to-pink-500",
-          badgeBg: "bg-purple-50 text-purple-800 border-purple-200 dark:bg-purple-950/80 dark:text-fuchsia-300 dark:border-purple-500/50",
-          qtyBg: "bg-purple-50 text-purple-900 border-2 border-purple-200 dark:bg-purple-500/20 dark:text-fuchsia-300 dark:border-purple-500/40",
-          tag: "Dispenser Gear",
+          cardBg: "bg-gradient-to-b from-white to-emerald-50/60 dark:from-card dark:to-emerald-950/25 border border-emerald-200/90 dark:border-emerald-700/50 shadow-xs",
+          topBar: "from-emerald-500 to-teal-500",
+          badgeBg: "bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-950/80 dark:text-emerald-300 dark:border-emerald-500/40",
+          qtyBg: "bg-emerald-50/80 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/40",
+          tag: "Dispenser",
         };
       default:
         return {
-          cardBg: "bg-card border-2 border-border hover:border-indigo-400 dark:bg-slate-900/90 dark:border-slate-800 dark:hover:border-indigo-500/60 shadow-xs hover:shadow-md",
-          topBar: "from-indigo-400 via-purple-400 to-pink-400",
-          badgeBg: "bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-950/80 dark:text-indigo-300 dark:border-indigo-500/50",
-          qtyBg: "bg-indigo-50 text-indigo-900 border-2 border-indigo-200 dark:bg-indigo-500/20 dark:text-indigo-300 dark:border-indigo-500/40",
+          cardBg: "bg-gradient-to-b from-white to-slate-50/80 dark:from-card dark:to-slate-900 border border-slate-200/90 dark:border-slate-700 shadow-xs",
+          topBar: "from-sky-500 to-indigo-600",
+          badgeBg: "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700",
+          qtyBg: "bg-slate-50 text-slate-800 border border-slate-200 dark:bg-slate-800/60 dark:text-slate-200 dark:border-slate-700",
           tag: "Warehouse SKU",
         };
     }
@@ -600,122 +599,87 @@ export default function SingleWarehouseInventoryPage() {
         </div>
       </div>
 
-      {/* Colorful Dual-Mode KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
-        {/* Card 1: Total Available Units */}
-        <div className="rounded-2xl p-3 sm:p-3.5 bg-gradient-to-br from-sky-50 via-blue-50/50 to-white dark:from-blue-950/80 dark:via-slate-900 dark:to-cyan-950/80 border-2 border-sky-200 dark:border-cyan-500/70 text-foreground dark:text-white shadow-xs dark:shadow-lg space-y-1">
-          <div className="flex items-center justify-between text-sky-800 dark:text-cyan-300">
-            <span className="text-[10px] sm:text-xs font-black uppercase tracking-wider">Available Stock (মজুত)</span>
-            <div className="p-1.5 rounded-lg bg-sky-100 text-sky-700 dark:bg-cyan-500/20 dark:text-cyan-300">
-              <Warehouse className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="text-2xl sm:text-3xl font-black text-sky-700 dark:text-cyan-300 tracking-tight drop-shadow-xs">
+      {/* Orders-Matched Compact 4-Column Mini-KPI Strip (All 4 fit in one row on mobile!) */}
+      <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5">
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-card px-2 py-2.5 text-center shadow-xs">
+          <span className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+            Stock
+          </span>
+          <div className="text-sm sm:text-xl font-black text-sky-600 dark:text-sky-400 leading-tight mt-0.5 truncate">
             {summary ? summary.total_units_in_warehouse.toLocaleString() : items.reduce((s, i) => s + i.available_stock, 0).toLocaleString()}
           </div>
-          <p className="text-[10px] text-muted-foreground dark:text-slate-300 font-medium">
-            Ready in warehouse depot
-          </p>
         </div>
 
-        {/* Card 2: Inventory Valuation */}
-        <div className="rounded-2xl p-3 sm:p-3.5 bg-gradient-to-br from-emerald-50 via-teal-50/50 to-white dark:from-emerald-950/80 dark:via-slate-900 dark:to-teal-950/80 border-2 border-emerald-200 dark:border-emerald-500/70 text-foreground dark:text-white shadow-xs dark:shadow-lg space-y-1">
-          <div className="flex items-center justify-between text-emerald-800 dark:text-emerald-300">
-            <span className="text-[10px] sm:text-xs font-black uppercase tracking-wider">Asset Value (মূল্য)</span>
-            <div className="p-1.5 rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
-              <CheckCircle2 className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="text-2xl sm:text-3xl font-black text-emerald-700 dark:text-emerald-300 tracking-tight drop-shadow-xs">
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-card px-2 py-2.5 text-center shadow-xs">
+          <span className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+            Value
+          </span>
+          <div className="text-xs sm:text-xl font-black text-emerald-600 dark:text-emerald-400 leading-tight mt-0.5 truncate">
             {summary ? formatCurrency(summary.total_inventory_valuation) : formatCurrency(items.reduce((s, i) => s + i.valuation, 0))}
           </div>
-          <p className="text-[10px] text-muted-foreground dark:text-slate-300 font-medium">
-            Total inventory valuation
-          </p>
         </div>
 
-        {/* Card 3: Reorder Alerts */}
-        <div
+        <button
+          type="button"
           onClick={() => {
             setShowLowStockOnly((prev) => !prev);
             setActiveTab("stock");
           }}
-          className={`rounded-2xl p-3 sm:p-3.5 bg-gradient-to-br from-amber-50 via-orange-50/50 to-white dark:from-amber-950/80 dark:via-slate-900 dark:to-orange-950/80 border-2 text-foreground dark:text-white shadow-xs dark:shadow-lg cursor-pointer transition-all space-y-1 ${
+          className={`rounded-2xl border px-2 py-2.5 text-center shadow-xs cursor-pointer transition-all ${
             showLowStockOnly
-              ? "border-amber-400 ring-2 ring-amber-400/50"
-              : "border-amber-200 dark:border-amber-500/70 hover:border-amber-400"
+              ? "border-amber-400 bg-amber-50 dark:bg-amber-950/30 ring-2 ring-amber-400/50"
+              : "border-slate-200/90 dark:border-slate-700 bg-white dark:bg-card hover:border-amber-300"
           }`}
         >
-          <div className="flex items-center justify-between text-amber-800 dark:text-amber-300">
-            <span className="text-[10px] sm:text-xs font-black uppercase tracking-wider flex items-center gap-1">
-              Low Stock (কম স্টক)
-              {showLowStockOnly && (
-                <Badge className="text-[9px] py-0 px-1 bg-amber-400 text-slate-950 font-black">Filtered</Badge>
-              )}
-            </span>
-            <div className="p-1.5 rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
-              <AlertTriangle className="h-4 w-4" />
-            </div>
+          <span className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+            Low
+          </span>
+          <div className="text-sm sm:text-xl font-black text-amber-500 leading-tight mt-0.5">
+            {summary ? summary.low_stock_items_count : lowStockItems.length}
           </div>
-          <div className="text-2xl sm:text-3xl font-black text-amber-700 dark:text-amber-300 tracking-tight flex items-center gap-2 drop-shadow-xs">
-            <span>{summary ? summary.low_stock_items_count : lowStockItems.length}</span>
-            {lowStockItems.length > 0 && (
-              <span className="text-[10px] font-black uppercase px-1.5 py-0.5 rounded-md bg-amber-400 text-slate-950 animate-pulse">
-                Needs Stock
-              </span>
-            )}
-          </div>
-          <p className="text-[10px] text-muted-foreground dark:text-slate-300 font-medium">
-            {showLowStockOnly ? "Filtered items active ✕" : "Tap to show alerts ➔"}
-          </p>
-        </div>
+        </button>
 
-        {/* Card 4: Distinct SKUs */}
-        <div className="rounded-2xl p-3 sm:p-3.5 bg-gradient-to-br from-purple-50 via-fuchsia-50/50 to-white dark:from-purple-950/80 dark:via-slate-900 dark:to-fuchsia-950/80 border-2 border-purple-200 dark:border-fuchsia-500/70 text-foreground dark:text-white shadow-xs dark:shadow-lg space-y-1">
-          <div className="flex items-center justify-between text-purple-800 dark:text-fuchsia-300">
-            <span className="text-[10px] sm:text-xs font-black uppercase tracking-wider">Catalog SKUs (পণ্য)</span>
-            <div className="p-1.5 rounded-lg bg-purple-100 text-purple-700 dark:bg-fuchsia-500/20 dark:text-fuchsia-300">
-              <Boxes className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="text-2xl sm:text-3xl font-black text-purple-700 dark:text-fuchsia-300 tracking-tight drop-shadow-xs">
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-card px-2 py-2.5 text-center shadow-xs">
+          <span className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+            SKUs
+          </span>
+          <div className="text-sm sm:text-xl font-black text-slate-900 dark:text-white leading-tight mt-0.5">
             {summary ? summary.total_distinct_products : items.length}
           </div>
-          <p className="text-[10px] text-muted-foreground dark:text-slate-300 font-medium">
-            Active factory products
-          </p>
         </div>
       </div>
 
-      {/* Main Mode Switcher: Stock vs Movement History */}
-      <div className="flex items-center gap-1.5 p-1 bg-card dark:bg-slate-900 border-2 border-border dark:border-slate-700/80 rounded-2xl max-w-md shadow-xs dark:shadow-md">
+      {/* Orders-Matched Clean Pill Mode Switcher */}
+      <div className="flex items-center gap-1 p-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xs">
         <button
+          type="button"
           onClick={() => setActiveTab("stock")}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-black transition-all touch-manipulation min-h-[38px] ${
+          className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-black transition-all touch-manipulation cursor-pointer whitespace-nowrap ${
             activeTab === "stock"
-              ? "bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 text-white shadow-md shadow-purple-500/30"
-              : "text-slate-300 hover:text-white hover:bg-slate-800"
+              ? "bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-sm"
+              : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
           }`}
         >
-          <Warehouse className="h-4 w-4" />
-          <span>Warehouse Stock (গুদাম স্টক)</span>
+          <Warehouse className="h-3.5 w-3.5 shrink-0" />
+          <span>Warehouse Stock</span>
           {lowStockItems.length > 0 && (
-            <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-amber-400 text-slate-950 font-black">
+            <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${activeTab === "stock" ? "bg-amber-400 text-slate-950" : "bg-amber-100 text-amber-800"}`}>
               {lowStockItems.length}
             </span>
           )}
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab("history")}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-black transition-all touch-manipulation min-h-[38px] ${
+          className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-black transition-all touch-manipulation cursor-pointer whitespace-nowrap ${
             activeTab === "history"
-              ? "bg-gradient-to-r from-blue-600 via-indigo-600 to-teal-600 text-white shadow-md shadow-blue-500/30"
-              : "text-slate-300 hover:text-white hover:bg-slate-800"
+              ? "bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-sm"
+              : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
           }`}
         >
-          <History className="h-4 w-4" />
-          <span>Movement Trail (হিসেব)</span>
+          <History className="h-3.5 w-3.5 shrink-0" />
+          <span>Movement Trail</span>
         </button>
       </div>
 
@@ -954,10 +918,10 @@ export default function SingleWarehouseInventoryPage() {
                       <Button
                         size="sm"
                         onClick={() => openAdjustStockModal(item, "add")}
-                        className="flex-1 h-11 bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-600 hover:from-emerald-600 hover:to-cyan-700 text-white font-black rounded-xl shadow-md shadow-emerald-500/25 text-xs sm:text-sm gap-1.5 active:scale-95 transition-all cursor-pointer"
+                        className="flex-1 h-10 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-black rounded-xl shadow-sm text-xs gap-1 active:scale-95 transition-all cursor-pointer whitespace-nowrap"
                       >
-                        <Plus className="h-4.5 w-4.5 stroke-[3]" />
-                        <span>+ Add Stock / নতুন মাল যোগ</span>
+                        <Plus className="h-4 w-4 stroke-[3] shrink-0" />
+                        <span>Add Stock</span>
                       </Button>
 
                       <Button
