@@ -10,7 +10,6 @@ import {
   Mail,
   MapPin,
   RotateCcw,
-  Receipt,
   History,
   RefreshCw,
   Pencil,
@@ -405,83 +404,57 @@ export default function SuppliersPage() {
         </div>
       </div>
 
-      {/* 2. SUMMARY METRIC CARDS */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <div className="rounded-2xl border-2 border-blue-500/30 bg-gradient-to-br from-blue-500/10 via-indigo-500/5 to-blue-500/10 dark:from-blue-950/30 dark:via-indigo-950/20 dark:to-blue-950/30 p-5 shadow-xs">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-black uppercase tracking-wider text-blue-700 dark:text-blue-300">
-              Total Suppliers (মোট সাপ্লায়ার)
-            </span>
-            <div className="p-2.5 rounded-xl bg-blue-500/20 text-blue-700 dark:text-blue-300">
-              <Building2 className="h-5 w-5" />
-            </div>
-          </div>
-          <div className="text-3xl font-black text-blue-900 dark:text-blue-100">
+      {/* 2. ORDERS-MATCHED COMPACT 3-COLUMN MINI-KPI STRIP */}
+      <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5">
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-card px-2 py-2.5 text-center shadow-xs">
+          <span className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+            Suppliers
+          </span>
+          <div className="text-base sm:text-xl font-black text-sky-600 dark:text-sky-400 leading-tight mt-0.5">
             {suppliers.length}
-            <span className="text-xs font-bold text-blue-700 dark:text-blue-400 ml-1.5">Vendors</span>
           </div>
-          <span className="text-xs text-muted-foreground font-semibold mt-2 block">
-            {suppliers.filter((s) => s.is_active).length} Active Procurement Partners
-          </span>
         </div>
 
-        <div className="rounded-2xl border-2 border-amber-500/30 bg-gradient-to-br from-amber-500/10 via-yellow-500/5 to-amber-500/10 dark:from-amber-950/30 dark:via-yellow-950/20 dark:to-amber-950/30 p-5 shadow-xs">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">
-              Jars at Suppliers (প্ল্যান্টে জার)
-            </span>
-            <div className="p-2.5 rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-300">
-              <RotateCcw className="h-5 w-5" />
-            </div>
-          </div>
-          <div className="text-3xl font-black text-amber-900 dark:text-amber-100">
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-card px-2 py-2.5 text-center shadow-xs">
+          <span className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+            Plant Jars
+          </span>
+          <div className="text-base sm:text-xl font-black text-amber-500 leading-tight mt-0.5">
             {totalPlantJars}
-            <span className="text-xs font-bold text-amber-700 dark:text-amber-400 ml-1.5">Jars</span>
           </div>
-          <span className="text-xs text-muted-foreground font-semibold mt-2 block">
-            In refilling cycle or vendor custody
-          </span>
         </div>
 
-        <div className="rounded-2xl border-2 border-rose-500/30 bg-gradient-to-br from-rose-500/10 via-red-500/5 to-rose-500/10 dark:from-rose-950/30 dark:via-red-950/20 dark:to-rose-950/30 p-5 shadow-xs">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-black uppercase tracking-wider text-rose-700 dark:text-rose-300">
-              Total Payables Due (বাকি দেনা)
-            </span>
-            <div className="p-2.5 rounded-xl bg-rose-500/20 text-rose-700 dark:text-rose-300">
-              <Receipt className="h-5 w-5" />
-            </div>
-          </div>
-          <div className="text-3xl font-black text-rose-900 dark:text-rose-100">
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-card px-2 py-2.5 text-center shadow-xs">
+          <span className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+            Payables
+          </span>
+          <div className={`text-xs sm:text-xl font-black leading-tight mt-0.5 truncate ${totalPayables > 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"}`}>
             {formatCurrency(totalPayables)}
           </div>
-          <span className="text-xs text-muted-foreground font-semibold mt-2 block">
-            Outstanding liability to wholesale suppliers
-          </span>
         </div>
       </div>
 
-      {/* 3. SEARCH & DIRECTORY HEADER */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <h2 className="text-base sm:text-lg font-bold text-foreground flex items-center gap-2">
-          <span>Supplier Directory (সাপ্লায়ারদের তালিকা)</span>
-          <Badge variant="outline" className="text-xs font-mono">
+      {/* 3. COMPACT SEARCH & DIRECTORY HEADER */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+          <span>Supplier Directory</span>
+          <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300">
             {filtered.length}
-          </Badge>
+          </span>
         </h2>
 
         <div className="relative w-full sm:w-72">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-sky-600 pointer-events-none" />
           <Input
             placeholder="Search supplier, contact, phone..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9 h-9 text-xs rounded-xl bg-background border-border"
+            className="pl-9 h-10 text-xs rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700"
           />
         </div>
       </div>
 
-      {/* 4. CARD-WISE SUPPLIER GRID */}
+      {/* 4. ORDERS-MATCHED SUPPLIER CARDS */}
       {isLoading && suppliers.length === 0 ? (
         <LoadingState message="Loading suppliers directory..." />
       ) : loadError && suppliers.length === 0 ? (
@@ -503,135 +476,113 @@ export default function SuppliersPage() {
         />
       ) : (
         <>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3">
           {filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE).map((s) => {
             const hasDue = Number(s.current_payable || 0) > 0;
             return (
             <div
               key={s.id}
-              className={`rounded-2xl border-2 border-l-4 p-3.5 transition-all shadow-sm flex flex-col justify-between ${
+              className={`rounded-2xl border p-3.5 transition-all shadow-xs flex flex-col justify-between gap-2.5 ${
                 !s.is_active
-                  ? "border-slate-300 dark:border-slate-700 border-l-slate-500 bg-gradient-to-br from-slate-100 to-slate-50 dark:from-slate-900 dark:to-slate-950 opacity-80"
+                  ? "border-slate-300 dark:border-slate-700 bg-gradient-to-b from-white to-slate-100/80 dark:from-card dark:to-slate-900 opacity-80"
                   : hasDue
-                  ? "border-rose-300 dark:border-rose-700 border-l-rose-600 bg-gradient-to-br from-rose-100/90 via-amber-50/85 to-orange-50/80 dark:from-rose-950/60 dark:via-amber-950/40 dark:to-slate-900"
-                  : "border-emerald-300 dark:border-emerald-700 border-l-emerald-600 bg-gradient-to-br from-emerald-100/90 via-teal-50/85 to-cyan-50/75 dark:from-emerald-950/60 dark:via-teal-950/40 dark:to-slate-900"
+                  ? "border-rose-300/90 dark:border-rose-700/60 bg-gradient-to-b from-white to-rose-50/75 dark:from-card dark:to-rose-950/25"
+                  : "border-emerald-300/90 dark:border-emerald-700/60 bg-gradient-to-b from-white to-emerald-50/70 dark:from-card dark:to-emerald-950/25"
               }`}
             >
-              <div>
-                {/* Header Row */}
+              <div className="space-y-2">
+                {/* Row 1: Status Pill + Net Days | Right-aligned Amount */}
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <div className="h-10 w-10 rounded-xl bg-blue-500/15 text-blue-700 dark:text-blue-300 flex items-center justify-center font-black text-sm shrink-0">
-                      {s.name.charAt(0).toUpperCase()}
-                    </div>
-                    <div>
-                      <h3 className="font-extrabold text-sm text-foreground leading-snug">
-                        {s.name}
-                      </h3>
-                      <p className="text-xs text-muted-foreground font-semibold">
-                        Contact: <span className="text-foreground">{s.contact_person}</span>
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col items-end gap-1">
-                    <Badge
-                      variant={s.is_active ? "success" : "secondary"}
-                      className="text-[10px] py-0 px-2 font-bold"
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wide text-white ${
+                        !s.is_active
+                          ? "bg-slate-500"
+                          : hasDue
+                          ? "bg-gradient-to-r from-rose-500 to-red-500"
+                          : "bg-gradient-to-r from-emerald-500 to-teal-500"
+                      }`}
                     >
-                      {s.is_active ? "Active" : "Inactive"}
-                    </Badge>
-                    <span className="text-[10px] text-muted-foreground font-mono">
+                      {!s.is_active ? "INACTIVE" : hasDue ? "DUE" : "PAID UP"}
+                    </span>
+                    <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
                       Net {s.payment_terms_days}d
                     </span>
                   </div>
+
+                  <div className="text-right shrink-0">
+                    <div
+                      className={`text-sm font-black leading-none ${
+                        hasDue
+                          ? "text-rose-600 dark:text-rose-400"
+                          : "text-emerald-600 dark:text-emerald-400"
+                      }`}
+                    >
+                      {hasDue ? formatCurrency(s.current_payable || 0) : "₹0.00"}
+                    </div>
+                    <span
+                      className={`text-[9px] font-black uppercase tracking-wider ${
+                        hasDue ? "text-rose-500" : "text-emerald-600"
+                      }`}
+                    >
+                      {hasDue ? "PAYABLE" : "CLEAR"}
+                    </span>
+                  </div>
                 </div>
 
-                {/* Contact & Address */}
-                <div className="space-y-1.5 mt-3 pt-2.5 border-t border-border/60 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground font-medium flex items-center gap-1.5">
-                      <Phone className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                      Phone:
-                    </span>
-                    <a
-                      href={`tel:${s.phone}`}
-                      className="font-bold text-emerald-600 dark:text-emerald-400 hover:underline"
-                    >
-                      {s.phone}
-                    </a>
-                  </div>
+                {/* Row 2: Bold Name + Contact */}
+                <div>
+                  <h3 className="font-black text-sm text-slate-900 dark:text-white leading-tight truncate">
+                    {s.name}
+                  </h3>
+                  <p className="text-xs font-semibold text-slate-600 dark:text-slate-400 truncate mt-0.5">
+                    {s.contact_person}
+                  </p>
+                </div>
 
-                  {s.email && (
-                    <div className="flex items-center justify-between">
-                      <span className="text-muted-foreground font-medium flex items-center gap-1.5">
-                        <Mail className="h-3.5 w-3.5 text-blue-500" />
-                        Email:
-                      </span>
-                      <a
-                        href={`mailto:${s.email}`}
-                        className="font-medium text-foreground hover:underline truncate max-w-[180px]"
-                      >
-                        {s.email}
-                      </a>
-                    </div>
-                  )}
+                {/* Row 3: Compact Info Pill Chips (like Orders item chips) */}
+                <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+                  <a
+                    href={`tel:${s.phone}`}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-sky-600 dark:text-sky-400 hover:underline"
+                  >
+                    <Phone className="h-3 w-3 shrink-0" />
+                    {s.phone}
+                  </a>
+
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white dark:bg-slate-800 border border-amber-200 dark:border-amber-700/50 font-bold text-amber-700 dark:text-amber-300">
+                    <RotateCcw className="h-3 w-3 shrink-0" />
+                    {s.jars_in_custody || 0} Jars
+                  </span>
 
                   {s.address && (
-                    <div className="flex items-start gap-1.5 pt-1 text-muted-foreground">
-                      <MapPin className="h-3.5 w-3.5 text-muted-foreground shrink-0 mt-0.5" />
-                      <p className="line-clamp-1">{s.address}</p>
-                    </div>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-medium max-w-full truncate">
+                      <MapPin className="h-3 w-3 shrink-0 text-rose-400" />
+                      <span className="truncate">{s.address}</span>
+                    </span>
                   )}
 
-                  {s.gstin && (
-                    <div className="pt-1">
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-muted text-muted-foreground">
-                        GSTIN: {s.gstin}
-                      </span>
-                    </div>
+                  {s.email && (
+                    <a
+                      href={`mailto:${s.email}`}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-medium truncate max-w-[180px]"
+                    >
+                      <Mail className="h-3 w-3 shrink-0 text-sky-500" />
+                      <span className="truncate">{s.email}</span>
+                    </a>
                   )}
-                </div>
-
-                {/* Financial & Jar Custody Tiles */}
-                <div className="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-border/60">
-                  <div className="rounded-xl border border-border/80 bg-muted/20 p-2 text-center">
-                    <span className="text-[10px] uppercase font-bold text-muted-foreground block">
-                      Jars at Plant
-                    </span>
-                    <span className="text-sm font-black text-foreground">
-                      {s.jars_in_custody || 0} Jars
-                    </span>
-                  </div>
-
-                  <div className={`rounded-xl border p-2 text-center ${
-                    (s.current_payable || 0) > 0
-                      ? "border-rose-500/30 bg-rose-500/10"
-                      : "border-emerald-500/30 bg-emerald-500/10"
-                  }`}>
-                    <span className="text-[10px] uppercase font-bold text-muted-foreground block">
-                      Payable Due
-                    </span>
-                    <span className={`text-sm font-black ${
-                      (s.current_payable || 0) > 0
-                        ? "text-rose-600 dark:text-rose-400"
-                        : "text-emerald-600 dark:text-emerald-400"
-                    }`}>
-                      {(s.current_payable || 0) > 0 ? formatCurrency(s.current_payable || 0) : "Paid Up"}
-                    </span>
-                  </div>
                 </div>
               </div>
 
-              {/* Action Buttons Toolbar */}
-              <div className="flex items-center gap-1.5 mt-4 pt-3 border-t border-border/60">
+              {/* Row 4: Orders-Matched Action Bar */}
+              <div className="flex items-center gap-1.5 pt-1">
                 <Link href={`/purchases?new=true&supplierId=${s.id}`} className="flex-1">
                   <Button
                     size="sm"
-                    className="w-full h-8 text-xs bg-cyan-600 hover:bg-cyan-700 text-white font-bold cursor-pointer active:scale-95 transition-all gap-1 shadow-xs"
+                    className="w-full h-9 text-xs bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-black rounded-xl cursor-pointer active:scale-95 transition-all gap-1 shadow-xs"
                   >
-                    <Plus className="h-3.5 w-3.5" />
-                    + PO (অর্ডার)
+                    <Plus className="h-3.5 w-3.5 stroke-[3]" />
+                    New PO
                   </Button>
                 </Link>
 
@@ -639,17 +590,18 @@ export default function SuppliersPage() {
                   size="sm"
                   variant="outline"
                   onClick={() => handleOpenHistory(s)}
-                  className="h-8 px-2 text-xs font-bold border-border hover:bg-muted text-foreground cursor-pointer gap-1"
+                  className="h-9 px-3 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-sky-50 text-sky-700 dark:text-sky-300 cursor-pointer gap-1"
                 >
-                  <History className="h-3.5 w-3.5 text-muted-foreground" />
+                  <History className="h-3.5 w-3.5" />
                   History
                 </Button>
 
                 <Button
                   size="sm"
-                  variant="ghost"
+                  variant="outline"
                   onClick={() => handleOpenEdit(s)}
-                  className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+                  className="h-9 w-9 p-0 shrink-0 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-sky-600 hover:bg-sky-50 cursor-pointer"
+                  aria-label="Edit supplier"
                 >
                   <Pencil className="h-3.5 w-3.5" />
                 </Button>
