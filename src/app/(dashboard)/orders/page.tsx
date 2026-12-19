@@ -393,12 +393,16 @@ export default function OrdersPage() {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       if (params.get("new") === "true") {
+        // Wait until products finish loading so the default item row and price editor populate identically to clicking + New Order
+        if (products.length === 0 && isLoading) {
+          return;
+        }
         openCreateModal();
         window.history.replaceState({}, "", window.location.pathname);
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [products.length, customers.length]);
+  }, [products.length, customers.length, isLoading]);
 
   // Apply quick jar bundle preset (1, 2, 5, 10, 15, 20, 25, 50 jars)
   const applyJarBundle = (targetQty: number) => {
