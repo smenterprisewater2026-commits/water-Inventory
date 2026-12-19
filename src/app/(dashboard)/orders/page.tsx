@@ -2067,85 +2067,130 @@ export default function OrdersPage() {
                   </div>
                 </div>
               ) : (
-                /* Compact Searchable Customer Picker */
-                <div className="space-y-2">
-                  <div className="relative">
-                    <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                    <Input
-                      placeholder="Search customer by name, phone, or shop..."
-                      value={customerSearch}
-                      onChange={(e) => setCustomerSearch(e.target.value)}
-                      error={orderFormErrors.customer ? " " : undefined}
-                      className="pl-9 text-xs h-9"
-                    />
+                /* Modern Vibrant Searchable Customer Picker */
+                <div className="rounded-2xl border border-sky-200/80 dark:border-sky-800/60 bg-gradient-to-br from-sky-50/70 via-white to-indigo-50/60 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/30 p-3 space-y-2.5 shadow-xs">
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1">
+                      <Search className="absolute left-3 top-2.5 h-4 w-4 text-sky-500" />
+                      <Input
+                        placeholder="Search name, phone, or shop..."
+                        value={customerSearch}
+                        onChange={(e) => setCustomerSearch(e.target.value)}
+                        error={orderFormErrors.customer ? " " : undefined}
+                        className="pl-9 pr-8 text-xs h-9 bg-background border-sky-200 dark:border-sky-800/60 rounded-xl shadow-xs"
+                      />
+                      {customerSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setCustomerSearch("")}
+                          aria-label="Clear customer search"
+                          className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground cursor-pointer"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => {
+                        setQuickCustName(customerSearch.trim());
+                        setQuickCustPhone("");
+                        setQuickCustAddress("");
+                        setQuickCustErrors({});
+                        setShowQuickAddCustomer(true);
+                      }}
+                      className="h-9 px-3 rounded-xl text-xs font-extrabold bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-600 hover:to-indigo-700 text-white shadow-xs shrink-0 cursor-pointer"
+                    >
+                      <Plus className="h-3.5 w-3.5 mr-1" />
+                      New
+                    </Button>
                   </div>
 
                   {isSearchingCustomers ? (
-                    <div className="text-[11px] text-muted-foreground py-2 px-1">Searching customers...</div>
+                    <div className="text-[11px] font-medium text-sky-600 dark:text-sky-400 py-3 text-center">
+                      Searching customers...
+                    </div>
                   ) : filteredCustomers.length > 0 ? (
-                    <div className="rounded-xl border border-border bg-background overflow-hidden shadow-xs">
-                      <div className="max-h-40 overflow-y-auto divide-y divide-border/60">
-                        {filteredCustomers.map((c) => {
-                          const jarsHeld = (c.total_full_jars_holding || 0) + (c.total_empty_jars_holding || 0);
-                          const hasDue = Number(c.current_balance) > 0;
-                          return (
-                            <button
-                              key={c.id}
-                              type="button"
-                              onClick={() => handleCustomerChange(c.id)}
-                              className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left hover:bg-sky-500/10 dark:hover:bg-sky-950/40 transition-colors cursor-pointer"
-                            >
+                    <div className="space-y-1.5 max-h-48 overflow-y-auto pr-0.5">
+                      {filteredCustomers.map((c, idx) => {
+                        const displayName = c.contact_name || c.business_name || "Customer";
+                        const initials = displayName
+                          .split(" ")
+                          .filter(Boolean)
+                          .slice(0, 2)
+                          .map((w) => w[0]?.toUpperCase() || "")
+                          .join("") || "C";
+                        const jarsHeld = (c.total_full_jars_holding || 0) + (c.total_empty_jars_holding || 0);
+                        const hasDue = Number(c.current_balance) > 0;
+                        const avatarGradients = [
+                          "from-sky-500 to-cyan-500",
+                          "from-violet-500 to-fuchsia-500",
+                          "from-emerald-500 to-teal-500",
+                          "from-amber-500 to-orange-500",
+                          "from-rose-500 to-pink-500",
+                          "from-indigo-500 to-blue-600",
+                        ];
+                        const avatarColor = avatarGradients[idx % avatarGradients.length];
+
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => handleCustomerChange(c.id)}
+                            className="w-full p-2.5 rounded-xl bg-background/95 hover:bg-sky-500/10 dark:hover:bg-sky-950/50 border border-border/80 hover:border-sky-400 transition-all flex items-center justify-between gap-2.5 text-left shadow-xs active:scale-[0.99] cursor-pointer"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div
+                                className={`h-9 w-9 rounded-xl bg-gradient-to-br ${avatarColor} text-white font-black text-xs flex items-center justify-center shrink-0 shadow-xs`}
+                              >
+                                {initials}
+                              </div>
                               <div className="min-w-0">
-                                <div className="font-bold text-xs text-foreground truncate flex items-center gap-1.5">
-                                  <span>{c.contact_name || c.business_name || "Customer"}</span>
-                                  {c.customer_type === "B2B" && (
-                                    <span className="text-[9px] px-1.5 py-0.2 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-extrabold">
-                                      B2B
-                                    </span>
-                                  )}
+                                <div className="font-extrabold text-xs text-foreground truncate flex items-center gap-1.5">
+                                  <span className="truncate">{displayName}</span>
+                                  <span
+                                    className={`text-[9px] px-1.5 py-0.2 rounded-full font-extrabold shrink-0 ${
+                                      c.customer_type === "B2B"
+                                        ? "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300"
+                                        : "bg-sky-500/15 text-sky-700 dark:text-sky-300"
+                                    }`}
+                                  >
+                                    {c.customer_type === "B2B" ? "B2B" : "Home"}
+                                  </span>
                                 </div>
-                                <div className="text-[10px] text-muted-foreground truncate">
+                                <div className="text-[10px] text-muted-foreground truncate mt-0.5">
                                   {c.phone || "No phone"}
                                   {c.address ? ` • ${c.address}` : ""}
                                 </div>
                               </div>
-                              <div className="shrink-0 text-right">
-                                <span className="block text-[10px] font-bold text-sky-600 dark:text-sky-400">
-                                  💧 {jarsHeld}
-                                </span>
-                                {hasDue && (
-                                  <span className="block text-[9px] font-bold text-rose-600 dark:text-rose-400">
-                                    Due ₹{c.current_balance}
-                                  </span>
-                                )}
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
+                            </div>
+
+                            <div className="shrink-0 flex flex-col items-end gap-1">
+                              <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-cyan-500/15 text-cyan-700 dark:text-cyan-300">
+                                💧 {jarsHeld} jars
+                              </span>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[9px] font-black ${
+                                  hasDue
+                                    ? "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                                    : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                }`}
+                              >
+                                {hasDue ? `Due ₹${c.current_balance}` : "All Clear"}
+                              </span>
+                            </div>
+                          </button>
+                        );
+                      })}
                     </div>
                   ) : (
-                    <div className="p-2.5 rounded-xl border border-dashed border-amber-500/40 bg-amber-500/5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                      <span className="text-muted-foreground">
+                    <div className="p-3 rounded-xl border border-dashed border-amber-500/40 bg-amber-500/5 text-center space-y-2">
+                      <p className="text-xs text-muted-foreground">
                         {customerSearch.trim()
                           ? `No customer found matching "${customerSearch.trim()}".`
-                          : "No customers yet."}
-                      </span>
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() => {
-                          setQuickCustName(customerSearch.trim());
-                          setQuickCustPhone("");
-                          setQuickCustAddress("");
-                          setQuickCustErrors({});
-                          setShowQuickAddCustomer(true);
-                        }}
-                        className="h-7 text-xs bg-sky-600 hover:bg-sky-500 text-white font-bold shrink-0"
-                      >
-                        <Plus className="h-3.5 w-3.5 mr-1" />
-                        Add New Customer
-                      </Button>
+                          : "No customers added yet. Tap '+ New' above to add one."}
+                      </p>
                     </div>
                   )}
                 </div>
@@ -2394,34 +2439,20 @@ export default function OrdersPage() {
                 </div>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
-                  {filteredCatalogProducts.map((p) => {
+                  {filteredCatalogProducts.map((p, idx) => {
                   const qty = getProductQty(p.id);
                   const isSelected = qty > 0;
 
-                  // Colorful category theme per SKU tile
-                  const catTheme = p.is_reusable_jar || p.category === "REFILLABLE_WATER"
-                    ? {
-                        idle: "from-sky-50 to-cyan-50/80 dark:from-sky-950/40 dark:to-cyan-950/30 border-sky-200 dark:border-sky-800/70 hover:border-sky-400",
-                        active: "from-sky-500/20 to-cyan-500/20 dark:from-sky-900/60 dark:to-cyan-900/50 border-sky-500 ring-2 ring-sky-500/25",
-                        badge: "bg-sky-600",
-                      }
-                    : p.category === "PACKAGED_WATER"
-                    ? {
-                        idle: "from-emerald-50 to-teal-50/80 dark:from-emerald-950/40 dark:to-teal-950/30 border-emerald-200 dark:border-emerald-800/70 hover:border-emerald-400",
-                        active: "from-emerald-500/20 to-teal-500/20 dark:from-emerald-900/60 dark:to-teal-900/50 border-emerald-500 ring-2 ring-emerald-500/25",
-                        badge: "bg-emerald-600",
-                      }
-                    : p.category === "BEVERAGE"
-                    ? {
-                        idle: "from-violet-50 to-fuchsia-50/80 dark:from-violet-950/40 dark:to-fuchsia-950/30 border-violet-200 dark:border-violet-800/70 hover:border-violet-400",
-                        active: "from-violet-500/20 to-fuchsia-500/20 dark:from-violet-900/60 dark:to-fuchsia-900/50 border-violet-500 ring-2 ring-violet-500/25",
-                        badge: "bg-violet-600",
-                      }
-                    : {
-                        idle: "from-amber-50 to-orange-50/80 dark:from-amber-950/40 dark:to-orange-950/30 border-amber-200 dark:border-amber-800/70 hover:border-amber-400",
-                        active: "from-amber-500/20 to-orange-500/20 dark:from-amber-900/60 dark:to-orange-900/50 border-amber-500 ring-2 ring-amber-500/25",
-                        badge: "bg-amber-600",
-                      };
+                  // Rich vibrant gradient palette so every SKU card pops visually
+                  const SKU_GRADIENTS = [
+                    "from-sky-500 via-blue-500 to-cyan-500 shadow-sky-500/25",
+                    "from-emerald-500 via-teal-500 to-cyan-600 shadow-emerald-500/25",
+                    "from-violet-500 via-purple-500 to-fuchsia-500 shadow-violet-500/25",
+                    "from-amber-500 via-orange-500 to-rose-500 shadow-orange-500/25",
+                    "from-rose-500 via-pink-500 to-fuchsia-500 shadow-rose-500/25",
+                    "from-indigo-500 via-blue-600 to-sky-500 shadow-indigo-500/25",
+                  ];
+                  const tileGradient = SKU_GRADIENTS[idx % SKU_GRADIENTS.length];
 
                   return (
                     <div
@@ -2429,59 +2460,63 @@ export default function OrdersPage() {
                       onClick={() => {
                         if (!isSelected) addProductQtyDelta(p, 1);
                       }}
-                      className={`relative aspect-square p-2.5 rounded-2xl border-2 bg-gradient-to-br transition-all flex flex-col justify-between select-none ${
-                        isSelected ? `${catTheme.active} shadow-md` : `${catTheme.idle} cursor-pointer active:scale-95`
+                      className={`relative aspect-square p-2.5 rounded-2xl bg-gradient-to-br ${tileGradient} text-white transition-all flex flex-col justify-between select-none shadow-md ${
+                        isSelected
+                          ? "ring-4 ring-white dark:ring-sky-300 ring-offset-2 ring-offset-background scale-[1.02] shadow-xl"
+                          : "border border-white/25 cursor-pointer active:scale-95 hover:brightness-105"
                       }`}
                     >
-                      {/* Top row: emoji + qty badge */}
+                      {/* Top row: frosted emoji + qty pill */}
                       <div className="flex items-start justify-between gap-1">
-                        <span className="text-2xl leading-none">{getProductEmoji(p)}</span>
+                        <span className="h-9 w-9 rounded-xl bg-white/25 backdrop-blur-xs flex items-center justify-center text-xl shadow-xs">
+                          {getProductEmoji(p)}
+                        </span>
                         {isSelected ? (
-                          <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black text-white shadow-xs ${catTheme.badge}`}>
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-black bg-white text-slate-900 shadow-sm">
                             {qty}×
                           </span>
                         ) : (
-                          <span className="h-5 w-5 rounded-full bg-background/80 border border-border/70 flex items-center justify-center text-muted-foreground">
-                            <Plus className="h-3 w-3" />
+                          <span className="h-6 w-6 rounded-full bg-white/25 backdrop-blur-xs flex items-center justify-center text-white">
+                            <Plus className="h-3.5 w-3.5 stroke-[3]" />
                           </span>
                         )}
                       </div>
 
                       {/* Middle: SKU Name & Code (NO price on tile) */}
                       <div className="my-auto py-1">
-                        <div className="font-black text-xs leading-tight text-foreground line-clamp-2">
+                        <div className="font-black text-xs sm:text-[13px] leading-tight text-white drop-shadow-xs line-clamp-2">
                           {p.name}
                         </div>
-                        <div className="text-[9px] font-mono text-muted-foreground truncate mt-0.5">
+                        <div className="text-[9px] font-mono text-white/85 truncate mt-0.5">
                           {p.sku}
                         </div>
                       </div>
 
-                      {/* Bottom: compact stepper if selected, else Tap to Add hint */}
+                      {/* Bottom: frosted stepper if selected, else Tap to Add pill */}
                       {isSelected ? (
                         <div
-                          className="flex items-center justify-between bg-background/95 border border-border rounded-lg p-0.5"
+                          className="flex items-center justify-between bg-white/25 backdrop-blur-xs border border-white/30 rounded-xl p-0.5"
                           onClick={(e) => e.stopPropagation()}
                         >
                           <button
                             type="button"
                             onClick={() => addProductQtyDelta(p, -1)}
-                            className="h-6 w-6 rounded bg-muted hover:bg-muted/80 text-foreground flex items-center justify-center font-black cursor-pointer active:scale-95"
+                            className="h-6 w-6 rounded-lg bg-white/90 hover:bg-white text-slate-900 flex items-center justify-center font-black cursor-pointer active:scale-95"
                           >
-                            <Minus className="h-3 w-3" />
+                            <Minus className="h-3 w-3 stroke-[3]" />
                           </button>
-                          <span className="font-black text-xs text-foreground">{qty}</span>
+                          <span className="font-black text-xs text-white">{qty}</span>
                           <button
                             type="button"
                             onClick={() => addProductQtyDelta(p, 1)}
-                            className={`h-6 w-6 rounded text-white flex items-center justify-center font-black cursor-pointer active:scale-95 ${catTheme.badge}`}
+                            className="h-6 w-6 rounded-lg bg-white/90 hover:bg-white text-slate-900 flex items-center justify-center font-black cursor-pointer active:scale-95"
                           >
-                            <Plus className="h-3 w-3" />
+                            <Plus className="h-3 w-3 stroke-[3]" />
                           </button>
                         </div>
                       ) : (
-                        <div className="text-[10px] font-extrabold text-center py-1 rounded-lg bg-background/70 text-foreground/80 border border-border/50">
-                          Tap to add
+                        <div className="text-[10px] font-extrabold text-center py-1 rounded-xl bg-white/20 backdrop-blur-xs text-white border border-white/25">
+                          + Tap to add
                         </div>
                       )}
                     </div>
