@@ -29,7 +29,7 @@ import {
   CheckCircle2,
   Trash2,
 } from "lucide-react";
-import { Card, CardHeader, CardContent } from "@/components/ui/Card";
+import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
@@ -1055,22 +1055,14 @@ export default function CustomersPage() {
                       setSelectedCustomer(cust);
                       setMobileView("detail");
                     }}
-                    className={`rounded-2xl p-4 transition-all duration-200 cursor-pointer space-y-3 relative overflow-hidden border-2 ${
-                      isSelected
-                        ? "bg-gradient-to-br from-card via-sky-500/10 to-card border-sky-500 shadow-md shadow-sky-500/15"
-                        : "bg-card border-border/80 hover:border-sky-400/60 hover:shadow-xs active:scale-[0.99]"
-                    }`}
+                    className={`rounded-2xl p-4 transition-all duration-200 cursor-pointer space-y-3 relative overflow-hidden border-2 border-l-4 ${
+                      !cust.is_active
+                        ? "border-slate-300 dark:border-slate-700 border-l-slate-500 bg-gradient-to-br from-slate-100 to-slate-50 dark:from-slate-900 dark:to-slate-950 opacity-80"
+                        : Number(cust.current_balance) > 0
+                        ? "border-rose-300 dark:border-rose-700 border-l-rose-600 bg-gradient-to-br from-rose-100/90 via-amber-50/85 to-orange-50/80 dark:from-rose-950/60 dark:via-amber-950/40 dark:to-slate-900"
+                        : "border-emerald-300 dark:border-emerald-700 border-l-emerald-600 bg-gradient-to-br from-emerald-100/90 via-teal-50/85 to-cyan-50/75 dark:from-emerald-950/60 dark:via-teal-950/40 dark:to-slate-900"
+                    } ${isSelected ? "ring-2 ring-sky-500 border-sky-500 shadow-md shadow-sky-500/20" : "hover:shadow-md active:scale-[0.99]"}`}
                   >
-                    {/* Top Accent Strip */}
-                    <div
-                      className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${
-                        isSelected
-                          ? "from-sky-400 via-blue-500 to-indigo-500"
-                          : Number(cust.current_balance) > 0
-                          ? "from-rose-500 via-amber-500 to-rose-400"
-                          : "from-emerald-400 via-teal-500 to-emerald-600"
-                      }`}
-                    />
 
                     {/* Card Header: Name, Type Badge, Active Indicator */}
                     <div className="flex items-start justify-between gap-2 pt-0.5">
@@ -1314,96 +1306,98 @@ export default function CustomersPage() {
 
           {selectedCustomer ? (
             <div className="space-y-4">
-              {/* Customer Header Profile Card */}
-              <Card className="border-border shadow-xs">
-                <CardHeader className="p-5 pb-3">
-                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                    <div>
+              {/* Customer Header Profile Card (Bold Gradient & Organized Actions) */}
+              <Card className="border-border shadow-md overflow-hidden">
+                <div
+                  className={`p-4 sm:p-5 text-white space-y-3.5 ${
+                    selectedCustomer.is_active
+                      ? "bg-gradient-to-r from-sky-600 via-blue-600 to-indigo-600"
+                      : "bg-gradient-to-r from-slate-700 to-slate-800"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h2 className="text-lg font-bold text-foreground">
+                        <h2 className="text-lg sm:text-xl font-black tracking-tight">
                           {selectedCustomer.contact_name}
                         </h2>
-                        <Badge
-                          variant={selectedCustomer.customer_type === "B2B" ? "primary" : "secondary"}
-                          className="text-[10px] font-bold"
-                        >
-                          {selectedCustomer.customer_type === "B2B" ? "Shop / Business" : "Home Customer"}
-                        </Badge>
-                        <Badge
-                          variant={selectedCustomer.is_active ? "outline" : "destructive"}
-                          className={`text-[10px] font-bold ${
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-white/20 text-white border border-white/25">
+                          {selectedCustomer.customer_type === "B2B" ? "Shop / B2B" : "Home / B2C"}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
                             selectedCustomer.is_active
-                              ? "text-emerald-700 bg-emerald-50 border-emerald-300"
-                              : ""
+                              ? "bg-emerald-400/25 text-emerald-100 border border-emerald-300/40"
+                              : "bg-rose-500/30 text-rose-100 border border-rose-300/40"
                           }`}
                         >
-                          {selectedCustomer.is_active ? "Active" : "Stopped / Inactive"}
-                        </Badge>
+                          {selectedCustomer.is_active ? "● Active" : "Stopped"}
+                        </span>
                       </div>
 
                       {selectedCustomer.business_name && (
-                        <p className="text-xs text-muted-foreground font-medium mt-1 flex items-center gap-1.5">
-                          <Building className="h-3.5 w-3.5 text-primary" />
+                        <p className="text-xs text-sky-100 font-semibold mt-1 flex items-center gap-1.5">
+                          <Building className="h-3.5 w-3.5" />
                           {selectedCustomer.business_name}
                           {selectedCustomer.gstin && (
-                            <span className="text-[10px] text-muted-foreground">
+                            <span className="text-[10px] opacity-85">
                               (GSTIN: {selectedCustomer.gstin})
                             </span>
                           )}
                         </p>
                       )}
                     </div>
+                  </div>
 
-                    {/* Action Buttons Toolbar */}
-                    <div className="flex items-center gap-2 flex-wrap">
-                      {((selectedCustomer.total_full_jars_holding || 0) +
-                        (selectedCustomer.total_empty_jars_holding || 0)) > 0 && (
-                        <Button
-                          size="sm"
-                          onClick={() => openCollectJarsModal(selectedCustomer)}
-                          className="h-8 gap-1.5 text-xs bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-black active:scale-95 transition-all shadow-md shadow-cyan-600/20 cursor-pointer"
-                        >
-                          <Droplets className="h-3.5 w-3.5" />
-                          Collect Jars (জার ফেরত নিন)
-                        </Button>
-                      )}
+                  {/* Clean Organized Action Buttons Grid (easy to tap on mobile) */}
+                  <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      onClick={() => openDirectPaymentModal(selectedCustomer)}
+                      className="h-9 gap-1.5 text-xs bg-emerald-500 hover:bg-emerald-400 text-white font-black shadow-sm cursor-pointer justify-center"
+                    >
+                      <DollarSign className="h-3.5 w-3.5" />
+                      Receive Money (জমা)
+                    </Button>
 
+                    {((selectedCustomer.total_full_jars_holding || 0) +
+                      (selectedCustomer.total_empty_jars_holding || 0)) > 0 && (
                       <Button
                         size="sm"
-                        onClick={() => openDirectPaymentModal(selectedCustomer)}
-                        className="h-8 gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-bold active:scale-95 transition-all shadow-xs"
+                        onClick={() => openCollectJarsModal(selectedCustomer)}
+                        className="h-9 gap-1.5 text-xs bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black shadow-sm cursor-pointer justify-center"
                       >
-                        <DollarSign className="h-3.5 w-3.5" />
-                        Receive Money (টাকা জমা নিন)
+                        <Droplets className="h-3.5 w-3.5" />
+                        Collect Jars (ফেরত)
                       </Button>
+                    )}
 
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => openEditModal(selectedCustomer)}
-                        className="h-8 gap-1.5 text-xs border-border hover:bg-muted text-foreground font-medium"
-                      >
-                        <Edit3 className="h-3.5 w-3.5 text-muted-foreground" />
-                        Edit Details
-                      </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => openEditModal(selectedCustomer)}
+                      className="h-9 gap-1.5 text-xs bg-white/15 hover:bg-white/25 border-white/25 text-white hover:text-white font-bold cursor-pointer justify-center"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                      Edit
+                    </Button>
 
+                    <div className="flex items-center gap-2">
                       <Button
                         size="sm"
                         variant="outline"
                         onClick={() => setIsToggleActiveOpen(true)}
-                        className={`h-8 gap-1.5 text-xs border-border hover:bg-muted font-medium ${
-                          selectedCustomer.is_active ? "text-rose-600 hover:text-rose-700" : "text-emerald-600"
-                        }`}
+                        className="flex-1 h-9 gap-1 text-xs bg-white/15 hover:bg-white/25 border-white/25 text-white hover:text-white font-bold cursor-pointer justify-center"
                       >
                         {selectedCustomer.is_active ? (
                           <>
                             <Ban className="h-3.5 w-3.5" />
-                            Stop Customer
+                            Stop
                           </>
                         ) : (
                           <>
                             <ShieldCheck className="h-3.5 w-3.5" />
-                            Start Again
+                            Start
                           </>
                         )}
                       </Button>
@@ -1412,17 +1406,17 @@ export default function CustomersPage() {
                         size="sm"
                         variant="outline"
                         onClick={() => setIsDeleteOpen(true)}
-                        className="h-8 gap-1.5 text-xs border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700 font-medium"
+                        className="h-9 px-2.5 text-xs bg-rose-500/80 hover:bg-rose-500 border-rose-300/40 text-white hover:text-white font-bold cursor-pointer"
                         title="Delete or archive this customer"
+                        aria-label="Delete customer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
-                        Delete
                       </Button>
                     </div>
                   </div>
-                </CardHeader>
+                </div>
 
-                <CardContent className="p-5 pt-0 space-y-4">
+                <CardContent className="p-4 sm:p-5 space-y-4">
                   {/* Address, Phone, Email & Delivery Instructions */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                     <div className="rounded-2xl border-2 border-border/80 bg-card p-3.5 text-xs space-y-2 shadow-xs">
@@ -1600,57 +1594,58 @@ export default function CustomersPage() {
 
                   {/* Dual History Ledgers & Activity Tabs */}
                   <div className="space-y-3 pt-2">
-                    <div className="flex items-center justify-between border-b border-border pb-2 gap-2">
-                      <div className="flex items-center gap-2 overflow-x-auto scrollbar-none flex-nowrap pb-1">
+                    {/* Colorful Segmented Khata Tabs (easy to understand) */}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5 flex-1">
                         <button
                           type="button"
                           onClick={() => setActiveTab("orders")}
-                          className={`text-xs font-bold pb-2 -mb-2 border-b-2 transition-all shrink-0 whitespace-nowrap touch-manipulation ${
+                          className={`px-3 py-2 rounded-xl text-xs font-black transition-all cursor-pointer touch-manipulation ${
                             activeTab === "orders"
-                              ? "border-primary text-primary"
-                              : "border-transparent text-muted-foreground hover:text-foreground"
+                              ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-sm"
+                              : "bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20"
                           }`}
                         >
-                          Orders & Deliveries (অর্ডার ও ডেলিভারি)
+                          Orders (অর্ডার)
                         </button>
                         <button
                           type="button"
                           onClick={() => setActiveTab("payments")}
-                          className={`text-xs font-bold pb-2 -mb-2 border-b-2 transition-all shrink-0 whitespace-nowrap touch-manipulation ${
+                          className={`px-3 py-2 rounded-xl text-xs font-black transition-all cursor-pointer touch-manipulation ${
                             activeTab === "payments"
-                              ? "border-primary text-primary"
-                              : "border-transparent text-muted-foreground hover:text-foreground"
+                              ? "bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-sm"
+                              : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20"
                           }`}
                         >
-                          Payments Received (টাকা জমা)
+                          Payments (টাকা জমা)
                         </button>
                         <button
                           type="button"
                           onClick={() => setActiveTab("invoices")}
-                          className={`text-xs font-bold pb-2 -mb-2 border-b-2 transition-all shrink-0 whitespace-nowrap touch-manipulation ${
+                          className={`px-3 py-2 rounded-xl text-xs font-black transition-all cursor-pointer touch-manipulation ${
                             activeTab === "invoices"
-                              ? "border-primary text-primary"
-                              : "border-transparent text-muted-foreground hover:text-foreground"
+                              ? "bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow-sm"
+                              : "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20"
                           }`}
                         >
-                          Bills & Invoices (বিল ও রসিদ)
+                          Bills (বিল)
                         </button>
                         <button
                           type="button"
                           onClick={() => setActiveTab("jars")}
-                          className={`text-xs font-bold pb-2 -mb-2 border-b-2 transition-all shrink-0 whitespace-nowrap touch-manipulation ${
+                          className={`px-3 py-2 rounded-xl text-xs font-black transition-all cursor-pointer touch-manipulation ${
                             activeTab === "jars"
-                              ? "border-primary text-primary"
-                              : "border-transparent text-muted-foreground hover:text-foreground"
+                              ? "bg-gradient-to-r from-cyan-500 to-sky-600 text-white shadow-sm"
+                              : "bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 border border-cyan-500/20"
                           }`}
                         >
-                          Jar Custody History (জারের হিসাব)
+                          Jars (জারের হিসাব)
                         </button>
                       </div>
 
                       <button
                         onClick={() => loadCustomerTabData(selectedCustomer.id, activeTab)}
-                        className="text-muted-foreground hover:text-foreground text-xs p-1.5 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-md shrink-0 touch-manipulation"
+                        className="text-muted-foreground hover:text-foreground text-xs p-1.5 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl border border-border bg-muted/40 shrink-0 touch-manipulation cursor-pointer"
                         title="Reload tab records"
                         aria-label="Reload tab records"
                       >
