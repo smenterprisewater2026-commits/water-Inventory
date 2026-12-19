@@ -349,6 +349,10 @@ export default function SuppliersPage() {
   const totalPayables = suppliers.reduce((sum, s) => sum + (s.current_payable || 0), 0);
   const totalPlantJars = suppliers.reduce((sum, s) => sum + (s.jars_in_custody || 0), 0);
 
+  if (isLoading && suppliers.length === 0) {
+    return <LoadingState fullPage message="Loading Suppliers & Procurement..." />;
+  }
+
   return (
     <div className="space-y-3 sm:space-y-4 max-w-7xl mx-auto pb-16">
       {/* 1. UNIFORM ORDERS-MATCHED SKY→BLUE→INDIGO HEADER */}

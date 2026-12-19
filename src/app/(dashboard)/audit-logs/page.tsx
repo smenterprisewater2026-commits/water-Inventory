@@ -221,6 +221,10 @@ export default function AuditLogsPage() {
     addToast({ type: "success", title: "CSV Exported", message: `Exported ${filteredEvents.length} audit events.` });
   };
 
+  if (isLoading && events.length === 0) {
+    return <LoadingState fullPage message="Loading Audit Trail..." />;
+  }
+
   return (
     <div className="space-y-3 sm:space-y-4">
       {/* Uniform Orders-Matched Sky→Blue→Indigo Header */}

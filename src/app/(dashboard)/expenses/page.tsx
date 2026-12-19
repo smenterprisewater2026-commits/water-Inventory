@@ -23,6 +23,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { Pagination } from "@/components/ui/Pagination";
 import { useToast } from "@/components/ui/Toast";
 import {
@@ -278,6 +279,10 @@ export default function UnifiedExpensesFinancialPage() {
 
     return true;
   });
+
+  if (loading && !spendingData) {
+    return <LoadingState fullPage message="Loading Expenses & Financial Report..." />;
+  }
 
   return (
     <div className="space-y-3 sm:space-y-4 max-w-7xl mx-auto pb-16">

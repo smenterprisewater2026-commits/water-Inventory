@@ -31,6 +31,7 @@ import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
 import {
@@ -845,6 +846,10 @@ export default function CustomersPage() {
       });
     }
   };
+
+  if (isLoading && customers.length === 0) {
+    return <LoadingState fullPage message="Loading Customers & Khata..." />;
+  }
 
   return (
     <div className="space-y-3 sm:space-y-4">

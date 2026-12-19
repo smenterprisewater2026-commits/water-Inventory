@@ -2,10 +2,10 @@
 const nextConfig = {
   reactStrictMode: true,
   experimental: {
-    // Client router cache: revisit recent pages instantly instead of
-    // re-rendering the whole route on every back/forward or tab switch.
+    // Keep dynamic routes fresh so client router cache never freezes on stale
+    // Server Action/session state during mobile navigation.
     staleTimes: {
-      dynamic: 30,
+      dynamic: 0,
       static: 180,
     },
     optimizePackageImports: [

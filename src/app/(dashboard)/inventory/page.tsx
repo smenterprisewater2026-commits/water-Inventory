@@ -25,6 +25,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { SkuFormModal } from "@/components/inventory/SkuFormModal";
 import { useToast } from "@/components/ui/Toast";
@@ -544,6 +545,10 @@ export default function SingleWarehouseInventoryPage() {
         };
     }
   };
+
+  if (isLoading && items.length === 0) {
+    return <LoadingState fullPage message="Loading Stock & Inventory..." />;
+  }
 
   return (
     <div className="space-y-3 sm:space-y-4">

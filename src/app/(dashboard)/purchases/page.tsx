@@ -739,6 +739,10 @@ export default function PurchasesPage() {
     };
   }, [purchases]);
 
+  if (isLoading && purchases.length === 0) {
+    return <LoadingState fullPage message="Loading Purchase Orders..." />;
+  }
+
   return (
     <div className="space-y-3 sm:space-y-4 max-w-7xl mx-auto pb-16">
       {/* 1. UNIFORM ORDERS-MATCHED SKY→BLUE→INDIGO HEADER */}

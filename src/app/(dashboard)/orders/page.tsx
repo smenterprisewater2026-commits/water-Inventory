@@ -1208,6 +1208,10 @@ export default function OrdersPage() {
     return status !== "DELIVERED" && status !== "CANCELLED";
   };
 
+  if (isLoading && orders.length === 0) {
+    return <LoadingState fullPage message="Loading Orders & Deliveries..." />;
+  }
+
   return (
     <div className="space-y-3 sm:space-y-5">
       {/* Compact Header */}

@@ -25,6 +25,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { useToast } from "@/components/ui/Toast";
 import { getDirectInventoryJarSummary } from "@/modules/jars/jar.service";
 import { adjustStock } from "@/modules/inventory/inventory.service";
@@ -291,6 +292,10 @@ export default function JarTrackingInventoryPage() {
   const storeStock = summary?.storeInventoryStock ?? summary?.godownStock ?? 0;
   const customerStock = summary?.customerHolding ?? 0;
   const totalTrackedStock = summary?.totalJars ?? (storeStock + customerStock);
+
+  if (loading && !summary) {
+    return <LoadingState fullPage message="Loading Jar Tracking & Custody..." />;
+  }
 
   return (
     <div className="space-y-3 sm:space-y-4 max-w-7xl mx-auto pb-16">
