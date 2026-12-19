@@ -16,6 +16,7 @@ import {
   ShieldAlert,
   LogOut,
   User,
+  Check,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/Toast";
@@ -32,6 +33,7 @@ interface MoreSheetProps {
 
 interface DestinationItem {
   title: string;
+  titleBn: string;
   href: string;
   description: string;
   icon: React.ComponentType<{ className?: string }>;
@@ -45,16 +47,18 @@ const DESTINATIONS: DestinationItem[] = [
   // Operations
   {
     title: "Inventory & Stock",
+    titleBn: "মাল ও স্টক",
     href: "/inventory",
-    description: "Stock levels, quick adjustments & movements",
+    description: "Stock levels & adjustments",
     icon: Package,
-    badge: "0ms Stock",
+    badge: "Live",
     category: "operations",
   },
   {
     title: "Jar Tracking",
+    titleBn: "জার হিসাব",
     href: "/jars",
-    description: "Custody, damaged & scrap jars",
+    description: "Custody, damaged & scrap",
     icon: RotateCcw,
     badge: "Assets",
     category: "operations",
@@ -63,6 +67,7 @@ const DESTINATIONS: DestinationItem[] = [
   // Procurement
   {
     title: "Suppliers",
+    titleBn: "সাপ্লায়ার",
     href: "/suppliers",
     description: "Water plants & vendors",
     icon: Building2,
@@ -71,8 +76,9 @@ const DESTINATIONS: DestinationItem[] = [
   },
   {
     title: "Purchase Orders",
+    titleBn: "মাল কেনা",
     href: "/purchases",
-    description: "Inbound stock receipts & supplier orders",
+    description: "Stock receipts & POs",
     icon: ShoppingBag,
     ownerOnly: true,
     category: "procurement",
@@ -81,20 +87,22 @@ const DESTINATIONS: DestinationItem[] = [
   // Workforce
   {
     title: "Staff & Deliveries",
+    titleBn: "স্টাফ ও ডেলিভারি",
     href: "/staff",
-    description: "Daily staff delivery tracking, jars & collections",
+    description: "Drivers, jars & collections",
     icon: UserCheck,
-    badge: "Deliveries",
+    badge: "Team",
     category: "workforce",
   },
 
   // Finance
   {
-    title: "Expenses & Money Spent (খরচ ও হিসাব)",
+    title: "Expenses & Spent",
+    titleBn: "খরচ ও হিসাব",
     href: "/expenses",
-    description: "Total money spent: supplier purchases, staff salaries & daily expenses",
+    description: "Purchases, salaries & daily",
     icon: FileSpreadsheet,
-    badge: "All Spending",
+    badge: "Money",
     ownerOnly: true,
     category: "finance",
   },
@@ -102,14 +110,16 @@ const DESTINATIONS: DestinationItem[] = [
   // System
   {
     title: "Business Settings",
+    titleBn: "সেটিংস",
     href: "/settings",
-    description: "Company details, tax & logo",
+    description: "Company details & logo",
     icon: Settings,
     ownerOnly: true,
     category: "system",
   },
   {
     title: "Audit Trail",
+    titleBn: "অডিট লগ",
     href: "/audit-logs",
     description: "Security & activity logs",
     icon: ShieldAlert,
@@ -118,20 +128,53 @@ const DESTINATIONS: DestinationItem[] = [
   },
 ];
 
-const CATEGORY_LABELS = {
-  operations: "Operations & Logistics",
-  procurement: "Procurement & Catalog",
-  workforce: "Team & Payroll",
-  finance: "Finance & Accounting",
-  system: "Settings & System",
+const CATEGORY_LABELS: Record<DestinationItem["category"], string> = {
+  operations: "Operations • স্টক ও জার",
+  procurement: "Procurement • ক্রয়",
+  workforce: "Team • স্টাফ",
+  finance: "Finance • খরচ ও হিসাব",
+  system: "System • সেটিংস",
 };
 
-const CATEGORY_COLORS: Record<string, { bg: string; text: string }> = {
-  operations: { bg: "bg-sky-500/10", text: "text-sky-600" },
-  procurement: { bg: "bg-emerald-500/10", text: "text-emerald-600" },
-  workforce: { bg: "bg-purple-500/10", text: "text-purple-600" },
-  finance: { bg: "bg-amber-500/10", text: "text-amber-600" },
-  system: { bg: "bg-cyan-500/10", text: "text-cyan-700" },
+const CATEGORY_STYLES: Record<
+  DestinationItem["category"],
+  {
+    card: string;
+    iconBox: string;
+    badge: string;
+    dot: string;
+  }
+> = {
+  operations: {
+    card: "bg-gradient-to-br from-sky-50 via-white to-blue-50/80 dark:from-sky-950/50 dark:via-slate-900 dark:to-blue-950/40 border-sky-300/80 dark:border-sky-700/60 hover:border-sky-500",
+    iconBox: "bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-sm shadow-sky-500/30",
+    badge: "bg-sky-500/15 text-sky-700 dark:text-sky-300",
+    dot: "bg-sky-500",
+  },
+  procurement: {
+    card: "bg-gradient-to-br from-emerald-50 via-white to-teal-50/80 dark:from-emerald-950/50 dark:via-slate-900 dark:to-teal-950/40 border-emerald-300/80 dark:border-emerald-700/60 hover:border-emerald-500",
+    iconBox: "bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm shadow-emerald-500/30",
+    badge: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+    dot: "bg-emerald-500",
+  },
+  workforce: {
+    card: "bg-gradient-to-br from-indigo-50 via-white to-blue-50/80 dark:from-indigo-950/50 dark:via-slate-900 dark:to-blue-950/40 border-indigo-300/80 dark:border-indigo-700/60 hover:border-indigo-500",
+    iconBox: "bg-gradient-to-br from-indigo-500 to-blue-600 text-white shadow-sm shadow-indigo-500/30",
+    badge: "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300",
+    dot: "bg-indigo-500",
+  },
+  finance: {
+    card: "bg-gradient-to-br from-amber-50 via-white to-orange-50/80 dark:from-amber-950/50 dark:via-slate-900 dark:to-orange-950/40 border-amber-300/80 dark:border-amber-700/60 hover:border-amber-500",
+    iconBox: "bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-sm shadow-amber-500/30",
+    badge: "bg-amber-500/15 text-amber-800 dark:text-amber-300",
+    dot: "bg-amber-500",
+  },
+  system: {
+    card: "bg-gradient-to-br from-slate-100 via-white to-sky-50/60 dark:from-slate-800/80 dark:via-slate-900 dark:to-slate-900 border-slate-300/90 dark:border-slate-700 hover:border-slate-500",
+    iconBox: "bg-gradient-to-br from-slate-700 to-sky-700 text-white shadow-sm shadow-slate-500/30",
+    badge: "bg-slate-500/15 text-slate-700 dark:text-slate-300",
+    dot: "bg-slate-600",
+  },
 };
 
 export function MoreSheet({ isOpen, onClose }: MoreSheetProps) {
@@ -154,7 +197,7 @@ export function MoreSheet({ isOpen, onClose }: MoreSheetProps) {
     }
   }, [pathname, onClose]);
 
-  // Lock background scroll when sheet is open
+  // Reference-counted background scroll lock
   React.useEffect(() => {
     if (!isOpen) return;
     lockBodyScroll();
@@ -176,21 +219,19 @@ export function MoreSheet({ isOpen, onClose }: MoreSheetProps) {
   // Filter items based on search and permissions
   const filteredItems = React.useMemo(() => {
     return DESTINATIONS.filter((item) => {
-      // Role check
       if (item.ownerOnly && userRole !== "owner") {
         return false;
       }
-      // Permission check for staff
       if (userRole === "staff" && item.requiredPermission) {
         if (!permissions[item.requiredPermission]) {
           return false;
         }
       }
-      // Search check
       if (search.trim()) {
         const q = search.toLowerCase();
         return (
           item.title.toLowerCase().includes(q) ||
+          item.titleBn.toLowerCase().includes(q) ||
           item.description.toLowerCase().includes(q) ||
           CATEGORY_LABELS[item.category].toLowerCase().includes(q)
         );
@@ -222,61 +263,61 @@ export function MoreSheet({ isOpen, onClose }: MoreSheetProps) {
     >
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-background/80 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
+        className="fixed inset-0 bg-slate-950/55 backdrop-blur-xs transition-opacity animate-in fade-in duration-150"
         onClick={onClose}
         aria-hidden="true"
       />
 
       {/* Sheet Container */}
-      <div className="relative z-10 flex flex-col w-full max-h-[85vh] bg-card rounded-t-3xl border-t border-border shadow-2xl animate-in slide-in-from-bottom duration-250 safe-area-bottom overflow-hidden">
-        {/* Drag handle */}
-        <div className="pt-2 pb-1 flex justify-center">
-          <div className="h-1.5 w-12 bg-muted-foreground/25 rounded-full" />
-        </div>
-
-        {/* Header */}
-        <div className="flex items-center justify-between px-4 py-2 border-b border-border">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary font-bold text-xs border border-primary/20">
-              <User className="h-4 w-4" />
-            </div>
-            <div className="truncate">
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-sm text-foreground truncate">{userName}</span>
-                <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-sm bg-primary/10 text-primary">
-                  {userRole}
-                </span>
-              </div>
-              <p className="text-[11px] text-muted-foreground">All Modules & Tools</p>
-            </div>
+      <div className="relative z-10 flex flex-col w-full max-h-[88vh] bg-slate-50 dark:bg-slate-950 rounded-t-3xl shadow-2xl animate-in slide-in-from-bottom duration-200 safe-area-bottom overflow-hidden">
+        {/* Vibrant Orders-Matched Sky→Blue→Indigo Header */}
+        <div className="bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 text-white px-4 pt-2.5 pb-3.5 shadow-md">
+          {/* Drag handle */}
+          <div className="pb-2 flex justify-center">
+            <div className="h-1 w-10 bg-white/40 rounded-full" />
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-9 w-9 items-center justify-center rounded-xl bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground active:scale-95 transition-all touch-manipulation cursor-pointer"
-            aria-label="Close menu"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/20 text-white border border-white/30 shadow-xs">
+                <User className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="font-black text-sm text-white truncate">{userName}</span>
+                  <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-white text-blue-700 shadow-xs">
+                    {userRole}
+                  </span>
+                </div>
+                <p className="text-[11px] text-sky-100 font-medium">All Modules & Tools • সব মেনু</p>
+              </div>
+            </div>
 
-        {/* In-sheet Quick Filter */}
-        <div className="px-4 py-2.5 border-b border-border/60 bg-muted/10">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/20 text-white hover:bg-white/30 active:scale-95 transition-all touch-manipulation cursor-pointer"
+              aria-label="Close menu"
+            >
+              <X className="h-5 w-5 stroke-[2.5]" />
+            </button>
+          </div>
+
+          {/* High-contrast Search Input inside header */}
+          <div className="relative mt-3">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-sky-600 pointer-events-none" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search features, POS, jars, reports..."
-              className="w-full h-9 pl-9 pr-8 rounded-xl bg-muted/40 border border-input text-xs text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-ring"
+              placeholder="Search modules... (মেনু খুঁজুন)"
+              className="w-full h-9 pl-9 pr-12 rounded-xl bg-white text-slate-900 placeholder:text-slate-400 text-xs font-semibold shadow-sm focus:outline-hidden focus:ring-2 focus:ring-white/60"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground text-xs"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-blue-600 hover:text-blue-800 text-[11px] font-bold cursor-pointer"
               >
                 Clear
               </button>
@@ -284,98 +325,119 @@ export function MoreSheet({ isOpen, onClose }: MoreSheetProps) {
           </div>
         </div>
 
-        {/* Content list */}
-        <div className="flex-1 overflow-y-auto px-4 py-3 space-y-5">
+        {/* Compact 2-Column Colorful Module Grid */}
+        <div className="flex-1 overflow-y-auto px-3 py-3 space-y-3.5">
           {Object.entries(groupedItems).length === 0 ? (
-            <div className="text-center py-8 text-xs text-muted-foreground">
+            <div className="text-center py-8 text-xs font-semibold text-muted-foreground">
               No matching modules found for &ldquo;{search}&rdquo;.
             </div>
           ) : (
-            Object.entries(groupedItems).map(([category, items]) => (
-              <div key={category} className="space-y-2">
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground px-1">
-                  {CATEGORY_LABELS[category as keyof typeof CATEGORY_LABELS]}
-                </h3>
-                <div className="grid grid-cols-1 gap-1.5">
-                  {items.map((item) => {
-                    const Icon = item.icon;
-                    const isActive = pathname === item.href;
+            Object.entries(groupedItems).map(([category, items]) => {
+              const catKey = category as keyof typeof CATEGORY_LABELS;
+              const style = CATEGORY_STYLES[catKey];
 
-                    return (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        onClick={onClose}
-                        className={cn(
-                          "flex items-center justify-between p-2.5 rounded-xl border transition-all touch-manipulation cursor-pointer active:scale-[0.99]",
-                          isActive
-                            ? "bg-primary/10 border-primary/40 text-primary shadow-xs font-semibold"
-                            : "bg-card hover:bg-accent/60 border-border text-foreground hover:border-border/80"
-                        )}
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div
-                            className={cn(
-                              "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors",
-                              isActive
-                                ? "bg-primary text-primary-foreground shadow-xs"
-                                : `${CATEGORY_COLORS[item.category]?.bg || "bg-muted"} ${CATEGORY_COLORS[item.category]?.text || "text-muted-foreground"}`
-                            )}
-                          >
-                            <Icon className="h-4.5 w-4.5" />
-                          </div>
-                          <div className="truncate">
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs font-semibold truncate">{item.title}</span>
-                              {item.badge && (
-                                <span className={cn(
-                                  "text-[9px] px-1.5 py-0.5 rounded-sm font-semibold",
-                                  CATEGORY_COLORS[item.category]?.bg || "bg-muted",
-                                  CATEGORY_COLORS[item.category]?.text || "text-muted-foreground"
-                                )}>
+              return (
+                <div key={category} className="space-y-1.5">
+                  <div className="flex items-center gap-1.5 px-1">
+                    <span className={cn("h-2 w-2 rounded-full", style.dot)} />
+                    <h3 className="text-[10px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                      {CATEGORY_LABELS[catKey]}
+                    </h3>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    {items.map((item) => {
+                      const Icon = item.icon;
+                      const isActive =
+                        pathname === item.href || pathname.startsWith(`${item.href}/`);
+
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          onClick={onClose}
+                          className={cn(
+                            "relative flex flex-col gap-2 p-3 rounded-2xl border-2 transition-all touch-manipulation cursor-pointer active:scale-[0.97] shadow-xs",
+                            isActive
+                              ? "bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-600 border-blue-700 text-white shadow-md shadow-blue-500/30"
+                              : style.card
+                          )}
+                        >
+                          <div className="flex items-start justify-between gap-1.5">
+                            <div
+                              className={cn(
+                                "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl",
+                                isActive ? "bg-white/25 text-white" : style.iconBox
+                              )}
+                            >
+                              <Icon className="h-5 w-5" />
+                            </div>
+
+                            {isActive ? (
+                              <span className="inline-flex items-center gap-0.5 text-[9px] px-1.5 py-0.5 rounded-full font-black bg-white text-blue-700 shadow-xs">
+                                <Check className="h-2.5 w-2.5 stroke-[3]" />
+                                Active
+                              </span>
+                            ) : (
+                              item.badge && (
+                                <span
+                                  className={cn(
+                                    "text-[9px] px-1.5 py-0.5 rounded-full font-black",
+                                    style.badge
+                                  )}
+                                >
                                   {item.badge}
                                 </span>
+                              )
+                            )}
+                          </div>
+
+                          <div className="min-w-0">
+                            <p
+                              className={cn(
+                                "text-xs font-black leading-tight truncate",
+                                isActive ? "text-white" : "text-slate-900 dark:text-slate-100"
                               )}
-                            </div>
-                            <p className="text-[10px] text-muted-foreground truncate">
-                              {item.description}
+                            >
+                              {item.title}
+                            </p>
+                            <p
+                              className={cn(
+                                "text-[10px] font-bold leading-tight mt-0.5 truncate",
+                                isActive ? "text-sky-100" : "text-slate-600 dark:text-slate-400"
+                              )}
+                            >
+                              {item.titleBn}
                             </p>
                           </div>
-                        </div>
-
-                        <span className="text-muted-foreground text-xs pl-2">›</span>
-                      </Link>
-                    );
-                  })}
+                        </Link>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
 
-        {/* Theme Switcher & Footer */}
-        <div className="p-3 border-t border-border bg-card/60 space-y-2.5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-muted-foreground">App Appearance:</span>
+        {/* Crisp Footer Bar */}
+        <div className="px-3 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2 shadow-[0_-4px_16px_rgba(0,0,0,0.05)]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-black text-slate-700 dark:text-slate-300">
+              Theme:
+            </span>
             <ThemeToggle variant="segmented" />
           </div>
 
-          <ResetDatabaseButton className="text-rose-600 dark:text-rose-400 hover:bg-rose-500/10" />
-
-          <div className="flex items-center justify-between pt-1 border-t border-border/50">
-            <Link
-              href="/settings"
-              onClick={onClose}
-              className="flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground py-1 px-2 rounded-lg"
-            >
-              <Settings className="h-4 w-4" />
-              <span>Settings</span>
-            </Link>
+          <div className="flex items-center gap-2">
+            <div className="flex-1">
+              <ResetDatabaseButton className="w-full h-9 text-xs font-black bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-700 text-rose-600 dark:text-rose-400 hover:bg-rose-100" />
+            </div>
 
             <button
               type="button"
               onClick={handleLogout}
-              className="flex items-center gap-1.5 text-xs font-medium text-destructive hover:bg-destructive/10 py-1.5 px-3 rounded-lg transition-colors touch-manipulation cursor-pointer"
+              className="flex h-9 items-center justify-center gap-1.5 text-xs font-black text-white bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-600 hover:to-red-700 px-4 rounded-xl shadow-sm active:scale-95 transition-all touch-manipulation cursor-pointer"
             >
               <LogOut className="h-4 w-4" />
               <span>Sign Out</span>
@@ -386,4 +448,3 @@ export function MoreSheet({ isOpen, onClose }: MoreSheetProps) {
     </div>
   );
 }
-
