@@ -1202,29 +1202,39 @@ export default function OrdersPage() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-foreground">
-              Orders & Delivery (অর্ডার ও ডেলিভারি)
-            </h1>
-            <Badge variant="primary" className="text-xs font-bold">
-              Deliveries
-            </Badge>
+    <div className="space-y-3 sm:space-y-5">
+      {/* Compact Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
+        <div className="flex items-center justify-between sm:block gap-2">
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-lg sm:text-2xl font-black tracking-tight text-foreground">
+                Orders & Delivery
+              </h1>
+              <Badge variant="primary" className="hidden sm:inline-flex text-xs font-bold">
+                Deliveries
+              </Badge>
+            </div>
+            <p className="hidden sm:block text-xs sm:text-sm text-muted-foreground mt-0.5">
+              Book date-wise water jar orders, assign drivers, and mark deliveries.
+            </p>
           </div>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            Create water jar orders, assign drivers, and check delivery status.
-          </p>
+          <Button
+            size="sm"
+            onClick={() => openCreateModal()}
+            className="sm:hidden h-8 px-3 gap-1 bg-gradient-to-r from-sky-500 to-blue-600 text-white font-bold text-xs shadow-sm cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            New Order
+          </Button>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="inline-flex items-center rounded-xl border border-border bg-muted/50 p-1">
+        <div className="flex items-center gap-2 justify-between sm:justify-end">
+          <div className="inline-flex items-center rounded-xl border border-border bg-muted/50 p-1 flex-1 sm:flex-none">
             <button
               type="button"
               onClick={() => setViewMode("calendar")}
-              className={`px-3 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+              className={`flex-1 sm:flex-none justify-center px-3 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
                 viewMode === "calendar"
                   ? "bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
@@ -1236,14 +1246,14 @@ export default function OrdersPage() {
             <button
               type="button"
               onClick={() => setViewMode("list")}
-              className={`px-3 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+              className={`flex-1 sm:flex-none justify-center px-3 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
                 viewMode === "list"
                   ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
               <Receipt className="h-3.5 w-3.5" />
-              All Orders
+              All Orders ({orders.length})
             </button>
           </div>
 
@@ -1252,16 +1262,17 @@ export default function OrdersPage() {
             size="sm"
             onClick={() => loadData(true)}
             disabled={isLoading}
-            className="gap-1.5 text-xs font-medium"
+            className="gap-1.5 text-xs font-medium h-8 px-2.5"
+            aria-label="Refresh orders"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
-            Refresh
+            <span className="hidden sm:inline">Refresh</span>
           </Button>
 
           <Button
             size="sm"
             onClick={() => openCreateModal()}
-            className="gap-2 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white font-bold shadow-sm shadow-sky-500/25 active:scale-95 transition-all"
+            className="hidden sm:inline-flex gap-2 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white font-bold shadow-sm shadow-sky-500/25 active:scale-95 transition-all cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             + New Order (নতুন অর্ডার)
@@ -1269,41 +1280,41 @@ export default function OrdersPage() {
         </div>
       </div>
 
-      {/* Quick Aggregated Metrics Bar */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
-        <div className="rounded-2xl border border-border/80 bg-card p-3 shadow-xs">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">
-            Filtered Orders (মোট অর্ডার)
+      {/* Compact 4-Column Metrics Strip */}
+      <div className="grid grid-cols-4 gap-1.5 sm:gap-3">
+        <div className="rounded-xl sm:rounded-2xl border border-border/80 bg-card px-2 py-2 sm:p-3 shadow-xs text-center sm:text-left">
+          <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wide text-muted-foreground block truncate">
+            Orders
           </span>
-          <div className="text-xl sm:text-2xl font-black text-foreground mt-0.5">
+          <div className="text-sm sm:text-2xl font-black text-foreground">
             {filteredMetrics.count}
           </div>
         </div>
 
-        <div className="rounded-2xl border border-border/80 bg-card p-3 shadow-xs">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">
-            Total Invoiced (মোট টাকা)
+        <div className="rounded-xl sm:rounded-2xl border border-border/80 bg-card px-2 py-2 sm:p-3 shadow-xs text-center sm:text-left">
+          <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wide text-muted-foreground block truncate">
+            Value
           </span>
-          <div className="text-xl sm:text-2xl font-black text-sky-400 mt-0.5">
+          <div className="text-xs sm:text-2xl font-black text-sky-500 truncate">
             {formatCurrency(filteredMetrics.totalRevenue)}
           </div>
         </div>
 
-        <div className="rounded-2xl border border-border/80 bg-card p-3 shadow-xs">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">
-            Pending Delivery (বাকি ডেলিভারি)
+        <div className="rounded-xl sm:rounded-2xl border border-border/80 bg-card px-2 py-2 sm:p-3 shadow-xs text-center sm:text-left">
+          <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wide text-muted-foreground block truncate">
+            Pending
           </span>
-          <div className="text-xl sm:text-2xl font-black text-amber-400 mt-0.5">
+          <div className="text-sm sm:text-2xl font-black text-amber-500">
             {filteredMetrics.pendingCount}
           </div>
         </div>
 
-        <div className="rounded-2xl border border-border/80 bg-card p-3 shadow-xs">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">
-            Jars on Route (মোট জার)
+        <div className="rounded-xl sm:rounded-2xl border border-border/80 bg-card px-2 py-2 sm:p-3 shadow-xs text-center sm:text-left">
+          <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wide text-muted-foreground block truncate">
+            Jars
           </span>
-          <div className="text-xl sm:text-2xl font-black text-cyan-400 mt-0.5">
-            {filteredMetrics.totalJars} pcs
+          <div className="text-sm sm:text-2xl font-black text-cyan-500">
+            {filteredMetrics.totalJars}
           </div>
         </div>
       </div>
@@ -1321,6 +1332,9 @@ export default function OrdersPage() {
         />
       )}
 
+      {/* Full Filter Toolbar & All Orders List (shown in All Orders tab to avoid double scrolling on mobile) */}
+      {viewMode === "list" && (
+      <>
       {/* Orders Filter Toolbar */}
       <div className="rounded-2xl border border-border bg-card p-3 sm:p-4 shadow-sm space-y-3">
         {/* Row 1: Search & Driver Filter */}
@@ -1875,6 +1889,8 @@ export default function OrdersPage() {
             </CardContent>
           </Card>
         </>
+      )}
+      </>
       )}
 
       {/* Rapid POS-Style Order Creator Modal */}
