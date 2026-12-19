@@ -10,6 +10,7 @@ import { getBusinessSettings } from "@/modules/settings/business-settings.servic
 import { createClient } from "@/lib/supabase/client";
 import { useToast } from "@/components/ui/Toast";
 import { signOutAndReplaceLogin } from "@/lib/auth/logout";
+import { lockBodyScroll, unlockBodyScroll } from "@/lib/scroll-lock";
 
 interface MobileNavProps {
   isOpen: boolean;
@@ -87,13 +88,10 @@ export function MobileNav({ isOpen, onClose }: MobileNavProps) {
 
   // Lock background scroll when open
   React.useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "unset";
-    }
+    if (!isOpen) return;
+    lockBodyScroll();
     return () => {
-      document.body.style.overflow = "unset";
+      unlockBodyScroll();
     };
   }, [isOpen]);
 

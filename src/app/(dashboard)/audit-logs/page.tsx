@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { Pagination } from "@/components/ui/Pagination";
 import { useToast } from "@/components/ui/Toast";
 import { getAuditTrail } from "@/modules/audit/audit.service";
 import {
@@ -180,6 +181,19 @@ export default function AuditLogsPage() {
       return true;
     });
   }, [events, searchQuery, moduleFilter, actionFilter, dateFilter]);
+
+  const [currentPage, setCurrentPage] = React.useState(1);
+  const PAGE_SIZE = 20;
+
+  React.useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, moduleFilter, actionFilter, dateFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredEvents.length / PAGE_SIZE));
+  const paginatedEvents = React.useMemo(
+    () => filteredEvents.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
+    [filteredEvents, currentPage]
+  );
 
   const handleExportCsv = () => {
     if (filteredEvents.length === 0) {
@@ -389,7 +403,7 @@ export default function AuditLogsPage() {
         </div>
       ) : (
         <div className="space-y-2.5">
-          {filteredEvents.map((ev) => {
+          {paginatedEvents.map((ev) => {
             const st = ACTION_STYLE[ev.action] || ACTION_STYLE.UPDATE;
             const Icon = st.icon;
             const isExpanded = expandedId === ev.id;
@@ -512,6 +526,17 @@ export default function AuditLogsPage() {
               </div>
             );
           })}
+          {filteredEvents.length > PAGE_SIZE && (
+            <div className="pt-2">
+              <Pagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                totalItems={filteredEvents.length}
+                pageSize={PAGE_SIZE}
+                onPageChange={setCurrentPage}
+              />
+            </div>
+          )}
         </div>
       )}
     </div>

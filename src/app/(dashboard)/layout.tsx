@@ -6,6 +6,7 @@ import { Topbar } from "@/components/layout/Topbar";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { MoreSheet } from "@/components/layout/MoreSheet";
 import { AppSessionProvider } from "@/components/providers/AppSessionProvider";
+import { NavigationRecovery } from "@/components/providers/NavigationRecovery";
 
 export default function DashboardLayout({
   children,
@@ -29,6 +30,7 @@ export default function DashboardLayout({
 
   return (
     <AppSessionProvider>
+      <NavigationRecovery />
       <div className="flex h-screen w-full overflow-hidden bg-background">
         {/* Desktop Sidebar */}
         <div className="hidden md:flex shrink-0">

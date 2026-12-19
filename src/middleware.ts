@@ -35,6 +35,8 @@ const OWNER_ONLY_ROUTES = [
   "/dashboard/expenses",
   "/products",
   "/dashboard/products",
+  "/audit-logs",
+  "/dashboard/audit-logs",
 ];
 
 interface SupabaseJwtPayload {

@@ -25,6 +25,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { Pagination } from "@/components/ui/Pagination";
 import { useToast } from "@/components/ui/Toast";
 import {
   getPurchases,
@@ -690,6 +691,13 @@ export default function PurchasesPage() {
   };
 
   // Filtered Purchases
+  const [currentPage, setCurrentPage] = React.useState(1);
+  const PAGE_SIZE = 10;
+
+  React.useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, statusFilter]);
+
   const filteredPurchases = React.useMemo(() => {
     return purchases.filter((p) => {
       const q = searchQuery.toLowerCase().trim();
@@ -908,7 +916,7 @@ export default function PurchasesPage() {
             <>
               {/* Mobile View: Vibrant Color-Coded Purchase Order Cards */}
               <div className="md:hidden space-y-2.5 p-2.5">
-                {filteredPurchases.map((p) => {
+                {filteredPurchases.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE).map((p) => {
                   const isReceived = p.status === "RECEIVED";
                   const isPartial = p.status === "PARTIALLY_RECEIVED";
                   return (
@@ -1042,7 +1050,7 @@ export default function PurchasesPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
-                  {filteredPurchases.map((p) => (
+                  {filteredPurchases.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE).map((p) => (
                     <tr key={p.id} className="hover:bg-muted/20 transition-colors">
                       <td className="py-3 px-4 whitespace-nowrap">
                         <span className="font-mono font-bold text-foreground block">
@@ -1182,6 +1190,17 @@ export default function PurchasesPage() {
                 </tbody>
               </table>
             </div>
+              {filteredPurchases.length > PAGE_SIZE && (
+                <div className="px-4 py-2 border-t border-border/60">
+                  <Pagination
+                    currentPage={currentPage}
+                    totalPages={Math.max(1, Math.ceil(filteredPurchases.length / PAGE_SIZE))}
+                    totalItems={filteredPurchases.length}
+                    pageSize={PAGE_SIZE}
+                    onPageChange={setCurrentPage}
+                  />
+                </div>
+              )}
             </>
           )}
         </CardContent>

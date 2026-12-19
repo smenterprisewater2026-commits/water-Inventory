@@ -15,6 +15,8 @@ export interface FilterSheetProps {
   className?: string;
 }
 
+import { lockBodyScroll, unlockBodyScroll } from "@/lib/scroll-lock";
+
 export function FilterSheet({
   title = "Filter Records",
   activeCount = 0,
@@ -27,13 +29,10 @@ export function FilterSheet({
 
   // Lock background scroll when open on mobile
   React.useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "unset";
-    }
+    if (!isOpen) return;
+    lockBodyScroll();
     return () => {
-      document.body.style.overflow = "unset";
+      unlockBodyScroll();
     };
   }, [isOpen]);
 

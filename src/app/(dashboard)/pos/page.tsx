@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
+import { useIdempotentSubmit } from "@/lib/idempotency";
 import { PosCartItem, PosSaleRecord } from "@/modules/pos/pos.schema";
 import { completePosSale } from "@/modules/pos/pos.service";
 import { getProducts } from "@/modules/products/product.service";
@@ -70,6 +71,7 @@ function getInitialPosData() {
 
 export default function PosPage() {
   const { addToast } = useToast();
+  const posIdempotency = useIdempotentSubmit("pos");
   const initialData = React.useMemo(() => getInitialPosData(), []);
 
   const [catalogItems, setCatalogItems] = React.useState<SellableItem[]>(() => initialData.catalogItems || []);
@@ -341,6 +343,7 @@ export default function PosPage() {
     const change = Math.max(0, tendered - finalTotal);
     const totalDiscount = Math.round((discountAmount + contractSavings) * 100) / 100;
 
+    if (!posIdempotency.tryAcquire()) return;
     setIsSubmittingSale(true);
     try {
       const res = await completePosSale({
@@ -354,9 +357,11 @@ export default function PosPage() {
         payment_method: paymentMode,
         tendered_amount: tendered,
         change_returned: change,
+        idempotency_key: posIdempotency.getKey(),
       });
 
       if (res.success && res.data) {
+        posIdempotency.resetKey();
         setLastReceipt(res.data);
         addToast({
           type: "success",
@@ -375,6 +380,7 @@ export default function PosPage() {
       }
     } finally {
       setIsSubmittingSale(false);
+      posIdempotency.release();
     }
   };
 

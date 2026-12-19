@@ -23,6 +23,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
+import { Pagination } from "@/components/ui/Pagination";
 import { useToast } from "@/components/ui/Toast";
 import {
   getUnifiedFinancialSpendingReport,
@@ -248,6 +249,13 @@ export default function UnifiedExpensesFinancialPage() {
   };
 
   // Filtered Transactions List
+  const [currentPage, setCurrentPage] = React.useState(1);
+  const PAGE_SIZE = 15;
+
+  React.useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, selectedCategory]);
+
   const filteredTransactions = (spendingData?.items || []).filter((tx) => {
     const q = searchQuery.toLowerCase().trim();
     if (q) {
@@ -527,7 +535,7 @@ export default function UnifiedExpensesFinancialPage() {
           </div>
         ) : (
           <div className="space-y-2.5">
-            {filteredTransactions.map((tx) => {
+            {filteredTransactions.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE).map((tx) => {
               const isPurchase = tx.sourceType === "PURCHASE";
               const isSalary = tx.sourceType === "SALARY";
               const isFuel = tx.category === "FUEL";
@@ -637,6 +645,17 @@ export default function UnifiedExpensesFinancialPage() {
                 </div>
               );
             })}
+            {filteredTransactions.length > PAGE_SIZE && (
+              <div className="pt-2">
+                <Pagination
+                  currentPage={currentPage}
+                  totalPages={Math.max(1, Math.ceil(filteredTransactions.length / PAGE_SIZE))}
+                  totalItems={filteredTransactions.length}
+                  pageSize={PAGE_SIZE}
+                  onPageChange={setCurrentPage}
+                />
+              </div>
+            )}
           </div>
         )}
       </div>

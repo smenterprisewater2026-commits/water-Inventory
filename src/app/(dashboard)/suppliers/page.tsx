@@ -22,6 +22,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { Pagination } from "@/components/ui/Pagination";
 import { useToast } from "@/components/ui/Toast";
 import { getSuppliers, createSupplier, updateSupplier } from "@/modules/suppliers/supplier.service";
 import {
@@ -326,6 +327,13 @@ export default function SuppliersPage() {
     }
   };
 
+  const [currentPage, setCurrentPage] = React.useState(1);
+  const PAGE_SIZE = 12;
+
+  React.useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery]);
+
   const filtered = suppliers.filter((s) => {
     if (!searchQuery) return true;
     const q = searchQuery.toLowerCase();
@@ -490,8 +498,9 @@ export default function SuppliersPage() {
           }}
         />
       ) : (
+        <>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-          {filtered.map((s) => {
+          {filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE).map((s) => {
             const hasDue = Number(s.current_payable || 0) > 0;
             return (
             <div
@@ -645,6 +654,16 @@ export default function SuppliersPage() {
             );
           })}
         </div>
+        {filtered.length > PAGE_SIZE && (
+          <Pagination
+            currentPage={currentPage}
+            totalPages={Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))}
+            totalItems={filtered.length}
+            pageSize={PAGE_SIZE}
+            onPageChange={setCurrentPage}
+          />
+        )}
+        </>
       )}
 
       {/* Add Supplier Modal */}

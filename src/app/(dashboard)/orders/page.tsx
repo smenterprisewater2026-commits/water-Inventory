@@ -38,6 +38,7 @@ import { OrderBookingCalendar } from "@/components/orders/OrderBookingCalendar";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { useToast } from "@/components/ui/Toast";
+import { useIdempotentSubmit } from "@/lib/idempotency";
 import {
   getOrders,
   createOrder,
@@ -101,6 +102,7 @@ function getInitialOrdersData() {
 
 export default function OrdersPage() {
   const { addToast } = useToast();
+  const orderIdempotency = useIdempotentSubmit("ord");
 
   const initialData = React.useMemo(() => getInitialOrdersData(), []);
 
@@ -786,6 +788,7 @@ export default function OrdersPage() {
       productSet.add(row.product_id);
     }
 
+    if (!orderIdempotency.tryAcquire()) return;
     setIsSubmitting(true);
     try {
       const cust = customers.find((c) => c.id === selectedCustomerId);
@@ -816,6 +819,7 @@ export default function OrdersPage() {
           : (deliveryAddress.trim() || cust?.address || "Customer Address"),
         notes: (isSelfPickup ? "[SELF-PICKUP] " : "") + (orderNotes.trim() || ""),
         price_override_reason: null,
+        idempotency_key: orderIdempotency.getKey(),
         items: payloadItems,
       };
 
@@ -857,6 +861,8 @@ export default function OrdersPage() {
 
       setIsCreateModalOpen(false);
       setIsSubmitting(false);
+      orderIdempotency.resetKey();
+      orderIdempotency.release();
 
       addToast({
         type: "success",
@@ -882,6 +888,7 @@ export default function OrdersPage() {
         message: msg,
       });
       setIsSubmitting(false);
+      orderIdempotency.release();
     }
   };
 

@@ -19,8 +19,15 @@ export function createClient() {
     {
       global: {
         fetch: (input: RequestInfo | URL, init?: RequestInit) => {
+          const urlStr = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+          // Never aggressively abort auth token refresh calls on slow mobile networks;
+          // aborting mid-refresh can leave Supabase's internal session lock stalled.
+          if (urlStr.includes("/auth/v1/")) {
+            return fetch(input, init);
+          }
+
           const controller = new AbortController();
-          const timeoutId = window.setTimeout(() => controller.abort(), 12_000);
+          const timeoutId = window.setTimeout(() => controller.abort(), 25_000);
           const onCallerAbort = () => controller.abort();
 
           init?.signal?.addEventListener("abort", onCallerAbort, { once: true });

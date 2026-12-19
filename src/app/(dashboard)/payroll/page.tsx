@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
+import { useIdempotentSubmit } from "@/lib/idempotency";
 import {
   getStaffSalarySummaries,
   getSalaryPaymentHistory,
@@ -46,6 +47,7 @@ export default function StaffSalaryPage() {
   }, [router]);
 
   const { addToast } = useToast();
+  const salaryIdempotency = useIdempotentSubmit("sal");
   const [activeTab, setActiveTab] = React.useState<ActiveTab>("PAYROLL");
   const [loading, setLoading] = React.useState(true);
   const [refreshing, setRefreshing] = React.useState(false);
@@ -206,6 +208,7 @@ export default function StaffSalaryPage() {
       return;
     }
 
+    if (!salaryIdempotency.tryAcquire()) return;
     setIsDisbursing(true);
     try {
       const input: RecordSalaryPaymentInput = {
@@ -218,10 +221,12 @@ export default function StaffSalaryPage() {
         payment_method: paymentMethod,
         payment_date: new Date().toISOString().split("T")[0],
         notes: salaryNotes || `Salary disbursement for ${periodMonth}`,
+        idempotency_key: salaryIdempotency.getKey(),
       };
 
       const res = await recordSalaryPayment(input);
       if (res.success && res.data) {
+        salaryIdempotency.resetKey();
         addToast({
           type: "success",
           title: "Salary Disbursed Successfully",
@@ -237,6 +242,7 @@ export default function StaffSalaryPage() {
       setSalaryModalError(err instanceof Error ? err.message : "An unexpected error occurred.");
     } finally {
       setIsDisbursing(false);
+      salaryIdempotency.release();
     }
   };
 

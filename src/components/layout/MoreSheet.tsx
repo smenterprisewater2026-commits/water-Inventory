@@ -23,6 +23,7 @@ import { useAppSession } from "@/components/providers/AppSessionProvider";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { ResetDatabaseButton } from "@/components/layout/ResetDatabaseButton";
 import { signOutAndReplaceLogin } from "@/lib/auth/logout";
+import { lockBodyScroll, unlockBodyScroll } from "@/lib/scroll-lock";
 
 interface MoreSheetProps {
   isOpen: boolean;
@@ -155,13 +156,10 @@ export function MoreSheet({ isOpen, onClose }: MoreSheetProps) {
 
   // Lock background scroll when sheet is open
   React.useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "unset";
-    }
+    if (!isOpen) return;
+    lockBodyScroll();
     return () => {
-      document.body.style.overflow = "unset";
+      unlockBodyScroll();
     };
   }, [isOpen]);
 
