@@ -198,16 +198,28 @@
     }
   }
 
-  /* Crisp white light-mode select/textarea styling matching Orders theme */
+  /* Crisp high-contrast white form controls popping off tinted Sky-Blue form canvas */
   :root:not(.dark) select,
   :root:not(.dark) textarea {
     background-color: #ffffff;
-    border-color: hsl(214 32% 84%);
+    border-width: 2px;
+    border-color: hsl(199 89% 74%);
+    color: hsl(222 47% 11%);
+    font-weight: 700;
+    border-radius: 0.75rem;
+    box-shadow: 0 1px 3px hsl(211 96% 45% / 0.08);
   }
 
   :root:not(.dark) select:focus,
   :root:not(.dark) textarea:focus {
-    border-color: hsl(204 94% 48%);
+    border-color: hsl(217 91% 50%);
     outline: none;
-    box-shadow: 0 0 0 3px hsl(204 94% 48% / 0.16);
+    box-shadow: 0 0 0 4px hsl(199 89% 48% / 0.22);
+  }
+
+  /* Ensure form labels inside dialogs stay high-contrast navy */
+  :root:not(.dark) [role="dialog"] label,
+  :root:not(.dark) form label {
+    color: hsl(221 68% 24%) !important;
+    font-weight: 800;
   }
