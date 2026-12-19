@@ -114,6 +114,7 @@ function getBengaliHint(title: string, description?: string): string {
 
 function getBengaliTitle(type: ToastType, title: string): string {
   if (/[\u0980-\u09FF]/.test(title)) return title;
+  if (type === "success") return `${title} (সফল হয়েছে)`;
   if (type === "warning") return `${title} (সতর্কবার্তা)`;
   return `${title} (সমস্যা হয়েছে)`;
 }
@@ -142,9 +143,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       const rawDesc = description || message;
       const desc = rawDesc ? formatErrorMessage(rawDesc) : undefined;
 
-      // Errors and warnings appear prominently in the center of the screen
-      // with English + Bengali explanation until the user dismisses them.
-      if (type === "error" || type === "warning") {
+      // Show errors, warnings, and success submissions prominently in the center
+      // of the screen with English + Bengali messaging until dismissed.
+      if (type === "error" || type === "warning" || type === "success") {
         setAlertModal({ id, type, title, description: desc });
         return;
       }
@@ -164,9 +165,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const bengaliHint = alertModal
-    ? getBengaliHint(alertModal.title, alertModal.description)
-    : "";
+  const bengaliHint =
+    alertModal && alertModal.type !== "success"
+      ? getBengaliHint(alertModal.title, alertModal.description)
+      : "";
 
   return (
     <ToastContext.Provider value={{ toasts, showToast, addToast, removeToast }}>
@@ -223,18 +225,33 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               onClick={() => setAlertModal(null)}
             />
 
-            <div className="relative z-[201] w-full max-w-md rounded-2xl border-2 border-rose-500/40 bg-card text-card-foreground shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150">
-              {/* Top warning header */}
+            <div
+              className={cn(
+                "relative z-[201] w-full max-w-md rounded-2xl border-2 bg-card text-card-foreground shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150",
+                alertModal.type === "success"
+                  ? "border-emerald-500/40"
+                  : alertModal.type === "warning"
+                  ? "border-amber-500/40"
+                  : "border-rose-500/40"
+              )}
+            >
+              {/* Top header */}
               <div
                 className={cn(
                   "px-5 py-4 flex items-start gap-3 text-white",
-                  alertModal.type === "warning"
+                  alertModal.type === "success"
+                    ? "bg-gradient-to-r from-emerald-600 to-teal-500"
+                    : alertModal.type === "warning"
                     ? "bg-gradient-to-r from-amber-500 to-orange-500"
                     : "bg-gradient-to-r from-rose-600 to-red-500"
                 )}
               >
                 <div className="h-10 w-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-                  <AlertTriangle className="h-6 w-6 text-white" />
+                  {alertModal.type === "success" ? (
+                    <CheckCircle2 className="h-6 w-6 text-white" />
+                  ) : (
+                    <AlertTriangle className="h-6 w-6 text-white" />
+                  )}
                 </div>
                 <div className="flex-1 min-w-0">
                   <h3
@@ -244,23 +261,32 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                     {getBengaliTitle(alertModal.type, alertModal.title)}
                   </h3>
                   <p className="text-[11px] text-white/90 mt-0.5 font-medium">
-                    Action could not be completed • কাজটি সম্পন্ন হয়নি
+                    {alertModal.type === "success"
+                      ? "Completed successfully • কাজটি সফলভাবে সম্পন্ন হয়েছে"
+                      : "Action could not be completed • কাজটি সম্পন্ন হয়নি"}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setAlertModal(null)}
                   className="h-8 w-8 rounded-lg bg-white/15 hover:bg-white/25 flex items-center justify-center text-white shrink-0 cursor-pointer"
-                  aria-label="Close warning"
+                  aria-label="Close message"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
-              {/* Body with English reason + Bengali explanation */}
+              {/* Body with English message + Bengali explanation */}
               <div className="p-5 space-y-3">
                 {alertModal.description && (
-                  <div className="rounded-xl border border-rose-500/20 bg-rose-500/5 p-3.5 text-xs sm:text-sm font-semibold text-foreground leading-relaxed break-words">
+                  <div
+                    className={cn(
+                      "rounded-xl border p-3.5 text-xs sm:text-sm font-semibold text-foreground leading-relaxed break-words",
+                      alertModal.type === "success"
+                        ? "border-emerald-500/25 bg-emerald-500/10"
+                        : "border-rose-500/20 bg-rose-500/5"
+                    )}
+                  >
                     {alertModal.description}
                   </div>
                 )}
@@ -276,12 +302,14 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                   onClick={() => setAlertModal(null)}
                   className={cn(
                     "w-full h-11 rounded-xl font-black text-sm text-white shadow-md active:scale-[0.99] transition-all cursor-pointer",
-                    alertModal.type === "warning"
+                    alertModal.type === "success"
+                      ? "bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-700 hover:to-teal-600"
+                      : alertModal.type === "warning"
                       ? "bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600"
                       : "bg-gradient-to-r from-rose-600 to-red-500 hover:from-rose-700 hover:to-red-600"
                   )}
                 >
-                  OK, Got It (বুঝেছি)
+                  {alertModal.type === "success" ? "Done / OK (ঠিক আছে)" : "OK, Got It (বুঝেছি)"}
                 </button>
               </div>
             </div>
