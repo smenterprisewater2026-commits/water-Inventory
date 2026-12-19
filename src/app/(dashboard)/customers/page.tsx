@@ -7,9 +7,7 @@ import {
   Search,
   Plus,
   Phone,
-  Mail,
   MapPin,
-  AlertCircle,
   Building,
   DollarSign,
   Package,
@@ -1416,82 +1414,41 @@ export default function CustomersPage() {
                   </div>
                 </div>
 
-                <CardContent className="p-4 sm:p-5 space-y-4">
-                  {/* Address, Phone, Email & Delivery Instructions */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                    <div className="rounded-2xl border-2 border-border/80 bg-card p-3.5 text-xs space-y-2 shadow-xs">
-                      <div className="flex items-start gap-2.5">
-                        <div className="h-8 w-8 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0 mt-0.5">
-                          <MapPin className="h-4 w-4" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <span className="font-bold text-foreground text-xs uppercase tracking-wide block">ডেলিভারি ঠিকানা (Delivery Address):</span>
-                          <p className="text-foreground/90 font-medium text-xs mt-0.5 break-words">{selectedCustomer.address}</p>
-                        </div>
-                      </div>
-
-                      {selectedCustomer.delivery_instructions && (
-                        <div className="flex items-start gap-2 pt-2 border-t border-border/60">
-                          <AlertCircle className="h-3.5 w-3.5 text-amber-500 shrink-0 mt-0.5" />
-                          <div className="min-w-0">
-                            <span className="font-bold text-foreground text-[11px]">Instructions:</span>
-                            <p className="text-muted-foreground text-[11px] mt-0.5 break-words">
-                              {selectedCustomer.delivery_instructions}
-                            </p>
-                          </div>
-                        </div>
-                      )}
+                <CardContent className="p-3 sm:p-4 space-y-3">
+                  {/* Compact Single-Card Contact & Limits Strip (no wasted scrolling) */}
+                  <div className="rounded-xl border border-purple-200/80 dark:border-purple-800/50 bg-purple-500/5 p-3 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                    <div className="col-span-2 sm:col-span-1 min-w-0">
+                      <span className="text-[10px] font-bold uppercase text-muted-foreground block">Phone</span>
+                      <a
+                        href={`tel:${selectedCustomer.phone}`}
+                        className="font-black text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 mt-0.5"
+                      >
+                        <Phone className="h-3 w-3 shrink-0" />
+                        {selectedCustomer.phone || "—"}
+                      </a>
                     </div>
-
-                    <div className="rounded-2xl border-2 border-border/80 bg-card p-3.5 text-xs space-y-2.5 shadow-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="text-muted-foreground font-semibold flex items-center gap-1.5">
-                          <div className="h-6 w-6 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                            <Phone className="h-3.5 w-3.5" />
-                          </div>
-                          ফোন নম্বর (Phone):
-                        </span>
-                        <a
-                          href={`tel:${selectedCustomer.phone}`}
-                          className="font-extrabold text-xs sm:text-sm text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1"
-                        >
-                          {selectedCustomer.phone}
-                        </a>
-                      </div>
-
-                      {selectedCustomer.email && (
-                        <div className="flex items-center justify-between">
-                          <span className="text-muted-foreground font-semibold flex items-center gap-1.5">
-                            <Mail className="h-3.5 w-3.5 text-primary" />
-                            Email:
-                          </span>
-                          <a
-                            href={`mailto:${selectedCustomer.email}`}
-                            className="font-medium text-foreground hover:text-primary transition-colors truncate max-w-[180px]"
-                          >
-                            {selectedCustomer.email}
-                          </a>
-                        </div>
-                      )}
-
-                      <div className="flex items-center justify-between pt-1.5 border-t border-border/60">
-                        <span className="text-muted-foreground font-medium">সর্বোচ্চ ধার (Max Udhaari):</span>
-                        <span className="font-extrabold text-foreground">
-                          {formatCurrency(selectedCustomer.credit_limit)}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between">
-                        <span className="text-muted-foreground font-medium">সর্বোচ্চ খালি জার (Max Empties):</span>
-                        <span className="font-extrabold text-foreground">
-                          {selectedCustomer.max_jar_limit} Bottles
-                        </span>
-                      </div>
+                    <div className="col-span-2 sm:col-span-1 min-w-0">
+                      <span className="text-[10px] font-bold uppercase text-muted-foreground block">Address</span>
+                      <p className="font-bold text-foreground truncate mt-0.5">
+                        {selectedCustomer.address || "—"}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold uppercase text-muted-foreground block">Max Due</span>
+                      <span className="font-black text-foreground mt-0.5 block">
+                        {formatCurrency(selectedCustomer.credit_limit)}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold uppercase text-muted-foreground block">Max Jars</span>
+                      <span className="font-black text-foreground mt-0.5 block">
+                        {selectedCustomer.max_jar_limit} Jars
+                      </span>
                     </div>
                   </div>
 
-                  {/* 2 VIBRANT HIGH-IMPACT CARDS (Physical Jars Held & Outstanding Udhaari) */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {/* 2 COMPACT SIDE-BY-SIDE KPI CARDS (Even on Mobile!) */}
+                  <div className="grid grid-cols-2 gap-2.5">
                     {/* 1. Jars Held at Customer House */}
                     <div className="rounded-2xl border-2 border-cyan-400 dark:border-cyan-500/50 bg-gradient-to-br from-cyan-500/15 via-sky-500/10 to-blue-500/15 dark:from-cyan-950/40 dark:via-sky-950/30 dark:to-blue-950/40 p-4 space-y-2 shadow-sm transition-all">
                       <div className="flex items-center justify-between">
@@ -1833,62 +1790,87 @@ export default function CustomersPage() {
                                     })
                                   : o.delivery_date;
 
+                                const dayLabel = o.delivery_date
+                                  ? new Date(`${o.delivery_date}T00:00:00`).toLocaleDateString("en-IN", {
+                                      weekday: "short",
+                                      day: "numeric",
+                                      month: "short",
+                                      year: "numeric",
+                                    })
+                                  : formattedTime;
+
                                 return (
                                   <div
                                     key={o.id}
-                                    className="rounded-2xl border-2 border-border/80 bg-card p-4 shadow-sm hover:border-blue-500/50 transition-all space-y-3"
+                                    className={`rounded-2xl border-2 border-l-4 p-3.5 shadow-sm transition-all space-y-2.5 ${
+                                      isDelivered
+                                        ? "border-emerald-300 dark:border-emerald-700 border-l-emerald-600 bg-gradient-to-br from-emerald-100/95 via-teal-50/90 to-emerald-50 dark:from-emerald-950/60 dark:via-teal-950/40 dark:to-slate-900"
+                                        : isCancelled
+                                        ? "border-rose-300 dark:border-rose-800 border-l-rose-600 bg-gradient-to-br from-rose-100/85 via-pink-50/80 to-rose-50 dark:from-rose-950/50 dark:via-pink-950/30 dark:to-slate-900 opacity-85"
+                                        : "border-amber-300 dark:border-amber-700 border-l-amber-500 bg-gradient-to-br from-amber-100/95 via-yellow-50/90 to-orange-50 dark:from-amber-950/60 dark:via-orange-950/40 dark:to-slate-900"
+                                    }`}
                                   >
-                                    {/* Order Top Bar: Number + Date + Price */}
+                                    {/* Order Top Bar: Day & Date + Price */}
                                     <div className="flex items-start justify-between gap-2">
                                       <div>
-                                        <div className="flex items-center gap-1.5 flex-wrap">
-                                          <span className="font-mono font-bold text-xs bg-muted/60 px-2 py-0.5 rounded-md border border-border text-foreground">
-                                            {o.order_number}
+                                        <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-white/85 dark:bg-slate-900/70 border border-black/10 dark:border-white/10 text-xs font-black text-foreground">
+                                          <Calendar className="h-3.5 w-3.5 text-purple-600" />
+                                          <span>{dayLabel}</span>
+                                        </div>
+                                        <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                                          <span
+                                            className={`px-2 py-0.5 rounded-full text-[10px] font-black text-white ${
+                                              isDelivered
+                                                ? "bg-emerald-600"
+                                                : isCancelled
+                                                ? "bg-rose-600"
+                                                : "bg-amber-500"
+                                            }`}
+                                          >
+                                            {isDelivered
+                                              ? "✓ Done (সম্পন্ন)"
+                                              : isCancelled
+                                              ? "✕ Cancelled"
+                                              : "⏳ Pending (বাকি)"}
                                           </span>
-                                          <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
-                                            <Calendar className="h-3 w-3" />
-                                            {formattedTime}
+                                          <span className="font-mono text-[10px] text-muted-foreground">
+                                            #{o.order_number.slice(-6)}
                                           </span>
                                         </div>
                                       </div>
 
                                       <div className="text-right shrink-0">
-                                        <div className="text-base sm:text-lg font-black text-sky-400">
+                                        <div className="text-lg font-black text-foreground">
                                           {formatCurrency(o.total_amount)}
                                         </div>
-                                        <Badge
-                                          variant="outline"
-                                          className={`text-[10px] font-bold mt-0.5 ${
+                                        <span
+                                          className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-black mt-0.5 ${
                                             o.payment_status === "PAID"
-                                              ? "border-emerald-500/40 text-emerald-400 bg-emerald-500/10"
-                                              : "border-amber-500/40 text-amber-400 bg-amber-500/10"
+                                              ? "bg-emerald-500/20 text-emerald-800 dark:text-emerald-200 border border-emerald-500/40"
+                                              : "bg-rose-500/20 text-rose-800 dark:text-rose-200 border border-rose-500/40"
                                           }`}
                                         >
-                                          {o.payment_status === "PAID" ? "✓ Paid (পরিশোধিত)" : "⚠️ Due (বাকি)"}
-                                        </Badge>
+                                          {o.payment_status === "PAID" ? "✓ Paid (পেয়েছি)" : "Due (বাকি)"}
+                                        </span>
                                       </div>
                                     </div>
 
                                     {/* Products Ordered (High-Visibility Pills) */}
-                                    <div className="rounded-xl bg-muted/30 border border-border/50 p-2.5 space-y-1.5">
-                                      <div className="flex items-center justify-between text-[11px] text-muted-foreground font-semibold">
-                                        <span>Items Ordered ({totalUnits} pcs):</span>
+                                    <div className="rounded-xl bg-white/75 dark:bg-slate-900/60 border border-black/5 dark:border-white/10 p-2 space-y-1">
+                                      <div className="flex items-center justify-between text-[10px] text-muted-foreground font-bold">
+                                        <span>Items ({totalUnits} pcs)</span>
                                         {jarUnits > 0 && (
-                                          <span className="text-cyan-400 font-bold flex items-center gap-1">
+                                          <span className="text-sky-700 dark:text-sky-300 font-black flex items-center gap-1">
                                             <Droplets className="h-3 w-3" /> {jarUnits} Jars
                                           </span>
                                         )}
                                       </div>
-                                      <div className="flex flex-wrap gap-1.5">
+                                      <div className="flex flex-wrap gap-1">
                                         {o.items && o.items.length > 0 ? (
                                           o.items.map((it, idx) => (
                                             <span
                                               key={idx}
-                                              className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-lg border ${
-                                                it.is_reusable_jar
-                                                  ? "bg-blue-500/15 border-blue-500/30 text-blue-300"
-                                                  : "bg-muted/60 border-border text-foreground"
-                                              }`}
+                                              className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-lg bg-background border border-border text-foreground"
                                             >
                                               <span>{it.is_reusable_jar ? "💧" : "📦"}</span>
                                               <span>{it.quantity} × {it.product_name}</span>
