@@ -2067,12 +2067,12 @@ export default function OrdersPage() {
                   </div>
                 </div>
               ) : (
-                /* Customer Picker: Search + Frequent Chips + Dropdown */
-                <div className="space-y-2.5">
+                /* Compact Searchable Customer Picker */
+                <div className="space-y-2">
                   <div className="relative">
                     <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
                     <Input
-                      placeholder="Type customer name, phone, or shop name..."
+                      placeholder="Search customer by name, phone, or shop..."
                       value={customerSearch}
                       onChange={(e) => setCustomerSearch(e.target.value)}
                       error={orderFormErrors.customer ? " " : undefined}
@@ -2080,36 +2080,56 @@ export default function OrdersPage() {
                     />
                   </div>
 
-                  {/* Frequent 1-Tap Customer Chips */}
                   {isSearchingCustomers ? (
-                    <div className="text-[11px] text-muted-foreground py-1">Searching customer directory...</div>
+                    <div className="text-[11px] text-muted-foreground py-2 px-1">Searching customers...</div>
                   ) : filteredCustomers.length > 0 ? (
-                    <div className="space-y-1">
-                      <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">
-                        Tap Customer to Select (১-ট্যাপে নির্বাচন):
-                      </span>
-                      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-                        {filteredCustomers.slice(0, 10).map((c) => (
-                          <button
-                            key={c.id}
-                            type="button"
-                            onClick={() => handleCustomerChange(c.id)}
-                            className="px-3 py-1.5 rounded-xl text-xs font-bold bg-muted/60 hover:bg-sky-500 hover:text-white dark:bg-slate-800 dark:hover:bg-sky-600 text-foreground border border-border transition-all active:scale-95 cursor-pointer text-left shrink-0"
-                          >
-                            <div>{c.contact_name}</div>
-                            <div className="text-[10px] opacity-80 font-normal">
-                              {c.phone} • {((c.total_full_jars_holding || 0) + (c.total_empty_jars_holding || 0))} jars at house {Number(c.current_balance) > 0 ? `• Due ₹${c.current_balance}` : ""}
-                            </div>
-                          </button>
-                        ))}
+                    <div className="rounded-xl border border-border bg-background overflow-hidden shadow-xs">
+                      <div className="max-h-40 overflow-y-auto divide-y divide-border/60">
+                        {filteredCustomers.map((c) => {
+                          const jarsHeld = (c.total_full_jars_holding || 0) + (c.total_empty_jars_holding || 0);
+                          const hasDue = Number(c.current_balance) > 0;
+                          return (
+                            <button
+                              key={c.id}
+                              type="button"
+                              onClick={() => handleCustomerChange(c.id)}
+                              className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left hover:bg-sky-500/10 dark:hover:bg-sky-950/40 transition-colors cursor-pointer"
+                            >
+                              <div className="min-w-0">
+                                <div className="font-bold text-xs text-foreground truncate flex items-center gap-1.5">
+                                  <span>{c.contact_name || c.business_name || "Customer"}</span>
+                                  {c.customer_type === "B2B" && (
+                                    <span className="text-[9px] px-1.5 py-0.2 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-extrabold">
+                                      B2B
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-[10px] text-muted-foreground truncate">
+                                  {c.phone || "No phone"}
+                                  {c.address ? ` • ${c.address}` : ""}
+                                </div>
+                              </div>
+                              <div className="shrink-0 text-right">
+                                <span className="block text-[10px] font-bold text-sky-600 dark:text-sky-400">
+                                  💧 {jarsHeld}
+                                </span>
+                                {hasDue && (
+                                  <span className="block text-[9px] font-bold text-rose-600 dark:text-rose-400">
+                                    Due ₹{c.current_balance}
+                                  </span>
+                                )}
+                              </div>
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   ) : (
-                    <div className="p-3 rounded-xl border border-dashed border-amber-500/40 bg-amber-500/5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                    <div className="p-2.5 rounded-xl border border-dashed border-amber-500/40 bg-amber-500/5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                       <span className="text-muted-foreground">
                         {customerSearch.trim()
                           ? `No customer found matching "${customerSearch.trim()}".`
-                          : "No customers loaded yet."}
+                          : "No customers yet."}
                       </span>
                       <Button
                         type="button"
@@ -2124,31 +2144,10 @@ export default function OrdersPage() {
                         className="h-7 text-xs bg-sky-600 hover:bg-sky-500 text-white font-bold shrink-0"
                       >
                         <Plus className="h-3.5 w-3.5 mr-1" />
-                        {customerSearch.trim()
-                          ? `Add "${customerSearch.trim()}" as New Customer`
-                          : "Add New Customer"}
+                        Add New Customer
                       </Button>
                     </div>
                   )}
-
-                  {/* Dropdown fallback */}
-                  <select
-                    value={selectedCustomerId}
-                    onChange={(e) => handleCustomerChange(e.target.value)}
-                    aria-invalid={Boolean(orderFormErrors.customer)}
-                    className={`w-full rounded-xl border bg-background p-2 text-xs text-foreground font-semibold ${
-                      orderFormErrors.customer
-                        ? "border-red-500 ring-1 ring-red-500/30 bg-red-50/40 dark:bg-red-950/20"
-                        : "border-border"
-                    }`}
-                  >
-                    <option value="">-- Or Choose From Full Customer Directory --</option>
-                    {filteredCustomers.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.contact_name} {c.business_name ? `(${c.business_name})` : ""} — {c.phone} [Holds {((c.total_full_jars_holding || 0) + (c.total_empty_jars_holding || 0))} jars at house]
-                      </option>
-                    ))}
-                  </select>
                 </div>
               )}
 
@@ -2394,114 +2393,97 @@ export default function OrdersPage() {
                   </div>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
                   {filteredCatalogProducts.map((p) => {
                   const qty = getProductQty(p.id);
                   const isSelected = qty > 0;
-                  const specialPrice = customerSpecialPrices[p.id];
-                  const effectivePrice = specialPrice ?? Number(p.default_sale_price);
+
+                  // Colorful category theme per SKU tile
+                  const catTheme = p.is_reusable_jar || p.category === "REFILLABLE_WATER"
+                    ? {
+                        idle: "from-sky-50 to-cyan-50/80 dark:from-sky-950/40 dark:to-cyan-950/30 border-sky-200 dark:border-sky-800/70 hover:border-sky-400",
+                        active: "from-sky-500/20 to-cyan-500/20 dark:from-sky-900/60 dark:to-cyan-900/50 border-sky-500 ring-2 ring-sky-500/25",
+                        badge: "bg-sky-600",
+                      }
+                    : p.category === "PACKAGED_WATER"
+                    ? {
+                        idle: "from-emerald-50 to-teal-50/80 dark:from-emerald-950/40 dark:to-teal-950/30 border-emerald-200 dark:border-emerald-800/70 hover:border-emerald-400",
+                        active: "from-emerald-500/20 to-teal-500/20 dark:from-emerald-900/60 dark:to-teal-900/50 border-emerald-500 ring-2 ring-emerald-500/25",
+                        badge: "bg-emerald-600",
+                      }
+                    : p.category === "BEVERAGE"
+                    ? {
+                        idle: "from-violet-50 to-fuchsia-50/80 dark:from-violet-950/40 dark:to-fuchsia-950/30 border-violet-200 dark:border-violet-800/70 hover:border-violet-400",
+                        active: "from-violet-500/20 to-fuchsia-500/20 dark:from-violet-900/60 dark:to-fuchsia-900/50 border-violet-500 ring-2 ring-violet-500/25",
+                        badge: "bg-violet-600",
+                      }
+                    : {
+                        idle: "from-amber-50 to-orange-50/80 dark:from-amber-950/40 dark:to-orange-950/30 border-amber-200 dark:border-amber-800/70 hover:border-amber-400",
+                        active: "from-amber-500/20 to-orange-500/20 dark:from-amber-900/60 dark:to-orange-900/50 border-amber-500 ring-2 ring-amber-500/25",
+                        badge: "bg-amber-600",
+                      };
 
                   return (
                     <div
                       key={p.id}
-                      className={`p-3.5 rounded-2xl border-2 transition-all flex flex-col justify-between ${
-                        isSelected
-                          ? "bg-sky-500/10 dark:bg-sky-950/30 border-sky-500 shadow-md ring-2 ring-sky-500/20"
-                          : "bg-muted/30 dark:bg-slate-900 border-border hover:border-sky-300 dark:hover:border-slate-700"
+                      onClick={() => {
+                        if (!isSelected) addProductQtyDelta(p, 1);
+                      }}
+                      className={`relative aspect-square p-2.5 rounded-2xl border-2 bg-gradient-to-br transition-all flex flex-col justify-between select-none ${
+                        isSelected ? `${catTheme.active} shadow-md` : `${catTheme.idle} cursor-pointer active:scale-95`
                       }`}
                     >
-                      <div>
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="text-2xl">{getProductEmoji(p)}</span>
-                            <div>
-                              <div className="font-black text-xs sm:text-sm text-foreground line-clamp-1">{p.name}</div>
-                              <div className="text-[10px] font-mono text-muted-foreground">{p.sku}</div>
-                            </div>
-                          </div>
-                          {p.is_reusable_jar && (
-                            <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-sky-500/20 text-sky-700 dark:text-sky-300 border border-sky-500/30 shrink-0">
-                              20L Jar
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="mt-2 flex items-baseline gap-1.5">
-                          <span className="text-lg font-black text-foreground">₹{effectivePrice}</span>
-                          <span className="text-[10px] text-muted-foreground">/ unit</span>
-                          {specialPrice !== undefined && (
-                            <span className="text-[9px] font-extrabold text-emerald-600 dark:text-emerald-400">
-                              ★ Contract Rate
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Stepper or Add Button */}
-                      <div className="mt-3 pt-2 border-t border-border/60">
+                      {/* Top row: emoji + qty badge */}
+                      <div className="flex items-start justify-between gap-1">
+                        <span className="text-2xl leading-none">{getProductEmoji(p)}</span>
                         {isSelected ? (
-                          <div className="space-y-1.5">
-                            <div className="flex items-center justify-between bg-card dark:bg-slate-950 border border-border rounded-xl p-1">
-                              <button
-                                type="button"
-                                onClick={() => addProductQtyDelta(p, -1)}
-                                className="h-8 w-8 rounded-lg bg-muted hover:bg-muted/80 text-foreground flex items-center justify-center font-black active:scale-95 cursor-pointer"
-                              >
-                                <Minus className="h-4 w-4" />
-                              </button>
-                              <div className="text-center font-black text-sm text-foreground">
-                                {qty} <span className="text-[10px] font-normal text-muted-foreground">units</span>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => addProductQtyDelta(p, 1)}
-                                className="h-8 w-8 rounded-lg bg-sky-500 hover:bg-sky-600 text-white flex items-center justify-center font-black shadow-xs active:scale-95 cursor-pointer"
-                              >
-                                <Plus className="h-4 w-4" />
-                              </button>
-                            </div>
-
-                            {/* Fast Presets on Card */}
-                            <div className="flex items-center gap-1 justify-center flex-wrap">
-                              {[1, 2, 5, 10, 15, 20].map((delta) => (
-                                <button
-                                  key={delta}
-                                  type="button"
-                                  onClick={() => addProductQtyDelta(p, delta)}
-                                  className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-muted hover:bg-sky-500 hover:text-white text-muted-foreground transition-all cursor-pointer active:scale-95"
-                                >
-                                  +{delta}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
+                          <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black text-white shadow-xs ${catTheme.badge}`}>
+                            {qty}×
+                          </span>
                         ) : (
-                          <div className="space-y-1.5">
-                            <button
-                              type="button"
-                              onClick={() => addProductQtyDelta(p, 1)}
-                              className="w-full py-2 px-3 rounded-xl text-xs font-bold bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition-all cursor-pointer"
-                            >
-                              <Plus className="h-4 w-4" />
-                              <span>+ Add to Order</span>
-                            </button>
-
-                            {/* Direct Set Presets */}
-                            <div className="flex items-center gap-1 justify-center flex-wrap">
-                              {[1, 5, 10, 20].map((val) => (
-                                <button
-                                  key={val}
-                                  type="button"
-                                  onClick={() => updateProductQty(p, val)}
-                                  className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-muted/80 hover:bg-sky-500 hover:text-white text-muted-foreground transition-all cursor-pointer active:scale-95"
-                                >
-                                  {val}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
+                          <span className="h-5 w-5 rounded-full bg-background/80 border border-border/70 flex items-center justify-center text-muted-foreground">
+                            <Plus className="h-3 w-3" />
+                          </span>
                         )}
                       </div>
+
+                      {/* Middle: SKU Name & Code (NO price on tile) */}
+                      <div className="my-auto py-1">
+                        <div className="font-black text-xs leading-tight text-foreground line-clamp-2">
+                          {p.name}
+                        </div>
+                        <div className="text-[9px] font-mono text-muted-foreground truncate mt-0.5">
+                          {p.sku}
+                        </div>
+                      </div>
+
+                      {/* Bottom: compact stepper if selected, else Tap to Add hint */}
+                      {isSelected ? (
+                        <div
+                          className="flex items-center justify-between bg-background/95 border border-border rounded-lg p-0.5"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => addProductQtyDelta(p, -1)}
+                            className="h-6 w-6 rounded bg-muted hover:bg-muted/80 text-foreground flex items-center justify-center font-black cursor-pointer active:scale-95"
+                          >
+                            <Minus className="h-3 w-3" />
+                          </button>
+                          <span className="font-black text-xs text-foreground">{qty}</span>
+                          <button
+                            type="button"
+                            onClick={() => addProductQtyDelta(p, 1)}
+                            className={`h-6 w-6 rounded text-white flex items-center justify-center font-black cursor-pointer active:scale-95 ${catTheme.badge}`}
+                          >
+                            <Plus className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="text-[10px] font-extrabold text-center py-1 rounded-lg bg-background/70 text-foreground/80 border border-border/50">
+                          Tap to add
+                        </div>
+                      )}
                     </div>
                   );
                 })}
