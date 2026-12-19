@@ -34,6 +34,7 @@ import { Input } from "@/components/ui/Input";
 import { Dialog } from "@/components/ui/Dialog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { LoadingState } from "@/components/ui/LoadingState";
+import { OrderBookingCalendar } from "@/components/orders/OrderBookingCalendar";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { useToast } from "@/components/ui/Toast";
@@ -121,6 +122,10 @@ export default function OrdersPage() {
   const [customDateTo, setCustomDateTo] = React.useState<string>("");
   const [paymentFilter, setPaymentFilter] = React.useState<"ALL" | "PAID" | "DUE">("ALL");
   const [staffFilter, setStaffFilter] = React.useState<string>("ALL");
+  const [viewMode, setViewMode] = React.useState<"calendar" | "list">("calendar");
+  const [selectedCalendarDate, setSelectedCalendarDate] = React.useState<string>(
+    () => new Date().toISOString().split("T")[0]
+  );
 
   // Create Order Modal State
   const [isCreateModalOpen, setIsCreateModalOpen] = React.useState(false);
@@ -343,11 +348,15 @@ export default function OrdersPage() {
   };
 
   // Open Create Order Modal with initial product row
-  const openCreateModal = () => {
+  const openCreateModal = (presetDate?: string) => {
     setSelectedCustomerId("");
     setAssignedStaffId("");
     setIsSelfPickup(false);
-    setDeliveryDate(new Date().toISOString().split("T")[0]);
+    setDeliveryDate(
+      typeof presetDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(presetDate)
+        ? presetDate
+        : new Date().toISOString().split("T")[0]
+    );
     setDeliveryAddress("");
     setOrderNotes("");
     setCustomerSearch("");
@@ -1221,7 +1230,34 @@ export default function OrdersPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="inline-flex items-center rounded-xl border border-border bg-muted/50 p-1">
+            <button
+              type="button"
+              onClick={() => setViewMode("calendar")}
+              className={`px-3 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                viewMode === "calendar"
+                  ? "bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <CalendarDays className="h-3.5 w-3.5" />
+              Calendar
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("list")}
+              className={`px-3 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                viewMode === "list"
+                  ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Receipt className="h-3.5 w-3.5" />
+              All Orders
+            </button>
+          </div>
+
           <Button
             variant="outline"
             size="sm"
@@ -1235,7 +1271,7 @@ export default function OrdersPage() {
 
           <Button
             size="sm"
-            onClick={openCreateModal}
+            onClick={() => openCreateModal()}
             className="gap-2 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white font-bold shadow-sm shadow-sky-500/25 active:scale-95 transition-all"
           >
             <Plus className="h-4 w-4" />
@@ -1282,6 +1318,19 @@ export default function OrdersPage() {
           </div>
         </div>
       </div>
+
+      {/* Interactive Date-Wise Booking Calendar */}
+      {viewMode === "calendar" && (
+        <OrderBookingCalendar
+          orders={orders}
+          selectedDate={selectedCalendarDate}
+          onSelectDate={(dateStr) => setSelectedCalendarDate(dateStr)}
+          onBookForDate={(dateStr) => openCreateModal(dateStr)}
+          onDeliverOrder={(order) => openDeliverModal(order)}
+          onAssignOrder={(order) => openReassignModal(order)}
+          onCancelOrder={(order) => setOrderToCancel(order)}
+        />
+      )}
 
       {/* Orders Filter Toolbar */}
       <div className="rounded-2xl border border-border bg-card p-3 sm:p-4 shadow-sm space-y-3">
