@@ -698,216 +698,198 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Live Orders & Deliveries with Interactive Filters */}
-        <div className="rounded-2xl border border-sky-500/30 bg-card p-3.5 shadow-sm space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-500 animate-ping" />
-              <span className="text-xs font-black text-foreground uppercase tracking-wider flex items-center gap-1.5">
-                <Truck className="h-4 w-4 text-sky-500" />
-                Live Orders & Deliveries (অর্ডার ও ডেলিভারি)
-              </span>
+        {/* Simple, Colorful, Easy-to-Read Orders Card (Mobile-First) */}
+        <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
+          {/* Vibrant Header */}
+          <div className="bg-gradient-to-r from-sky-600 via-blue-600 to-indigo-600 text-white px-4 py-3 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="h-8 w-8 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+                <Truck className="h-4 w-4 text-white" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-sm font-black leading-tight truncate">
+                  Orders (অর্ডার)
+                </h2>
+                <p className="text-[10px] text-sky-100 font-medium">
+                  {filteredDashboardOrders.length} shown • {ordersList.length} total
+                </p>
+              </div>
             </div>
             <Link
               href="/orders"
-              className="text-[11px] font-bold text-sky-600 dark:text-sky-400 hover:underline inline-flex items-center gap-0.5"
+              className="px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs font-bold shrink-0"
             >
-              All Orders ({ordersList.length}) ›
+              See All ›
             </Link>
           </div>
 
-          {/* Search Bar */}
-          <div className="relative">
-            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-            <Input
-              type="text"
-              placeholder="Search order #, customer, phone, address..."
-              value={orderSearchQuery}
-              onChange={(e) => setOrderSearchQuery(e.target.value)}
-              className="pl-8 h-8 text-xs bg-muted/40 border-border rounded-xl"
-            />
-          </div>
-
-          {/* Date Filter Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
-            {[
-              { id: "ALL", label: "All (সব)" },
-              { id: "TODAY", label: "Today (আজ)" },
-              { id: "YESTERDAY", label: "Yesterday (গতকাল)" },
-              { id: "THIS_WEEK", label: "This Week (সপ্তাহ)" },
-              { id: "THIS_MONTH", label: "This Month (মাস)" },
-            ].map((d) => (
+          <div className="p-3 space-y-3">
+            {/* Simple 3-Button Filter Switcher (easy for everyone) */}
+            <div className="grid grid-cols-3 gap-1.5 bg-muted/60 p-1 rounded-xl">
               <button
-                key={d.id}
                 type="button"
-                onClick={() => setOrderDatePreset(d.id as "ALL" | "TODAY" | "YESTERDAY" | "THIS_WEEK" | "THIS_MONTH")}
-                className={`text-[10px] font-bold px-2.5 py-1 rounded-lg shrink-0 transition-all cursor-pointer ${
-                  orderDatePreset === d.id
-                    ? "bg-sky-600 text-white shadow-xs"
-                    : "bg-muted/60 text-muted-foreground hover:bg-muted"
+                onClick={() => {
+                  setOrderStatusFilter("ALL");
+                  setOrderDatePreset("ALL");
+                  setOrderPaymentFilter("ALL");
+                }}
+                className={`py-2 px-1 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
+                  orderStatusFilter === "ALL"
+                    ? "bg-indigo-600 text-white shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                {d.label}
+                All (সব)
               </button>
-            ))}
-          </div>
-
-          {/* Status Filter Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
-            {[
-              { id: "ALL", label: "All Status" },
-              { id: "PENDING", label: "Pending (বাকি)" },
-              { id: "ASSIGNED", label: "With Driver (গাড়িতে)" },
-              { id: "DELIVERED", label: "Delivered (সম্পন্ন)" },
-            ].map((s) => (
               <button
-                key={s.id}
                 type="button"
-                onClick={() => setOrderStatusFilter(s.id as "ALL" | "PENDING" | "ASSIGNED" | "DELIVERED")}
-                className={`text-[10px] font-bold px-2.5 py-1 rounded-lg shrink-0 transition-all cursor-pointer ${
-                  orderStatusFilter === s.id
+                onClick={() => {
+                  setOrderStatusFilter("PENDING");
+                  setOrderDatePreset("ALL");
+                  setOrderPaymentFilter("ALL");
+                }}
+                className={`py-2 px-1 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
+                  orderStatusFilter === "PENDING"
+                    ? "bg-amber-500 text-white shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Pending (বাকি)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setOrderStatusFilter("DELIVERED");
+                  setOrderDatePreset("ALL");
+                  setOrderPaymentFilter("ALL");
+                }}
+                className={`py-2 px-1 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
+                  orderStatusFilter === "DELIVERED"
                     ? "bg-emerald-600 text-white shadow-xs"
-                    : "bg-muted/60 text-muted-foreground hover:bg-muted"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                {s.label}
+                Done (সম্পন্ন)
               </button>
-            ))}
-          </div>
-
-          {/* Payment Filter Pills */}
-          <div className="flex items-center justify-between gap-1.5 pt-0.5 border-t border-border/40">
-            <div className="flex items-center gap-1">
-              {[
-                { id: "ALL", label: "All Payments" },
-                { id: "PAID", label: "Paid (পরিশোধ)" },
-                { id: "DUE", label: "Due (বাকি)" },
-              ].map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setOrderPaymentFilter(p.id as "ALL" | "PAID" | "DUE")}
-                  className={`text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0 transition-all cursor-pointer ${
-                    orderPaymentFilter === p.id
-                      ? "bg-amber-600 text-white shadow-xs"
-                      : "bg-muted/40 text-muted-foreground hover:bg-muted"
-                  }`}
-                >
-                  {p.label}
-                </button>
-              ))}
             </div>
-            <span className="text-[10px] font-semibold text-muted-foreground">
-              {filteredDashboardOrders.length} order(s)
-            </span>
-          </div>
 
-          {/* Order Cards List */}
-          <div className="space-y-2 pt-1">
-            {ordersLoading ? (
-              <div className="py-6 text-center text-xs text-muted-foreground animate-pulse">
-                Loading orders...
-              </div>
-            ) : filteredDashboardOrders.length === 0 ? (
-              <div className="py-6 text-center text-xs text-muted-foreground">
-                <Truck className="h-6 w-6 text-muted-foreground/30 mx-auto mb-1.5" />
-                No orders match your active filter.
-              </div>
-            ) : (
-              filteredDashboardOrders.slice(0, 8).map((ro) => {
-                const isDelivered = ro.status === "DELIVERED";
-                const isAssigned = ro.status === "ASSIGNED" || ro.status === "OUT_FOR_DELIVERY";
-                const isPaid = ro.payment_status === "PAID";
+            {/* Colorful, Simple Order Cards */}
+            <div className="space-y-2.5">
+              {ordersLoading ? (
+                <div className="py-6 text-center text-xs text-muted-foreground animate-pulse">
+                  Loading orders...
+                </div>
+              ) : filteredDashboardOrders.length === 0 ? (
+                <div className="py-7 px-3 text-center rounded-xl border border-dashed border-border bg-muted/20 space-y-2">
+                  <Truck className="h-7 w-7 text-muted-foreground/40 mx-auto" />
+                  <p className="text-xs font-bold text-foreground">No orders here (কোনো অর্ডার নেই)</p>
+                </div>
+              ) : (
+                filteredDashboardOrders.slice(0, 6).map((ro) => {
+                  const isDelivered = ro.status === "DELIVERED";
+                  const isCancelled = ro.status === "CANCELLED";
+                  const isAssigned = ro.status === "ASSIGNED" || ro.status === "OUT_FOR_DELIVERY";
+                  const isPaid = ro.payment_status === "PAID";
 
-                return (
-                  <div
-                    key={ro.id}
-                    className="rounded-xl border border-border/80 bg-background/90 p-3 space-y-2 shadow-2xs hover:border-sky-400/50 transition-colors"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
-                        <span className="font-mono font-bold text-xs text-foreground">
-                          {ro.order_number}
-                        </span>
-                        <Badge
-                          variant={isDelivered ? "success" : isAssigned ? "primary" : "warning"}
-                          className="text-[9px] py-0 px-1.5 font-bold"
-                        >
-                          {ro.status.replace(/_/g, " ")}
-                        </Badge>
-                        <Badge
-                          variant={isPaid ? "success" : "warning"}
-                          className="text-[9px] py-0 px-1.5 font-bold"
-                        >
-                          {isPaid ? "PAID" : "UNPAID / DUE"}
-                        </Badge>
-                      </div>
-                      <span className="text-sm font-black text-foreground shrink-0">
-                        {formatCurrency(ro.total_amount)}
-                      </span>
-                    </div>
+                  const cardTheme = isDelivered
+                    ? "border-emerald-300 dark:border-emerald-700 border-l-emerald-600 bg-gradient-to-br from-emerald-100/90 via-teal-50/90 to-emerald-50 dark:from-emerald-950/60 dark:via-teal-950/40 dark:to-slate-900"
+                    : isCancelled
+                    ? "border-rose-300 dark:border-rose-800 border-l-rose-600 bg-gradient-to-br from-rose-100/85 via-pink-50/80 to-rose-50 dark:from-rose-950/50 dark:via-pink-950/30 dark:to-slate-900 opacity-85"
+                    : isAssigned
+                    ? "border-sky-300 dark:border-sky-700 border-l-sky-600 bg-gradient-to-br from-sky-100/90 via-cyan-50/90 to-blue-50 dark:from-sky-950/60 dark:via-cyan-950/40 dark:to-slate-900"
+                    : "border-amber-300 dark:border-amber-700 border-l-amber-500 bg-gradient-to-br from-amber-100/95 via-yellow-50/90 to-orange-50 dark:from-amber-950/60 dark:via-orange-950/40 dark:to-slate-900";
 
-                    <div className="flex items-start justify-between gap-2 text-xs">
-                      <div className="min-w-0 flex-1">
-                        <div className="font-bold text-foreground truncate">
-                          {ro.customer_name || "Guest Customer"}
+                  const statusLabel = isDelivered
+                    ? "✓ Done (সম্পন্ন)"
+                    : isCancelled
+                    ? "✕ Cancelled (বাতিল)"
+                    : isAssigned
+                    ? "🚚 On Way (পথে)"
+                    : "⏳ Pending (বাকি)";
+
+                  const statusPill = isDelivered
+                    ? "bg-emerald-600 text-white"
+                    : isCancelled
+                    ? "bg-rose-600 text-white"
+                    : isAssigned
+                    ? "bg-sky-600 text-white"
+                    : "bg-amber-500 text-white";
+
+                  return (
+                    <div
+                      key={ro.id}
+                      className={`rounded-2xl border-2 border-l-4 p-3.5 space-y-2.5 shadow-sm ${cardTheme}`}
+                    >
+                      {/* Row 1: Customer Name + Big Amount */}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h3 className="text-base font-black text-foreground leading-tight truncate">
+                            {ro.customer_name || "Customer"}
+                          </h3>
+                          <span className="text-[11px] font-semibold text-muted-foreground">
+                            {ro.delivery_date || (ro.created_at ? ro.created_at.split("T")[0] : "")}
+                          </span>
                         </div>
+                        <span className="text-lg font-black text-foreground shrink-0">
+                          {formatCurrency(ro.total_amount)}
+                        </span>
+                      </div>
+
+                      {/* Row 2: Big Easy Status + Payment Pills */}
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className={`px-2.5 py-1 rounded-full text-[11px] font-black shadow-2xs ${statusPill}`}>
+                          {statusLabel}
+                        </span>
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-black ${
+                            isPaid
+                              ? "bg-emerald-500/20 text-emerald-800 dark:text-emerald-200 border border-emerald-500/40"
+                              : "bg-rose-500/20 text-rose-800 dark:text-rose-200 border border-rose-500/40"
+                          }`}
+                        >
+                          {isPaid ? "Paid (পেয়েছি)" : "Due (বাকি)"}
+                        </span>
+                      </div>
+
+                      {/* Row 3: Items + One-Tap Call */}
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-black/10 dark:border-white/10">
+                        <div className="flex flex-wrap gap-1 min-w-0 flex-1">
+                          {ro.items &&
+                            ro.items.map((it, idx) => (
+                              <span
+                                key={idx}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-black/10 dark:border-white/10 text-[11px] font-bold text-foreground"
+                              >
+                                <span>{getProductIcon(it)}</span>
+                                <span>{it.quantity}× {it.product_name}</span>
+                              </span>
+                            ))}
+                        </div>
+
                         {ro.customer_phone && (
                           <a
                             href={`tel:${ro.customer_phone}`}
-                            className="text-[10px] text-sky-600 dark:text-sky-400 font-semibold inline-flex items-center gap-1 hover:underline"
+                            className="shrink-0 h-8 px-2.5 rounded-xl bg-white/90 dark:bg-slate-900 text-sky-700 dark:text-sky-300 border border-sky-300 dark:border-sky-700 text-[11px] font-black inline-flex items-center gap-1 shadow-2xs"
                           >
-                            <Phone className="h-2.5 w-2.5" />
-                            {ro.customer_phone}
+                            <Phone className="h-3.5 w-3.5" />
+                            Call
                           </a>
                         )}
-                        {ro.delivery_address && (
-                          <p className="text-[10px] text-muted-foreground truncate flex items-center gap-1 mt-0.5">
-                            <MapPin className="h-2.5 w-2.5 shrink-0 text-muted-foreground/60" />
-                            {ro.delivery_address}
-                          </p>
-                        )}
-                      </div>
-                      <div className="text-right shrink-0">
-                        <span className="text-[10px] text-muted-foreground block">
-                          {ro.delivery_date || (ro.created_at ? ro.created_at.split("T")[0] : "")}
-                        </span>
-                        <span className="text-[10px] font-bold text-sky-700 dark:text-sky-300 inline-flex items-center gap-0.5">
-                          <UserCheck className="h-2.5 w-2.5" />
-                          {ro.assigned_staff_name || "Unassigned"}
-                        </span>
                       </div>
                     </div>
+                  );
+                })
+              )}
 
-                    {/* Items pills */}
-                    {ro.items && ro.items.length > 0 && (
-                      <div className="pt-1.5 border-t border-border/40 flex flex-wrap gap-1">
-                        {ro.items.map((it, idx) => (
-                          <span
-                            key={idx}
-                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-muted/60 text-[10px] font-semibold text-foreground"
-                          >
-                            <span>{getProductIcon(it)}</span>
-                            <span>{it.quantity} × {it.product_name}</span>
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })
-            )}
-
-            {filteredDashboardOrders.length > 8 && (
-              <div className="pt-1 text-center">
+              {filteredDashboardOrders.length > 6 && (
                 <Link
                   href="/orders"
-                  className="text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline"
+                  className="block w-full py-2.5 rounded-xl text-center text-xs font-black text-sky-700 dark:text-sky-300 bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/25"
                 >
-                  View all {filteredDashboardOrders.length} orders in Order Center ›
+                  Open All {filteredDashboardOrders.length} Orders ›
                 </Link>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
 
