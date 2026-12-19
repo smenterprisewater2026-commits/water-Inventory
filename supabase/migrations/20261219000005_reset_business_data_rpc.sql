@@ -4,6 +4,7 @@
 --              (orders, customers, suppliers, staff, stock, ledger, expenses,
 --              salaries, POS sales) while preserving the owner account,
 --              business_settings, default warehouse, and product catalog SKUs.
+--              Includes WHERE true on every DELETE/UPDATE for Supabase safeupdate.
 -- ==============================================================================
 
 CREATE OR REPLACE FUNCTION public.rpc_reset_business_data()
@@ -33,31 +34,31 @@ BEGIN
   FROM public.profiles
   WHERE role != 'owner';
 
-  -- Clear operational & financial tables in FK-safe order
-  DELETE FROM public.delivery_stop_items;
-  DELETE FROM public.delivery_stops;
-  DELETE FROM public.customer_payments;
-  DELETE FROM public.invoice_items;
-  DELETE FROM public.invoices;
-  DELETE FROM public.historical_order_reconciliation_flags;
-  DELETE FROM public.order_items;
-  DELETE FROM public.orders;
-  DELETE FROM public.pos_sale_items;
-  DELETE FROM public.pos_sales;
-  DELETE FROM public.purchase_items;
-  DELETE FROM public.supplier_payments;
-  DELETE FROM public.purchases;
-  DELETE FROM public.expenses;
-  DELETE FROM public.salary_advances;
-  DELETE FROM public.salary_payments;
-  DELETE FROM public.cash_handovers;
-  DELETE FROM public.financial_ledger;
-  DELETE FROM public.stock_movements;
-  DELETE FROM public.jar_custody_movements;
-  DELETE FROM public.customer_special_prices;
-  DELETE FROM public.audit_logs;
-  DELETE FROM public.customers;
-  DELETE FROM public.suppliers;
+  -- Clear operational & financial tables in FK-safe order (WHERE true satisfies safeupdate)
+  DELETE FROM public.delivery_stop_items WHERE true;
+  DELETE FROM public.delivery_stops WHERE true;
+  DELETE FROM public.customer_payments WHERE true;
+  DELETE FROM public.invoice_items WHERE true;
+  DELETE FROM public.invoices WHERE true;
+  DELETE FROM public.historical_order_reconciliation_flags WHERE true;
+  DELETE FROM public.order_items WHERE true;
+  DELETE FROM public.orders WHERE true;
+  DELETE FROM public.pos_sale_items WHERE true;
+  DELETE FROM public.pos_sales WHERE true;
+  DELETE FROM public.purchase_items WHERE true;
+  DELETE FROM public.supplier_payments WHERE true;
+  DELETE FROM public.purchases WHERE true;
+  DELETE FROM public.expenses WHERE true;
+  DELETE FROM public.salary_advances WHERE true;
+  DELETE FROM public.salary_payments WHERE true;
+  DELETE FROM public.cash_handovers WHERE true;
+  DELETE FROM public.financial_ledger WHERE true;
+  DELETE FROM public.stock_movements WHERE true;
+  DELETE FROM public.jar_custody_movements WHERE true;
+  DELETE FROM public.customer_special_prices WHERE true;
+  DELETE FROM public.audit_logs WHERE true;
+  DELETE FROM public.customers WHERE true;
+  DELETE FROM public.suppliers WHERE true;
 
   -- Remove non-warehouse locations (customer/supplier/vehicle/scrap)
   DELETE FROM public.locations
@@ -67,11 +68,13 @@ BEGIN
   UPDATE public.inventory_balances
   SET quantity_on_hand = 0,
       quantity_reserved = 0,
-      updated_at = pg_catalog.now();
+      updated_at = pg_catalog.now()
+  WHERE true;
 
   UPDATE public.products
   SET cost_price = 0.00,
-      updated_at = pg_catalog.now();
+      updated_at = pg_catalog.now()
+  WHERE true;
 
   -- Remove all staff profiles (keep owner profile!)
   DELETE FROM public.profiles
