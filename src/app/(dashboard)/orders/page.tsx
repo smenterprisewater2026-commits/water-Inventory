@@ -53,7 +53,6 @@ import {
 } from "@/modules/customers/customer.service";
 import { getProducts } from "@/modules/products/product.service";
 import { upsertCustomerSpecialPrice } from "@/modules/pricing/special-price.service";
-import { useAppSession } from "@/components/providers/AppSessionProvider";
 import { CustomerRecord } from "@/modules/customers/customer.schema";
 import { StaffRecord } from "@/modules/staff/staff.schema";
 import { ProductRecord } from "@/modules/products/product.schema";
@@ -101,8 +100,6 @@ function getInitialOrdersData() {
 
 export default function OrdersPage() {
   const { addToast } = useToast();
-  const { user } = useAppSession();
-  const isOwner = user.role === "owner";
 
   const initialData = React.useMemo(() => getInitialOrdersData(), []);
 
