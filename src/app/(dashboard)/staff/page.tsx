@@ -479,51 +479,59 @@ export default function StaffManagementPage() {
 
     setIsSubmitting(true);
 
-    const input: CreateStaffAccountInput = {
-      full_name: newFullName.trim(),
-      email: newEmail.trim() || undefined,
-      password: newPassword.trim() || undefined,
-      login_pin: newPin.trim(),
-      phone: newPhone.trim(),
-      salary_amount: Number(newSalary) || 0,
-      salary_type: newSalaryType,
-      can_pos: newCanPos,
-      can_warehouse: newCanWarehouse,
-      can_manage_customers: newCanCustomers,
-      can_manage_orders: newCanOrders,
-    };
+    try {
+      const input: CreateStaffAccountInput = {
+        full_name: newFullName.trim(),
+        email: newEmail.trim() || undefined,
+        password: newPassword.trim() || undefined,
+        login_pin: newPin.trim(),
+        phone: newPhone.trim(),
+        salary_amount: Number(newSalary) || 0,
+        salary_type: newSalaryType,
+        can_pos: newCanPos,
+        can_warehouse: newCanWarehouse,
+        can_manage_customers: newCanCustomers,
+        can_manage_orders: newCanOrders,
+      };
 
-    const res = await createStaffAccount(input);
-    setIsSubmitting(false);
+      const res = await createStaffAccount(input);
 
-    if (res.success && res.data) {
-      const created = res.data;
-      setStaffList((prev) => [created, ...prev]);
+      if (res.success && res.data) {
+        const created = res.data;
+        setStaffList((prev) => [created, ...prev]);
 
-      addToast({
-        type: "success",
-        title: "Staff Account Provisioned",
-        message: `Account created for ${newFullName} with 6-digit PIN ${newPin}.`,
-      });
-      setIsCreateModalOpen(false);
-      // Reset form
-      setNewFullName("");
-      setNewEmail("");
-      setNewPassword("");
-      setNewPin("123456");
-      setNewPhone("");
-      setNewSalary("18000");
-      setNewCanPos(false);
-      setNewCanWarehouse(false);
-      setNewCanCustomers(false);
-      setNewCanOrders(true);
-      loadStaff(true);
-    } else {
+        addToast({
+          type: "success",
+          title: "Staff Account Provisioned",
+          message: `Account created for ${newFullName} with 6-digit PIN ${newPin}.`,
+        });
+        setIsCreateModalOpen(false);
+        // Reset form
+        setNewFullName("");
+        setNewEmail("");
+        setNewPassword("");
+        setNewPin("123456");
+        setNewPhone("");
+        setNewSalary("18000");
+        setNewCanPos(false);
+        setNewCanWarehouse(false);
+        setNewCanCustomers(false);
+        setNewCanOrders(true);
+      } else {
+        addToast({
+          type: "error",
+          title: "Failed to Create Staff",
+          message: res.error || "An error occurred while provisioning account.",
+        });
+      }
+    } catch (err: unknown) {
       addToast({
         type: "error",
         title: "Failed to Create Staff",
-        message: res.error || "An error occurred while provisioning account.",
+        message: err instanceof Error ? err.message : "Network timeout while creating staff account.",
       });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -541,24 +549,33 @@ export default function StaffManagementPage() {
     }
     setPinError("");
     setIsUpdatingPin(true);
-    const res = await updateStaffPin(editingPinStaff.id, editPinValue.trim());
-    setIsUpdatingPin(false);
-    if (res.success) {
-      setStaffList((prev) =>
-        prev.map((s) => (s.id === editingPinStaff.id ? { ...s, login_pin: editPinValue.trim() } : s))
-      );
-      addToast({
-        type: "success",
-        title: "PIN Updated",
-        message: `6-digit login PIN for ${editingPinStaff.full_name} updated successfully.`,
-      });
-      setEditingPinStaff(null);
-    } else {
+    try {
+      const res = await updateStaffPin(editingPinStaff.id, editPinValue.trim());
+      if (res.success) {
+        setStaffList((prev) =>
+          prev.map((s) => (s.id === editingPinStaff.id ? { ...s, login_pin: editPinValue.trim() } : s))
+        );
+        addToast({
+          type: "success",
+          title: "PIN Updated",
+          message: `6-digit login PIN for ${editingPinStaff.full_name} updated successfully.`,
+        });
+        setEditingPinStaff(null);
+      } else {
+        addToast({
+          type: "error",
+          title: "Failed to Update PIN",
+          message: res.error || "Could not update PIN.",
+        });
+      }
+    } catch (err: unknown) {
       addToast({
         type: "error",
         title: "Failed to Update PIN",
-        message: res.error || "Could not update PIN.",
+        message: err instanceof Error ? err.message : "Network timeout while updating PIN.",
       });
+    } finally {
+      setIsUpdatingPin(false);
     }
   };
 

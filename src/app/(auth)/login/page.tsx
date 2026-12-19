@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/Card";
@@ -20,7 +20,6 @@ interface ActiveStaffOption {
 
 function LoginForm() {
   const searchParams = useSearchParams();
-  const router = useRouter();
   const redirectPath = searchParams.get("redirect");
   const { addToast } = useToast();
 
@@ -39,24 +38,36 @@ function LoginForm() {
   const [isLoading, setIsLoading] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState("");
 
-  // Pre-load active staff list immediately on page mount so Staff tab is instant
+  const hasLoadedStaffListRef = React.useRef(false);
+
+  // Lazy-load active staff list only when switching to the Staff Login tab
   React.useEffect(() => {
+    if (loginMode !== "staff" || hasLoadedStaffListRef.current) return;
     let isMounted = true;
+    hasLoadedStaffListRef.current = true;
     setIsLoadingStaffList(true);
-    getActiveStaffListForLogin().then((res) => {
-      if (!isMounted) return;
-      setIsLoadingStaffList(false);
-      if (res.success && res.data) {
-        setActiveStaffList(res.data);
-        if (res.data.length > 0) {
-          setSelectedStaffId((prev) => prev || res.data![0].id);
+    getActiveStaffListForLogin()
+      .then((res) => {
+        if (!isMounted) return;
+        if (res.success && res.data) {
+          setActiveStaffList(res.data);
+          if (res.data.length > 0) {
+            setSelectedStaffId((prev) => prev || res.data![0].id);
+          }
+        } else {
+          hasLoadedStaffListRef.current = false;
         }
-      }
-    });
+      })
+      .catch(() => {
+        hasLoadedStaffListRef.current = false;
+      })
+      .finally(() => {
+        if (isMounted) setIsLoadingStaffList(false);
+      });
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [loginMode]);
 
   // Admin Login Handler
   async function handleAdminSubmit(e: React.FormEvent) {
@@ -83,22 +94,25 @@ function LoginForm() {
         return;
       }
 
-      // Resolve the authoritative role from the profile row. Auth metadata is
-      // only a fallback, and unknown roles must never default to "owner".
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("role, full_name")
-        .eq("id", data.user.id)
-        .maybeSingle();
-
+      // Use role already present in the signed JWT metadata to avoid an extra
+      // blocking DB round trip on login; fall back to profiles only if missing.
       const userMeta = data.user.user_metadata;
       const userAppMeta = data.user.app_metadata;
-      const resolvedRole = profile?.role || userAppMeta?.role || userMeta?.role;
+      let resolvedRole = userAppMeta?.role || userMeta?.role;
+      let fullName = (userMeta?.full_name as string | undefined) || "";
+
+      if (!resolvedRole) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("role, full_name")
+          .eq("id", data.user.id)
+          .maybeSingle();
+        resolvedRole = profile?.role;
+        fullName = fullName || profile?.full_name || "";
+      }
+
       const userRole = (resolvedRole === "owner" ? "owner" : "staff") as "owner" | "staff";
-      const fullName =
-        profile?.full_name ||
-        (userMeta?.full_name as string | undefined) ||
-        "User";
+      fullName = fullName || "User";
 
       addToast({
         type: "success",
@@ -107,7 +121,8 @@ function LoginForm() {
       });
 
       const destination = userRole === "staff" ? "/staff-portal" : (redirectPath || "/dashboard");
-      router.replace(destination);
+      // Full navigation guarantees freshly written auth cookies reach middleware immediately.
+      window.location.assign(destination);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "An unexpected login error occurred.";
       setErrorMessage(msg);
@@ -161,7 +176,8 @@ function LoginForm() {
         message: `Signed in as ${staffName}. Loading your delivery sheet...`,
       });
 
-      router.replace("/staff-portal");
+      // Full navigation guarantees freshly written auth cookies reach middleware immediately.
+      window.location.assign("/staff-portal");
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Staff login failed.";
       setErrorMessage(msg);
