@@ -394,7 +394,7 @@ export default function OrdersPage() {
       const params = new URLSearchParams(window.location.search);
       if (params.get("new") === "true") {
         // Wait until products finish loading so the default item row and price editor populate identically to clicking + New Order
-        if (products.length === 0 && isLoading) {
+        if (products.length === 0 && (isLoading || ordersLoadInFlightRef.current)) {
           return;
         }
         openCreateModal();
@@ -468,7 +468,6 @@ export default function OrdersPage() {
   };
 
   const updateItemRowPrice = (productId: string, rawVal: string) => {
-    if (!isOwner) return;
     setPriceDrafts((prev) => ({ ...prev, [productId]: rawVal }));
     const parsed = parseFloat(rawVal);
     if (!isNaN(parsed) && parsed >= 0) {
@@ -494,7 +493,7 @@ export default function OrdersPage() {
     () => itemRows.filter((r) => Math.abs(r.unit_price - r.base_unit_price) > 0.001),
     [itemRows]
   );
-  const hasPriceOverride = isOwner && overriddenRows.length > 0;
+  const hasPriceOverride = overriddenRows.length > 0;
 
   const addProductQtyDelta = (prod: ProductRecord, delta: number) => {
     const current = getProductQty(prod.id);
@@ -2535,38 +2534,32 @@ export default function OrdersPage() {
                               {prod?.name || "Product"}
                             </div>
 
-                            {isOwner ? (
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <div className="inline-flex items-center gap-1 bg-background border border-border rounded-lg px-2 py-0.5 focus-within:ring-2 focus-within:ring-sky-500">
-                                  <span className="text-[11px] font-bold text-muted-foreground">₹</span>
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    step="0.01"
-                                    value={priceDrafts[row.product_id] ?? String(row.unit_price)}
-                                    onChange={(e) => updateItemRowPrice(row.product_id, e.target.value)}
-                                    aria-label={`Unit price for ${prod?.name || "product"}`}
-                                    className="w-16 text-xs font-black text-foreground bg-transparent focus:outline-none"
-                                  />
-                                  <span className="text-[10px] text-muted-foreground">/ unit</span>
-                                </div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <div className="inline-flex items-center gap-1 bg-background border border-border rounded-lg px-2 py-0.5 focus-within:ring-2 focus-within:ring-sky-500">
+                                <span className="text-[11px] font-bold text-muted-foreground">₹</span>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  step="0.01"
+                                  value={priceDrafts[row.product_id] ?? String(row.unit_price)}
+                                  onChange={(e) => updateItemRowPrice(row.product_id, e.target.value)}
+                                  aria-label={`Unit price for ${prod?.name || "product"}`}
+                                  className="w-16 text-xs font-black text-foreground bg-transparent focus:outline-none"
+                                />
+                                <span className="text-[10px] text-muted-foreground">/ unit</span>
+                              </div>
 
-                                {isPriceEdited && (
-                                  <button
-                                    type="button"
-                                    onClick={() => resetItemRowPrice(row.product_id)}
-                                    className="text-[10px] font-bold text-amber-600 dark:text-amber-400 hover:underline cursor-pointer"
-                                    title="Restore standard/contract price"
-                                  >
-                                    Std ₹{row.base_unit_price} • Reset
-                                  </button>
-                                )}
-                              </div>
-                            ) : (
-                              <div className="text-[11px] text-muted-foreground flex items-center gap-2">
-                                <span>₹{row.unit_price} / unit</span>
-                              </div>
-                            )}
+                              {isPriceEdited && (
+                                <button
+                                  type="button"
+                                  onClick={() => resetItemRowPrice(row.product_id)}
+                                  className="text-[10px] font-bold text-amber-600 dark:text-amber-400 hover:underline cursor-pointer"
+                                  title="Restore standard/contract price"
+                                >
+                                  Std ₹{row.base_unit_price} • Reset
+                                </button>
+                              )}
+                            </div>
                           </div>
                         </div>
 

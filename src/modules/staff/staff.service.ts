@@ -532,8 +532,33 @@ export async function deleteStaffAccount(id: string): Promise<ActionResponse<{ d
       return { success: false, error: "The owner account cannot be deleted." };
     }
 
+    // Clear nullable foreign-key references so staff without immutable posted
+    // records (POS sales, salary payments, handovers, completed stops) can be deleted.
+    const nullableReferences: Array<{ table: string; column: string }> = [
+      { table: "orders", column: "assigned_staff_id" },
+      { table: "orders", column: "created_by" },
+      { table: "order_items", column: "authorized_by" },
+      { table: "customer_payments", column: "collected_by_staff_id" },
+      { table: "purchases", column: "created_by" },
+      { table: "supplier_payments", column: "created_by" },
+      { table: "expenses", column: "created_by" },
+      { table: "salary_advances", column: "created_by" },
+      { table: "salary_payments", column: "created_by" },
+      { table: "cash_handovers", column: "verified_by" },
+      { table: "financial_ledger", column: "created_by" },
+      { table: "audit_logs", column: "performed_by" },
+      { table: "stock_movements", column: "created_by" },
+      { table: "jar_custody_movements", column: "created_by" },
+    ];
+
+    await Promise.all(
+      nullableReferences.map(({ table, column }) =>
+        adminSupabase.from(table).update({ [column]: null }).eq(column, id)
+      )
+    );
+
     // Delete the profile first: if delivery/order/payment history still
-    // references it, PostgreSQL aborts here and the auth user is left intact.
+    // references it via NOT NULL FKs, PostgreSQL aborts here and the auth user is left intact.
     const { error: deleteProfileError } = await adminSupabase
       .from("profiles")
       .delete()
