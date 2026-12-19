@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
+import { useSubmitLoadingSync } from "@/components/providers/SubmitOverlayProvider";
 import { useIdempotentSubmit } from "@/lib/idempotency";
 import { PosCartItem, PosSaleRecord } from "@/modules/pos/pos.schema";
 import { completePosSale } from "@/modules/pos/pos.service";
@@ -87,6 +88,8 @@ export default function PosPage() {
   const [discountPercent, setDiscountPercent] = React.useState<number>(0);
   const [lastReceipt, setLastReceipt] = React.useState<PosSaleRecord | null>(null);
   const [isSubmittingSale, setIsSubmittingSale] = React.useState<boolean>(false);
+
+  useSubmitLoadingSync(isSubmittingSale, "Completing Sale...", "বিল সম্পন্ন হচ্ছে...");
   const [posErrors, setPosErrors] = React.useState<{ cart?: string; tendered?: string }>({});
 
   React.useEffect(() => {

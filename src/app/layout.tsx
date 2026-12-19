@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { ToastProvider } from "@/components/ui/Toast";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
+import { SubmitOverlayProvider } from "@/components/providers/SubmitOverlayProvider";
 
 export const metadata: Metadata = {
   title: "AquaTrack ERP — Water Distribution Management System",
@@ -47,7 +48,9 @@ export default function RootLayout({
       </head>
       <body className="min-h-screen bg-background font-sans antialiased text-foreground selection:bg-primary/20 selection:text-primary">
         <ThemeProvider>
-          <ToastProvider>{children}</ToastProvider>
+          <SubmitOverlayProvider>
+            <ToastProvider>{children}</ToastProvider>
+          </SubmitOverlayProvider>
         </ThemeProvider>
       </body>
     </html>

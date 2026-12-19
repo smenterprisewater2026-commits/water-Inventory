@@ -38,6 +38,7 @@ import { OrderBookingCalendar } from "@/components/orders/OrderBookingCalendar";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { useToast } from "@/components/ui/Toast";
+import { useSubmitLoadingSync } from "@/components/providers/SubmitOverlayProvider";
 import { useIdempotentSubmit } from "@/lib/idempotency";
 import {
   getOrders,
@@ -187,6 +188,11 @@ export default function OrdersPage() {
   // Quick Staff Reassignment Modal State
   const [orderToReassign, setOrderToReassign] = React.useState<OrderRecord | null>(null);
   const [isReassigning, setIsReassigning] = React.useState(false);
+
+  useSubmitLoadingSync(isSubmitting, "Creating Order...", "নতুন অর্ডার তৈরি হচ্ছে...");
+  useSubmitLoadingSync(isDelivering, "Completing Delivery...", "ডেলিভারি সম্পন্ন হচ্ছে...");
+  useSubmitLoadingSync(isCancelling, "Cancelling Order...", "অর্ডার বাতিল হচ্ছে...");
+  useSubmitLoadingSync(isReassigning, "Assigning Driver...", "ড্রাইভার পরিবর্তন হচ্ছে...");
 
   // Load initial data
   const loadData = React.useCallback(async (forceRefresh = false) => {

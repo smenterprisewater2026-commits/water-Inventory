@@ -3,11 +3,8 @@
 import * as React from "react";
 import {
   ShoppingBag,
-  CheckCircle2,
-  Clock,
   CreditCard,
   FileText,
-  AlertCircle,
   Plus,
   Search,
   RefreshCw,
@@ -27,6 +24,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Pagination } from "@/components/ui/Pagination";
 import { useToast } from "@/components/ui/Toast";
+import { useSubmitLoadingSync } from "@/components/providers/SubmitOverlayProvider";
 import {
   getPurchases,
   createPurchase,
@@ -155,6 +153,11 @@ export default function PurchasesPage() {
   // Cancel Purchase Order
   const [purchaseToCancel, setPurchaseToCancel] = React.useState<PurchaseRecord | null>(null);
   const [isCancellingPurchase, setIsCancellingPurchase] = React.useState(false);
+
+  useSubmitLoadingSync(isSubmittingPO, "Creating Purchase Order...", "পারচেজ অর্ডার তৈরি হচ্ছে...");
+  useSubmitLoadingSync(isSubmittingReceipt, "Receiving Stock...", "মাল গোডাউনে জমা হচ্ছে...");
+  useSubmitLoadingSync(isSubmittingPayment, "Recording Payment...", "পেমেন্ট সংরক্ষণ হচ্ছে...");
+  useSubmitLoadingSync(isCancellingPurchase, "Cancelling Purchase...", "পারচেজ অর্ডার বাতিল হচ্ছে...");
 
   // Load Data
   const loadData = React.useCallback(async (isManualRefresh = false) => {
@@ -785,98 +788,81 @@ export default function PurchasesPage() {
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 xs:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-        <Card className="border-border shadow-xs bg-card">
-          <CardContent className="p-3.5 sm:p-4 space-y-1">
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span className="text-xs font-medium">Total Procurement</span>
-              <ShoppingBag className="h-4 w-4 text-primary shrink-0" />
-            </div>
-            <div className="text-xl sm:text-2xl font-extrabold text-foreground">
-              {formatCurrency(kpis.totalProcurement)}
-            </div>
-            <p className="text-[11px] text-muted-foreground">Invoiced purchases to date</p>
-          </CardContent>
-        </Card>
+      {/* 2. ORDERS/SUPPLIERS-MATCHED COMPACT 4-COLUMN MINI-KPI STRIP */}
+      <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5">
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-card px-2 py-2.5 text-center shadow-xs">
+          <span className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+            Total
+          </span>
+          <div className="text-xs sm:text-xl font-black text-slate-900 dark:text-white leading-tight mt-0.5 truncate">
+            {formatCurrency(kpis.totalProcurement)}
+          </div>
+        </div>
 
-        <Card className="border-border shadow-xs bg-card">
-          <CardContent className="p-3.5 sm:p-4 space-y-1">
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span className="text-xs font-medium">Payments Settled</span>
-              <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-            </div>
-            <div className="text-xl sm:text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">
-              {formatCurrency(kpis.totalPaid)}
-            </div>
-            <p className="text-[11px] text-muted-foreground">Cash, bank & UPI disbursements</p>
-          </CardContent>
-        </Card>
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-card px-2 py-2.5 text-center shadow-xs">
+          <span className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+            Paid
+          </span>
+          <div className="text-xs sm:text-xl font-black text-emerald-600 dark:text-emerald-400 leading-tight mt-0.5 truncate">
+            {formatCurrency(kpis.totalPaid)}
+          </div>
+        </div>
 
-        <Card className="border-border shadow-xs bg-card">
-          <CardContent className="p-3.5 sm:p-4 space-y-1">
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span className="text-xs font-medium">Supplier Payables (A/P)</span>
-              <AlertCircle className="h-4 w-4 text-rose-500 shrink-0" />
-            </div>
-            <div className="text-xl sm:text-2xl font-extrabold text-rose-600 dark:text-rose-400">
-              {formatCurrency(kpis.totalPayables)}
-            </div>
-            <p className="text-[11px] text-muted-foreground">Outstanding liability balance</p>
-          </CardContent>
-        </Card>
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-card px-2 py-2.5 text-center shadow-xs">
+          <span className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+            Payable
+          </span>
+          <div className={`text-xs sm:text-xl font-black leading-tight mt-0.5 truncate ${kpis.totalPayables > 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"}`}>
+            {formatCurrency(kpis.totalPayables)}
+          </div>
+        </div>
 
-        <Card className="border-border shadow-xs bg-card">
-          <CardContent className="p-3.5 sm:p-4 space-y-1">
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span className="text-xs font-medium">Pending Unloading</span>
-              <Clock className="h-4 w-4 text-amber-500 shrink-0" />
-            </div>
-            <div className="text-xl sm:text-2xl font-extrabold text-amber-600 dark:text-amber-400">
-              {kpis.pendingReceiptCount} Orders
-            </div>
-            <p className="text-[11px] text-muted-foreground">Awaiting warehouse receipt</p>
-          </CardContent>
-        </Card>
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-card px-2 py-2.5 text-center shadow-xs">
+          <span className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+            Pending
+          </span>
+          <div className="text-sm sm:text-xl font-black text-amber-500 leading-tight mt-0.5">
+            {kpis.pendingReceiptCount}
+          </div>
+        </div>
       </div>
 
-      {/* Filter and Search Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none flex-nowrap pb-1 w-full sm:w-auto">
+      {/* 3. COMPACT FILTER & SEARCH BAR (Orders/Suppliers-matched) */}
+      <div className="rounded-2xl border border-sky-200/90 dark:border-sky-700/50 bg-white dark:bg-card p-2.5 sm:p-3 shadow-xs space-y-2">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-sky-600 pointer-events-none" />
+          <Input
+            placeholder="Search PO #, supplier, invoice..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-9 text-xs h-10 rounded-xl border-sky-200 dark:border-slate-700"
+          />
+        </div>
+
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-nowrap py-0.5">
           {["ALL", "ORDERED", "PARTIALLY_RECEIVED", "RECEIVED", "DRAFT", "CANCELLED"].map((st) => (
             <button
               key={st}
+              type="button"
               onClick={() => setStatusFilter(st)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 shrink-0 touch-manipulation min-h-[34px] ${
+              className={`px-3 py-1.5 rounded-full text-[11px] font-black transition-all flex items-center gap-1.5 shrink-0 touch-manipulation cursor-pointer whitespace-nowrap ${
                 statusFilter === st
-                  ? "bg-primary text-primary-foreground shadow-xs"
-                  : "bg-muted text-muted-foreground hover:bg-muted/80"
+                  ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs"
+                  : "bg-sky-50 text-sky-800 border border-sky-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
               }`}
             >
-              <span>{st.replace(/_/g, " ")}</span>
+              <span>{st === "PARTIALLY_RECEIVED" ? "PARTIAL" : st.replace(/_/g, " ")}</span>
               <span
-                className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
                   statusFilter === st
-                    ? "bg-primary-foreground/20 text-primary-foreground"
-                    : "bg-background text-muted-foreground"
+                    ? "bg-white/25 text-white"
+                    : "bg-white text-sky-700 dark:bg-slate-900 dark:text-slate-300"
                 }`}
               >
                 {statusCounts[st] || 0}
               </span>
             </button>
           ))}
-        </div>
-
-        <div className="w-full sm:w-72">
-          <div className="relative">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search PO #, supplier, invoice..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 text-xs h-9"
-            />
-          </div>
         </div>
       </div>
 
@@ -918,116 +904,120 @@ export default function PurchasesPage() {
             />
           ) : (
             <>
-              {/* Mobile View: Vibrant Color-Coded Purchase Order Cards */}
+              {/* Mobile View: Exact Suppliers/Orders-Matched PO Cards */}
               <div className="md:hidden space-y-2.5 p-2.5">
                 {filteredPurchases.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE).map((p) => {
                   const isReceived = p.status === "RECEIVED";
                   const isPartial = p.status === "PARTIALLY_RECEIVED";
+                  const hasDue = p.balance_due > 0;
                   return (
                   <div
                     key={p.id}
-                    className={`rounded-2xl border-2 border-l-4 p-3 space-y-2 shadow-sm ${
+                    className={`rounded-2xl border p-3.5 space-y-2.5 shadow-xs ${
                       isReceived
-                        ? "border-emerald-300 dark:border-emerald-700 border-l-emerald-600 bg-gradient-to-br from-emerald-100/95 via-teal-50/90 to-emerald-50 dark:from-emerald-950/60 dark:via-teal-950/40 dark:to-slate-900"
+                        ? "border-emerald-300/90 dark:border-emerald-700/60 bg-gradient-to-b from-white to-emerald-50/75 dark:from-card dark:to-emerald-950/25"
                         : isPartial
-                        ? "border-sky-300 dark:border-sky-700 border-l-sky-600 bg-gradient-to-br from-sky-100/90 via-cyan-50/90 to-blue-50 dark:from-sky-950/60 dark:via-cyan-950/40 dark:to-slate-900"
-                        : "border-amber-300 dark:border-amber-700 border-l-amber-500 bg-gradient-to-br from-amber-100/95 via-yellow-50/90 to-orange-50 dark:from-amber-950/60 dark:via-orange-950/40 dark:to-slate-900"
+                        ? "border-sky-300/90 dark:border-sky-700/60 bg-gradient-to-b from-white to-sky-50/75 dark:from-card dark:to-sky-950/25"
+                        : "border-amber-300/90 dark:border-amber-700/60 bg-gradient-to-b from-white to-amber-50/75 dark:from-card dark:to-amber-950/25"
                     }`}
                   >
+                    {/* Row 1: Solid Status Pill + PO# | Right-aligned Amount + Due/Paid */}
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="font-mono text-xs font-bold text-foreground">{p.po_number}</span>
-                          {p.invoice_number && (
-                            <span className="text-[10px] text-muted-foreground font-mono">
-                              ({p.invoice_number})
-                            </span>
-                          )}
-                        </div>
-                        <h4 className="text-xs font-semibold text-foreground mt-0.5">{p.supplier_name || "Supplier"}</h4>
-                        <span className="text-[10px] text-muted-foreground">{p.purchase_date}</span>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <span className="text-xs font-extrabold text-foreground block">
-                          {formatCurrency(p.total_amount)}
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wide text-white ${
+                            isReceived
+                              ? "bg-gradient-to-r from-emerald-500 to-teal-500"
+                              : isPartial
+                              ? "bg-gradient-to-r from-sky-500 to-blue-600"
+                              : "bg-gradient-to-r from-amber-500 to-orange-500"
+                          }`}
+                        >
+                          {isReceived ? "RECEIVED" : isPartial ? "PARTIAL" : "PENDING"}
                         </span>
-                        {p.balance_due > 0 ? (
-                          <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400 block">
-                            Due: {formatCurrency(p.balance_due)}
-                          </span>
-                        ) : (
-                          <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 block">
-                            Paid in Full
-                          </span>
-                        )}
+                        <span className="font-mono text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                          {p.po_number}
+                        </span>
+                      </div>
+
+                      <div className="text-right shrink-0">
+                        <div className="text-sm font-black text-slate-900 dark:text-white leading-none">
+                          {formatCurrency(p.total_amount)}
+                        </div>
+                        <span
+                          className={`text-[9px] font-black uppercase tracking-wider ${
+                            hasDue ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"
+                          }`}
+                        >
+                          {hasDue ? `DUE ${formatCurrency(p.balance_due)}` : "PAID"}
+                        </span>
                       </div>
                     </div>
 
-                    {/* Status Badges */}
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      {p.status === "RECEIVED" ? (
-                        <Badge className="bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 text-[10px] font-bold py-0.5">
-                          Stock Added to Inventory (মজুত যুক্ত)
-                        </Badge>
-                      ) : p.status === "PARTIALLY_RECEIVED" ? (
-                        <Badge className="bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30 text-[10px] font-bold py-0.5">
-                          Partially Received
-                        </Badge>
-                      ) : (
-                        <Badge className="bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 text-[10px] font-bold py-0.5">
-                          Pending Receipt (অপেক্ষমাণ)
-                        </Badge>
-                      )}
-                      {p.balance_due <= 0 ? (
-                        <Badge className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-0 text-[10px] font-bold py-0.5">
-                          Settled
-                        </Badge>
-                      ) : (
-                        <Badge className="bg-rose-500/10 text-rose-700 dark:text-rose-300 border-0 text-[10px] font-bold py-0.5">
-                          Unpaid
-                        </Badge>
-                      )}
+                    {/* Row 2: Supplier Name + Date */}
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h4 className="text-sm font-black text-slate-900 dark:text-white truncate">
+                        {p.supplier_name || "Supplier"}
+                      </h4>
+                      <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 shrink-0">
+                        {p.purchase_date}
+                      </span>
                     </div>
 
-                    {/* Items Summary */}
-                    <div className="bg-muted/30 p-2 rounded-lg text-[11px] space-y-0.5">
+                    {/* Row 3: Compact Item Pill Chips */}
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       {p.items.map((i, idx) => (
-                        <div key={idx} className="flex items-center justify-between">
-                          <span className="text-foreground">{i.product_name || "Product"}</span>
-                          <span className="font-mono text-muted-foreground">
-                            <strong className="text-primary">{i.quantity_received || 0}</strong>/{i.quantity_ordered}
+                        <span
+                          key={idx}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-800 dark:text-slate-200"
+                        >
+                          <span className="text-sky-600 dark:text-sky-400 font-black">
+                            {i.quantity_received || 0}/{i.quantity_ordered}
                           </span>
-                        </div>
+                          <span className="truncate max-w-[160px]">{i.product_name || "Product"}</span>
+                        </span>
                       ))}
                     </div>
 
-                    {/* Action Buttons */}
-                    <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-border/40">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => handleOpenDetailsModal(p)}
-                        className="h-7 px-2 text-[11px] gap-1 text-muted-foreground hover:text-foreground"
-                      >
-                        <Eye className="h-3 w-3" /> Details
-                      </Button>
-                      {(p.status === "ORDERED" || p.status === "PARTIALLY_RECEIVED") && (
+                    {/* Row 4: Clean Action Bar */}
+                    <div className="flex items-center gap-1.5 pt-1">
+                      {(p.status === "ORDERED" || p.status === "PARTIALLY_RECEIVED") ? (
                         <Button
                           size="sm"
                           onClick={() => handleOpenReceiveModal(p)}
-                          className="h-7 px-2.5 text-[11px] gap-1 bg-blue-600 hover:bg-blue-500 text-white font-semibold"
+                          className="flex-1 h-9 text-xs gap-1 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-black rounded-xl shadow-xs cursor-pointer"
                         >
-                          <Boxes className="h-3 w-3" /> Receive
+                          <Boxes className="h-3.5 w-3.5" /> Receive
                         </Button>
-                      )}
-                      {p.balance_due > 0 && (
+                      ) : (
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => handleOpenPaymentModal(p)}
-                          className="h-7 px-2.5 text-[11px] gap-1 text-primary border-primary/30"
+                          onClick={() => handleOpenDetailsModal(p)}
+                          className="flex-1 h-9 text-xs gap-1 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold text-sky-700 dark:text-sky-300 cursor-pointer"
                         >
-                          <CreditCard className="h-3 w-3" /> Pay
+                          <Eye className="h-3.5 w-3.5" /> Details
+                        </Button>
+                      )}
+
+                      {hasDue && (
+                        <Button
+                          size="sm"
+                          onClick={() => handleOpenPaymentModal(p)}
+                          className="h-9 px-3.5 text-xs gap-1 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white font-black rounded-xl shadow-xs cursor-pointer"
+                        >
+                          <CreditCard className="h-3.5 w-3.5" /> Pay
+                        </Button>
+                      )}
+
+                      {(p.status === "ORDERED" || p.status === "PARTIALLY_RECEIVED") && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleOpenDetailsModal(p)}
+                          className="h-9 px-3 text-xs gap-1 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold cursor-pointer"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
                         </Button>
                       )}
                     </div>

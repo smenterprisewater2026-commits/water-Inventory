@@ -29,6 +29,7 @@ import { LoadingState } from "@/components/ui/LoadingState";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { SkuFormModal } from "@/components/inventory/SkuFormModal";
 import { useToast } from "@/components/ui/Toast";
+import { useSubmitLoadingSync } from "@/components/providers/SubmitOverlayProvider";
 import {
   getInventoryStockLevels,
   getStockMovements,
@@ -149,6 +150,8 @@ export default function SingleWarehouseInventoryPage() {
   const [adjustReason, setAdjustReason] = React.useState("");
   const [adjustType, setAdjustType] = React.useState<StockMovementType>("PURCHASE_RECEIPT");
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+
+  useSubmitLoadingSync(isSubmitting, "Updating Stock...", "স্টক আপডেট হচ্ছে...");
 
   // Catalog SKU Create / Edit / Delete Modal State
   const [isSkuModalOpen, setIsSkuModalOpen] = React.useState(false);

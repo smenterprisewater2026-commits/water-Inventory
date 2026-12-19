@@ -34,6 +34,7 @@ import { Input } from "@/components/ui/Input";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
+import { useSubmitLoadingSync } from "@/components/providers/SubmitOverlayProvider";
 import {
   getCustomers,
   createCustomer,
@@ -250,6 +251,9 @@ export default function CustomersPage() {
   const [returnQty, setReturnQty] = React.useState<number>(1);
   const [returnNotes, setReturnNotes] = React.useState<string>("");
   const [isSubmittingReturn, setIsSubmittingReturn] = React.useState(false);
+
+  useSubmitLoadingSync(isSubmitting, "Saving Customer Details...", "কাস্টমার তথ্য সংরক্ষণ হচ্ছে...");
+  useSubmitLoadingSync(isSubmittingReturn, "Collecting Jars...", "জার ফেরত নেওয়া হচ্ছে...");
 
   const openCollectJarsModal = (customer: CustomerRecord) => {
     setCustomerForReturn(customer);

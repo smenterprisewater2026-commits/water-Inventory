@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/Input";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { Pagination } from "@/components/ui/Pagination";
 import { useToast } from "@/components/ui/Toast";
+import { useSubmitLoadingSync } from "@/components/providers/SubmitOverlayProvider";
 import {
   getUnifiedFinancialSpendingReport,
   recordExpense,
@@ -92,6 +93,8 @@ export default function UnifiedExpensesFinancialPage() {
   const [description, setDescription] = React.useState("");
   const [vehicleNumber, setVehicleNumber] = React.useState("");
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+
+  useSubmitLoadingSync(isSubmitting, "Recording Expense...", "খরচের হিসাব সংরক্ষণ হচ্ছে...");
   const [expenseErrors, setExpenseErrors] = React.useState<{
     amount?: string;
     description?: string;

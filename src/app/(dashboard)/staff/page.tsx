@@ -33,6 +33,7 @@ import { Input } from "@/components/ui/Input";
 import { Dialog } from "@/components/ui/Dialog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
+import { useSubmitLoadingSync } from "@/components/providers/SubmitOverlayProvider";
 import { StaffRecord, CreateStaffAccountInput } from "@/modules/staff/staff.schema";
 import {
   getStaffMembers,
@@ -179,6 +180,10 @@ export default function StaffManagementPage() {
   const [newCanCustomers, setNewCanCustomers] = React.useState(false);
   const [newCanOrders, setNewCanOrders] = React.useState(true);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+
+  useSubmitLoadingSync(isSubmitting, "Saving Staff Account...", "স্টাফ তথ্য সংরক্ষণ হচ্ছে...");
+  useSubmitLoadingSync(isDelivering, "Completing Delivery...", "ডেলিভারি সম্পন্ন হচ্ছে...");
+  useSubmitLoadingSync(isSubmittingReturn, "Updating Jars...", "জার হিসাব আপডেট হচ্ছে...");
   const [createErrors, setCreateErrors] = React.useState<{
     fullName?: string;
     phone?: string;

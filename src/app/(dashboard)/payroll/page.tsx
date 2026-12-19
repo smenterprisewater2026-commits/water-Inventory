@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
+import { useSubmitLoadingSync } from "@/components/providers/SubmitOverlayProvider";
 import { useIdempotentSubmit } from "@/lib/idempotency";
 import {
   getStaffSalarySummaries,
@@ -77,6 +78,8 @@ export default function StaffSalaryPage() {
   const [paymentMethod, setPaymentMethod] = React.useState<SalaryPaymentMethod>("BANK_TRANSFER");
   const [salaryNotes, setSalaryNotes] = React.useState("");
   const [isDisbursing, setIsDisbursing] = React.useState(false);
+
+  useSubmitLoadingSync(isDisbursing, "Disbursing Salary...", "বেতন প্রদান সম্পন্ন হচ্ছে...");
   const [salaryModalError, setSalaryModalError] = React.useState<string | null>(null);
 
   // Give Salary Advance Modal State

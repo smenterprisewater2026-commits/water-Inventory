@@ -23,6 +23,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Pagination } from "@/components/ui/Pagination";
 import { useToast } from "@/components/ui/Toast";
+import { useSubmitLoadingSync } from "@/components/providers/SubmitOverlayProvider";
 import { getSuppliers, createSupplier, updateSupplier } from "@/modules/suppliers/supplier.service";
 import {
   SupplierRecord,
@@ -73,6 +74,8 @@ export default function SuppliersPage() {
   // Add Supplier Modal
   const [isAddModalOpen, setIsAddModalOpen] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+
+  useSubmitLoadingSync(isSubmitting, "Saving Supplier...", "সাপ্লায়ার তথ্য সংরক্ষণ হচ্ছে...");
   const [name, setName] = React.useState("");
   const [contactPerson, setContactPerson] = React.useState("");
   const [phone, setPhone] = React.useState("");
