@@ -906,10 +906,22 @@ export default function PurchasesPage() {
             />
           ) : (
             <>
-              {/* Mobile View: High-density Purchase Order Cards */}
-              <div className="md:hidden divide-y divide-border/60">
-                {filteredPurchases.map((p) => (
-                  <div key={p.id} className="p-3.5 space-y-2.5">
+              {/* Mobile View: Vibrant Color-Coded Purchase Order Cards */}
+              <div className="md:hidden space-y-2.5 p-2.5">
+                {filteredPurchases.map((p) => {
+                  const isReceived = p.status === "RECEIVED";
+                  const isPartial = p.status === "PARTIALLY_RECEIVED";
+                  return (
+                  <div
+                    key={p.id}
+                    className={`rounded-2xl border-2 border-l-4 p-3 space-y-2 shadow-sm ${
+                      isReceived
+                        ? "border-emerald-300 dark:border-emerald-700 border-l-emerald-600 bg-gradient-to-br from-emerald-100/95 via-teal-50/90 to-emerald-50 dark:from-emerald-950/60 dark:via-teal-950/40 dark:to-slate-900"
+                        : isPartial
+                        ? "border-sky-300 dark:border-sky-700 border-l-sky-600 bg-gradient-to-br from-sky-100/90 via-cyan-50/90 to-blue-50 dark:from-sky-950/60 dark:via-cyan-950/40 dark:to-slate-900"
+                        : "border-amber-300 dark:border-amber-700 border-l-amber-500 bg-gradient-to-br from-amber-100/95 via-yellow-50/90 to-orange-50 dark:from-amber-950/60 dark:via-orange-950/40 dark:to-slate-900"
+                    }`}
+                  >
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="flex items-center gap-1.5 flex-wrap">
@@ -1008,7 +1020,8 @@ export default function PurchasesPage() {
                       )}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
 
               {/* Desktop View: Full Data Table */}

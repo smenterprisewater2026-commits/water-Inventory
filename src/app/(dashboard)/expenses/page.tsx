@@ -526,7 +526,7 @@ export default function UnifiedExpensesFinancialPage() {
             </p>
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {filteredTransactions.map((tx) => {
               const isPurchase = tx.sourceType === "PURCHASE";
               const isSalary = tx.sourceType === "SALARY";
@@ -535,7 +535,15 @@ export default function UnifiedExpensesFinancialPage() {
               return (
                 <div
                   key={tx.id}
-                  className="rounded-2xl border-2 border-border/80 bg-card p-4 shadow-sm hover:border-primary/50 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className={`rounded-2xl border-2 border-l-4 p-3.5 shadow-sm transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
+                    isPurchase
+                      ? "border-sky-300 dark:border-sky-700 border-l-sky-600 bg-gradient-to-br from-sky-100/90 via-blue-50/85 to-cyan-50 dark:from-sky-950/60 dark:via-blue-950/40 dark:to-slate-900"
+                      : isSalary
+                      ? "border-purple-300 dark:border-purple-700 border-l-purple-600 bg-gradient-to-br from-purple-100/90 via-violet-50/85 to-fuchsia-50 dark:from-purple-950/60 dark:via-violet-950/40 dark:to-slate-900"
+                      : isFuel
+                      ? "border-amber-300 dark:border-amber-700 border-l-amber-500 bg-gradient-to-br from-amber-100/95 via-yellow-50/90 to-orange-50 dark:from-amber-950/60 dark:via-orange-950/40 dark:to-slate-900"
+                      : "border-rose-300 dark:border-rose-700 border-l-rose-600 bg-gradient-to-br from-rose-100/90 via-pink-50/85 to-orange-50/80 dark:from-rose-950/60 dark:via-pink-950/40 dark:to-slate-900"
+                  }`}
                 >
                   <div className="flex items-start gap-3">
                     <div

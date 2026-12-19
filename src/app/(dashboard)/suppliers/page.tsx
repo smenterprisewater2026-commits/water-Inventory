@@ -490,11 +490,19 @@ export default function SuppliersPage() {
           }}
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.map((s) => (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          {filtered.map((s) => {
+            const hasDue = Number(s.current_payable || 0) > 0;
+            return (
             <div
               key={s.id}
-              className="rounded-2xl border-2 border-border/80 bg-card hover:bg-muted/10 p-4 transition-all hover:border-cyan-500/50 shadow-xs flex flex-col justify-between"
+              className={`rounded-2xl border-2 border-l-4 p-3.5 transition-all shadow-sm flex flex-col justify-between ${
+                !s.is_active
+                  ? "border-slate-300 dark:border-slate-700 border-l-slate-500 bg-gradient-to-br from-slate-100 to-slate-50 dark:from-slate-900 dark:to-slate-950 opacity-80"
+                  : hasDue
+                  ? "border-rose-300 dark:border-rose-700 border-l-rose-600 bg-gradient-to-br from-rose-100/90 via-amber-50/85 to-orange-50/80 dark:from-rose-950/60 dark:via-amber-950/40 dark:to-slate-900"
+                  : "border-emerald-300 dark:border-emerald-700 border-l-emerald-600 bg-gradient-to-br from-emerald-100/90 via-teal-50/85 to-cyan-50/75 dark:from-emerald-950/60 dark:via-teal-950/40 dark:to-slate-900"
+              }`}
             >
               <div>
                 {/* Header Row */}
@@ -634,7 +642,8 @@ export default function SuppliersPage() {
                 </Button>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
