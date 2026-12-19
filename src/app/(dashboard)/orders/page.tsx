@@ -147,10 +147,8 @@ export default function OrdersPage() {
     deliveryDate?: string;
     deliveryAddress?: string;
     items?: string;
-    priceOverrideReason?: string;
   }>({});
   const [priceDrafts, setPriceDrafts] = React.useState<Record<string, string>>({});
-  const [priceOverrideReason, setPriceOverrideReason] = React.useState("");
   const [savePriceForFutureOrders, setSavePriceForFutureOrders] = React.useState(false);
   const [showQuickAddCustomer, setShowQuickAddCustomer] = React.useState(false);
   const [quickCustName, setQuickCustName] = React.useState("");
@@ -167,7 +165,6 @@ export default function OrdersPage() {
   const deliveryDateRef = React.useRef<HTMLDivElement | null>(null);
   const deliveryAddressRef = React.useRef<HTMLDivElement | null>(null);
   const itemsSectionRef = React.useRef<HTMLDivElement | null>(null);
-  const priceOverrideRef = React.useRef<HTMLDivElement | null>(null);
 
   // Cancellation Modal State
   const [orderToCancel, setOrderToCancel] = React.useState<OrderRecord | null>(null);
@@ -365,7 +362,6 @@ export default function OrdersPage() {
     setOrderCatalogCategory("ALL");
     setOrderFormErrors({});
     setPriceDrafts({});
-    setPriceOverrideReason("");
     setSavePriceForFutureOrders(false);
     setShowQuickAddCustomer(false);
     setQuickCustName("");
@@ -712,7 +708,6 @@ export default function OrdersPage() {
       deliveryDate?: string;
       deliveryAddress?: string;
       items?: string;
-      priceOverrideReason?: string;
     } = {};
 
     if (!selectedCustomerId) {
@@ -733,10 +728,6 @@ export default function OrdersPage() {
       errors.items = "Please add at least 1 product to the order cart.";
     }
 
-    if (hasPriceOverride && priceOverrideReason.trim().length < 5) {
-      errors.priceOverrideReason = "Price override reason is required (minimum 5 characters).";
-    }
-
     if (Object.keys(errors).length > 0) {
       setOrderFormErrors(errors);
       const firstTarget = errors.customer
@@ -745,9 +736,7 @@ export default function OrdersPage() {
           ? deliveryDateRef.current
           : errors.deliveryAddress
             ? deliveryAddressRef.current
-            : errors.items
-              ? itemsSectionRef.current
-              : priceOverrideRef.current;
+            : itemsSectionRef.current;
       firstTarget?.scrollIntoView({ behavior: "smooth", block: "center" });
       addToast({
         type: "error",
@@ -826,7 +815,7 @@ export default function OrdersPage() {
           ? "Store Counter Pickup (গ্রাহক নিজে সংগ্রহ করবেন)"
           : (deliveryAddress.trim() || cust?.address || "Customer Address"),
         notes: (isSelfPickup ? "[SELF-PICKUP] " : "") + (orderNotes.trim() || ""),
-        price_override_reason: hasPriceOverride ? priceOverrideReason.trim() : null,
+        price_override_reason: null,
         items: payloadItems,
       };
 
@@ -2540,9 +2529,7 @@ export default function OrdersPage() {
                     onClick={() => {
                       setItemRows([]);
                       setPriceDrafts({});
-                      setPriceOverrideReason("");
                       setSavePriceForFutureOrders(false);
-                      setOrderFormErrors((p) => ({ ...p, priceOverrideReason: undefined }));
                     }}
                     className="text-[11px] font-bold text-rose-600 hover:text-rose-700 dark:text-rose-400 cursor-pointer"
                   >
@@ -2657,60 +2644,10 @@ export default function OrdersPage() {
                 </div>
               )}
 
-              {/* Owner Price Override Reason & Save For Future Orders */}
+              {/* Save Modified Price For Future Orders */}
               {hasPriceOverride && (
-                <div
-                  ref={priceOverrideRef}
-                  className={`p-3.5 rounded-xl border-2 space-y-3 transition-colors ${
-                    orderFormErrors.priceOverrideReason
-                      ? "border-red-500 ring-2 ring-red-500/20 bg-red-50/40 dark:bg-red-950/20"
-                      : "border-amber-500/40 bg-amber-500/5"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <label className="text-xs font-black text-foreground">
-                      Price Change Reason (দাম পরিবর্তনের কারণ) *
-                    </label>
-                    <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300">
-                      Owner Override ({overriddenRows.length} item{overriddenRows.length > 1 ? "s" : ""})
-                    </span>
-                  </div>
-
-                  <Input
-                    placeholder="e.g. Bulk order discount or regular customer agreed rate (min 5 chars)"
-                    value={priceOverrideReason}
-                    onChange={(e) => {
-                      setPriceOverrideReason(e.target.value);
-                      if (e.target.value.trim().length >= 5) {
-                        setOrderFormErrors((p) => ({ ...p, priceOverrideReason: undefined }));
-                      }
-                    }}
-                    error={orderFormErrors.priceOverrideReason}
-                    className="text-xs bg-background"
-                  />
-
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    {[
-                      "Bulk order discount",
-                      "Regular customer rate",
-                      "Goodwill / loyalty discount",
-                      "Wholesale price match",
-                    ].map((presetReason) => (
-                      <button
-                        key={presetReason}
-                        type="button"
-                        onClick={() => {
-                          setPriceOverrideReason(presetReason);
-                          setOrderFormErrors((p) => ({ ...p, priceOverrideReason: undefined }));
-                        }}
-                        className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-card border border-border hover:bg-muted text-muted-foreground cursor-pointer"
-                      >
-                        + {presetReason}
-                      </button>
-                    ))}
-                  </div>
-
-                  <label className="flex items-start gap-2.5 pt-2 border-t border-border/60 cursor-pointer text-xs">
+                <div className="p-3.5 rounded-xl border border-amber-500/40 bg-amber-500/5">
+                  <label className="flex items-start gap-2.5 cursor-pointer text-xs">
                     <input
                       type="checkbox"
                       checked={savePriceForFutureOrders}
