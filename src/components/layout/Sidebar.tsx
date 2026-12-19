@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { NAVIGATION_GROUPS, NavItem } from "@/lib/constants";
 import { Droplets, ChevronLeft, ChevronRight, Lock } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { ResetDatabaseButton } from "@/components/layout/ResetDatabaseButton";
 import { useAppSession } from "@/components/providers/AppSessionProvider";
 
 export interface SidebarProps {
@@ -161,21 +162,24 @@ export function Sidebar({
         })}
       </div>
 
-      {/* Footer Info & Theme Toggle */}
-      <div className="p-2.5 border-t border-slate-800/80 bg-slate-950/60 flex items-center justify-between">
-        {!isCollapsed ? (
-          <>
-            <div className="flex flex-col">
-              <span className="text-[11px] font-bold text-slate-300">AquaTrack ERP</span>
-              <span className="text-[9px] text-emerald-400 font-semibold">● v1.0 Live</span>
+      {/* Footer Info, Reset Database & Theme Toggle */}
+      <div className="p-2.5 border-t border-slate-800/80 bg-slate-950/60 space-y-2">
+        <ResetDatabaseButton collapsed={isCollapsed} />
+        <div className="flex items-center justify-between">
+          {!isCollapsed ? (
+            <>
+              <div className="flex flex-col">
+                <span className="text-[11px] font-bold text-slate-300">AquaTrack ERP</span>
+                <span className="text-[9px] text-emerald-400 font-semibold">● v1.0 Live</span>
+              </div>
+              <ThemeToggle variant="pill" className="h-7 px-2 text-[11px] bg-slate-900 border-slate-700 text-slate-200" />
+            </>
+          ) : (
+            <div className="w-full flex justify-center">
+              <ThemeToggle className="h-8 w-8 bg-slate-900 border-slate-700 text-slate-200" />
             </div>
-            <ThemeToggle variant="pill" className="h-7 px-2 text-[11px] bg-slate-900 border-slate-700 text-slate-200" />
-          </>
-        ) : (
-          <div className="w-full flex justify-center">
-            <ThemeToggle className="h-8 w-8 bg-slate-900 border-slate-700 text-slate-200" />
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </aside>
   );

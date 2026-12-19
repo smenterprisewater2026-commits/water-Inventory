@@ -22,6 +22,8 @@ export const StockAdjustmentInputSchema = z.object({
   quantity_delta: z.number().int("Quantity delta must be an integer"),
   reason: z.string().min(3, "Adjustment reason must be at least 3 characters").max(255).optional().default("Stock updated via inventory manager"),
   movement_type: StockMovementTypeEnum.optional().default("PHYSICAL_AUDIT_ADJUSTMENT"),
+  unit_cost: z.number().nonnegative("Unit buying price cannot be negative").optional(),
+  total_cost: z.number().nonnegative("Total buying price cannot be negative").optional(),
 });
 
 export type StockAdjustmentInput = z.input<typeof StockAdjustmentInputSchema>;

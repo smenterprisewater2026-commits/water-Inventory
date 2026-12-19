@@ -172,11 +172,49 @@ export async function adjustStock(
       return { success: false, error: error.message };
     }
 
+    const newStock = Number(data.new_stock);
+
+    // If owner supplied a buying price when adding stock, update weighted-average cost_price
+    // so total asset value reflects the exact purchase value added (e.g. 25 jars @ ₹10 = ₹250).
+    if (
+      validated.quantity_delta > 0 &&
+      (validated.unit_cost !== undefined || validated.total_cost !== undefined)
+    ) {
+      const addedQty = validated.quantity_delta;
+      const addedTotalCost =
+        validated.total_cost !== undefined
+          ? validated.total_cost
+          : (validated.unit_cost ?? 0) * addedQty;
+
+      if (addedTotalCost >= 0 && newStock > 0) {
+        const { data: prodRow } = await supabase
+          .from("products")
+          .select("cost_price")
+          .eq("id", validated.product_id)
+          .maybeSingle();
+
+        const prevCost = Number(prodRow?.cost_price || 0);
+        const prevStock = Math.max(0, newStock - addedQty);
+        const newWeightedCost =
+          prevStock === 0
+            ? addedTotalCost / addedQty
+            : (prevStock * prevCost + addedTotalCost) / newStock;
+
+        await supabase
+          .from("products")
+          .update({
+            cost_price: Number(newWeightedCost.toFixed(4)),
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", validated.product_id);
+      }
+    }
+
     return {
       success: true,
       data: {
         success: true,
-        newStock: Number(data.new_stock),
+        newStock,
       },
     };
   } catch (err: unknown) {

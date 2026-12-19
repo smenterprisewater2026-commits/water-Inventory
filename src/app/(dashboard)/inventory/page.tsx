@@ -20,16 +20,21 @@ import {
   Sparkles,
   SlidersHorizontal,
   Users,
+  Pencil,
+  Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { SkuFormModal } from "@/components/inventory/SkuFormModal";
 import { useToast } from "@/components/ui/Toast";
 import {
   getInventoryStockLevels,
   getStockMovements,
   adjustStock,
 } from "@/modules/inventory/inventory.service";
+import { deleteProduct } from "@/modules/products/product.service";
 import {
   InventoryItemRecord,
   InventoryMovementRecord,
@@ -139,24 +144,68 @@ export default function SingleWarehouseInventoryPage() {
   const [stockMode, setStockMode] = React.useState<"add" | "remove">("add");
   const [qtyString, setQtyString] = React.useState<string>("");
   const [qtyError, setQtyError] = React.useState<string>("");
+  const [unitCostStr, setUnitCostStr] = React.useState<string>("");
+  const [totalCostStr, setTotalCostStr] = React.useState<string>("");
   const [adjustReason, setAdjustReason] = React.useState("");
   const [adjustType, setAdjustType] = React.useState<StockMovementType>("PURCHASE_RECEIPT");
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
+  // Catalog SKU Create / Edit / Delete Modal State
+  const [isSkuModalOpen, setIsSkuModalOpen] = React.useState(false);
+  const [editingSkuItem, setEditingSkuItem] = React.useState<InventoryItemRecord | null>(null);
+  const [skuToDelete, setSkuToDelete] = React.useState<InventoryItemRecord | null>(null);
+  const [isDeletingSku, setIsDeletingSku] = React.useState(false);
+
+  const openCreateSkuModal = () => {
+    setEditingSkuItem(null);
+    setIsSkuModalOpen(true);
+  };
+
+  const openEditSkuModal = (product: InventoryItemRecord) => {
+    setEditingSkuItem(product);
+    setIsSkuModalOpen(true);
+  };
+
+  const handleConfirmDeleteSku = async () => {
+    if (!skuToDelete || isDeletingSku) return;
+    setIsDeletingSku(true);
+    try {
+      const res = await deleteProduct(skuToDelete.product_id);
+      if (!res.success) {
+        addToast({
+          type: "error",
+          title: "Delete Failed",
+          message: res.error || "Could not delete catalog SKU.",
+        });
+        return;
+      }
+      setItems((prev) => prev.filter((it) => it.product_id !== skuToDelete.product_id));
+      addToast({
+        type: "success",
+        title: res.data?.deactivated ? "SKU Archived" : "SKU Deleted",
+        message: res.data?.deactivated
+          ? `"${skuToDelete.name}" has historical records and was deactivated from the catalog.`
+          : `"${skuToDelete.name}" was deleted from the catalog.`,
+      });
+      setSkuToDelete(null);
+      loadData(true);
+    } finally {
+      setIsDeletingSku(false);
+    }
+  };
+
   const openAddStockModal = (product?: InventoryItemRecord) => {
     const targetProduct = product || selectedProduct || (items.length > 0 ? items[0] : null);
     if (!targetProduct && items.length === 0) {
-      addToast({
-        type: "info",
-        title: "No Products",
-        message: "No products exist in warehouse catalog to add stock.",
-      });
+      openCreateSkuModal();
       return;
     }
     setSelectedProduct(targetProduct);
     setStockMode("add");
     setQtyString("");
     setQtyError("");
+    setUnitCostStr(targetProduct && targetProduct.cost_price > 0 ? String(targetProduct.cost_price) : "");
+    setTotalCostStr("");
     setAdjustReason("");
     setAdjustType("PURCHASE_RECEIPT");
     setIsAdjustModalOpen(true);
@@ -167,6 +216,8 @@ export default function SingleWarehouseInventoryPage() {
     setStockMode(mode);
     setQtyString("");
     setQtyError("");
+    setUnitCostStr(mode === "add" && product.cost_price > 0 ? String(product.cost_price) : "");
+    setTotalCostStr("");
     setAdjustReason("");
     setAdjustType(mode === "add" ? "PURCHASE_RECEIPT" : "DAMAGE_WRITEOFF");
     setIsAdjustModalOpen(true);
@@ -300,6 +351,16 @@ export default function SingleWarehouseInventoryPage() {
       : `Manual stock deduction (- ${parsedQty} units)`;
 
     const productSnapshot = selectedProduct;
+    const parsedUnitCost = unitCostStr.trim() !== "" ? Number(unitCostStr) : undefined;
+    const parsedTotalCost = totalCostStr.trim() !== "" ? Number(totalCostStr) : undefined;
+    const addedBatchValue =
+      stockMode === "add"
+        ? parsedTotalCost !== undefined && !Number.isNaN(parsedTotalCost)
+          ? parsedTotalCost
+          : parsedUnitCost !== undefined && !Number.isNaN(parsedUnitCost)
+          ? parsedUnitCost * parsedQty
+          : undefined
+        : undefined;
 
     // OPTIMISTIC LOCAL UPDATE (Under 50ms)
     setItems((prevItems) =>
@@ -307,12 +368,17 @@ export default function SingleWarehouseInventoryPage() {
         if (item.product_id === productSnapshot.product_id) {
           const newCurrent = Math.max(0, item.current_stock + appliedQty);
           const newAvailable = Math.max(0, item.available_stock + appliedQty);
-          const unitCost = item.current_stock > 0 ? item.valuation / item.current_stock : 0;
+          const nextValuation =
+            stockMode === "add" && addedBatchValue !== undefined
+              ? Math.round((item.valuation + addedBatchValue) * 100) / 100
+              : Math.round(
+                  newCurrent * (item.current_stock > 0 ? item.valuation / item.current_stock : item.cost_price)
+                );
           return {
             ...item,
             current_stock: newCurrent,
             available_stock: newAvailable,
-            valuation: Math.round(newCurrent * unitCost),
+            valuation: nextValuation,
           };
         }
         return item;
@@ -322,6 +388,8 @@ export default function SingleWarehouseInventoryPage() {
     // INSTANT CLOSE MODAL & POPUP CONFIRMATION
     setIsAdjustModalOpen(false);
     setQtyString("");
+    setUnitCostStr("");
+    setTotalCostStr("");
     setAdjustReason("");
 
     addToast({
@@ -337,6 +405,9 @@ export default function SingleWarehouseInventoryPage() {
         quantity_delta: appliedQty,
         movement_type: adjustType,
         reason: finalReason,
+        ...(stockMode === "add" && addedBatchValue !== undefined
+          ? { total_cost: addedBatchValue, unit_cost: parsedUnitCost }
+          : {}),
       });
 
       if (!res.success) {
@@ -496,7 +567,7 @@ export default function SingleWarehouseInventoryPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
           <Button
             size="sm"
             variant="outline"
@@ -506,6 +577,16 @@ export default function SingleWarehouseInventoryPage() {
           >
             <RotateCcw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
             <span>Refresh</span>
+          </Button>
+
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={openCreateSkuModal}
+            className="gap-1.5 text-xs h-9 sm:h-10 px-3 rounded-xl border-sky-400/50 bg-sky-500/20 text-white hover:bg-sky-500/30 font-bold cursor-pointer"
+          >
+            <PackagePlus className="h-3.5 w-3.5" />
+            <span>+ New SKU</span>
           </Button>
 
           <Button
@@ -894,10 +975,30 @@ export default function SingleWarehouseInventoryPage() {
                         variant="ghost"
                         size="sm"
                         onClick={() => openProductHistory(item)}
-                        className="h-11 px-3.5 text-xs font-bold text-muted-foreground hover:text-foreground rounded-xl border-2 border-border bg-card hover:bg-muted dark:border-slate-700 dark:bg-slate-900/80 dark:text-slate-300 dark:hover:text-white active:scale-95 transition-all cursor-pointer"
+                        className="h-11 px-3 text-xs font-bold text-muted-foreground hover:text-foreground rounded-xl border-2 border-border bg-card hover:bg-muted dark:border-slate-700 dark:bg-slate-900/80 dark:text-slate-300 dark:hover:text-white active:scale-95 transition-all cursor-pointer"
                         title="View stock history"
                       >
-                        <History className="h-4.5 w-4.5" />
+                        <History className="h-4 w-4" />
+                      </Button>
+
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openEditSkuModal(item)}
+                        className="h-11 px-3 text-xs font-bold text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/30 rounded-xl border-2 border-border bg-card cursor-pointer"
+                        title="Edit catalog SKU"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setSkuToDelete(item)}
+                        className="h-11 px-3 text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-xl border-2 border-border bg-card cursor-pointer"
+                        title="Delete catalog SKU"
+                      >
+                        <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
                   </div>
@@ -1030,6 +1131,24 @@ export default function SingleWarehouseInventoryPage() {
                                 title="View audit history"
                               >
                                 <History className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => openEditSkuModal(item)}
+                                className="h-8 px-2 text-xs text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/30 rounded-lg"
+                                title="Edit catalog SKU"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setSkuToDelete(item)}
+                                className="h-8 px-2 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg"
+                                title="Delete catalog SKU"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
                               </Button>
                             </div>
                           </td>
@@ -1426,6 +1545,70 @@ export default function SingleWarehouseInventoryPage() {
                 </select>
               </div>
 
+              {/* Buying Price / Asset Value (Add Stock mode only) */}
+              {stockMode === "add" && (
+                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black text-emerald-800 dark:text-emerald-300">
+                      Buying Price / Asset Value (কেনা দাম)
+                    </span>
+                    <span className="text-[10px] font-semibold text-muted-foreground">
+                      Optional • Updates total asset value
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-bold text-foreground block">
+                        Price per Unit (₹)
+                      </label>
+                      <Input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        placeholder="e.g. 10"
+                        value={unitCostStr}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setUnitCostStr(v);
+                          const q = parseFloat(qtyString);
+                          const u = parseFloat(v);
+                          if (!Number.isNaN(q) && q > 0 && !Number.isNaN(u) && u >= 0) {
+                            setTotalCostStr(String(Math.round(q * u * 100) / 100));
+                          } else if (v === "") {
+                            setTotalCostStr("");
+                          }
+                        }}
+                        className="text-xs h-9 rounded-lg bg-background"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-bold text-foreground block">
+                        Total Asset Value (₹)
+                      </label>
+                      <Input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        placeholder="e.g. 250"
+                        value={totalCostStr}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setTotalCostStr(v);
+                          const q = parseFloat(qtyString);
+                          const t = parseFloat(v);
+                          if (!Number.isNaN(q) && q > 0 && !Number.isNaN(t) && t >= 0) {
+                            setUnitCostStr(String(Math.round((t / q) * 100) / 100));
+                          } else if (v === "") {
+                            setUnitCostStr("");
+                          }
+                        }}
+                        className="text-xs h-9 rounded-lg bg-background"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* Notes / Reason */}
               <div className="space-y-1.5">
                 <label htmlFor="adjust-reason-input" className="text-xs font-bold text-foreground dark:text-white block">
@@ -1478,6 +1661,27 @@ export default function SingleWarehouseInventoryPage() {
             </form>
           </div>
         </div>
+      )}
+
+      {/* Catalog SKU Create / Edit Modal */}
+      <SkuFormModal
+        isOpen={isSkuModalOpen}
+        onClose={() => setIsSkuModalOpen(false)}
+        editingItem={editingSkuItem}
+        onSaved={() => loadData(true)}
+      />
+
+      {/* Delete Catalog SKU Confirmation */}
+      {skuToDelete && (
+        <ConfirmDialog
+          isOpen={Boolean(skuToDelete)}
+          onClose={() => !isDeletingSku && setSkuToDelete(null)}
+          onConfirm={handleConfirmDeleteSku}
+          title={`Delete "${skuToDelete.name}"?`}
+          description="If this SKU has no historical orders or stock records, it will be permanently deleted. Otherwise, it will be deactivated to preserve history."
+          confirmLabel="Delete SKU"
+          isLoading={isDeletingSku}
+        />
       )}
     </div>
   );

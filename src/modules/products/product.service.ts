@@ -302,3 +302,40 @@ export async function activateProduct(id: string): Promise<ActionResponse<Produc
     return { success: false, error: message };
   }
 }
+
+/**
+ * Delete a catalog SKU. If historical orders/sales/movements reference it,
+ * soft-delete (deactivate) it instead so accounting history stays intact.
+ */
+export async function deleteProduct(
+  id: string
+): Promise<ActionResponse<{ deleted: boolean; deactivated?: boolean }>> {
+  try {
+    const supabase = await createClient();
+
+    // Remove zero-history warehouse balance row first so unreferenced SKUs delete cleanly
+    await supabase.from("inventory_balances").delete().eq("product_id", id);
+
+    const { error } = await supabase.from("products").delete().eq("id", id);
+    if (error) {
+      const isReferenced =
+        error.code === "23503" || /foreign key|violates/i.test(error.message);
+      if (isReferenced) {
+        const { error: deactErr } = await supabase
+          .from("products")
+          .update({ is_active: false, updated_at: new Date().toISOString() })
+          .eq("id", id);
+        if (deactErr) {
+          return { success: false, error: deactErr.message };
+        }
+        return { success: true, data: { deleted: false, deactivated: true } };
+      }
+      return { success: false, error: error.message };
+    }
+
+    return { success: true, data: { deleted: true } };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Failed to delete product.";
+    return { success: false, error: message };
+  }
+}

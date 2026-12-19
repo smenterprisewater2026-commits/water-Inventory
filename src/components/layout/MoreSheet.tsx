@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/Toast";
 import { useAppSession } from "@/components/providers/AppSessionProvider";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { ResetDatabaseButton } from "@/components/layout/ResetDatabaseButton";
 import { signOutAndReplaceLogin } from "@/lib/auth/logout";
 
 interface MoreSheetProps {
@@ -360,6 +361,8 @@ export function MoreSheet({ isOpen, onClose }: MoreSheetProps) {
             <span className="text-xs font-bold text-muted-foreground">App Appearance:</span>
             <ThemeToggle variant="segmented" />
           </div>
+
+          <ResetDatabaseButton className="text-rose-600 dark:text-rose-400 hover:bg-rose-500/10" />
 
           <div className="flex items-center justify-between pt-1 border-t border-border/50">
             <Link
