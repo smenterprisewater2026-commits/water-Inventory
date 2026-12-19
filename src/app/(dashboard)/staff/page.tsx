@@ -664,20 +664,20 @@ export default function StaffManagementPage() {
   const unassignedOrders = staffOrdersMap.get("unassigned") || [];
 
   return (
-    <div className="space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-3.5 sm:space-y-5">
+      {/* Vibrant Purple Header */}
+      <div className="rounded-2xl bg-gradient-to-r from-purple-700 via-violet-600 to-indigo-600 text-white p-4 sm:p-5 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-foreground">
-              Staff & Daily Deliveries (স্টাফ ও দৈনিক ডেলিভারি)
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className="text-lg sm:text-2xl font-black tracking-tight text-white">
+              Staff & Deliveries (স্টাফ)
             </h1>
-            <Badge variant="primary" className="text-xs font-bold">
-              Fleet Delivery
+            <Badge className="bg-white/20 text-white border border-white/25 text-[10px] font-bold">
+              Team & Fleet
             </Badge>
           </div>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            Track daily customer stops, jars delivered, empty containers collected, and money collected per staff member.
+          <p className="text-xs text-purple-100 mt-0.5">
+            Manage drivers, PINs, access rights, and daily deliveries.
           </p>
         </div>
 
@@ -685,10 +685,10 @@ export default function StaffManagementPage() {
           <Button
             size="sm"
             onClick={() => setIsCreateModalOpen(true)}
-            className="gap-1.5 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white font-bold shadow-xs active:scale-95"
+            className="gap-1.5 h-9 bg-white text-purple-700 hover:bg-purple-50 font-black shadow-sm active:scale-95 cursor-pointer"
           >
             <UserPlus className="h-4 w-4" />
-            <span>+ Add Staff Member</span>
+            <span>+ Add Staff</span>
           </Button>
         </div>
       </div>

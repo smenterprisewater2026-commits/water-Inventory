@@ -145,32 +145,32 @@ export default function FinancialReportsPage() {
     report.total_invoiced_gross === 0;
 
   return (
-    <div className="space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-3.5 sm:space-y-5">
+      {/* Vibrant Purple Header */}
+      <div className="rounded-2xl bg-gradient-to-r from-purple-700 via-fuchsia-600 to-indigo-600 text-white p-4 sm:p-5 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              Managerial Profit & Financial Intelligence
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className="text-lg sm:text-2xl font-black tracking-tight text-white">
+              Profit & Reports
             </h1>
-            <Badge variant="primary" className="text-xs">
-              Section 12 Accrual Ledger
+            <Badge className="bg-white/20 text-white border border-white/25 text-[10px] font-bold">
+              Financial Summary
             </Badge>
           </div>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            Strict separation of sales vs collections, purchases vs expenses, and deposits as liabilities.
+          <p className="text-xs text-purple-100 mt-0.5">
+            Revenue, expenses, net profit, and downloadable CSV reports.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           {report && (
             <Button
               variant="outline"
               size="sm"
               onClick={handleExportCSV}
-              className="gap-1.5 text-xs font-semibold"
+              className="gap-1.5 text-xs h-8 font-bold bg-white/15 hover:bg-white/25 border-white/25 text-white hover:text-white"
             >
-              <Download className="h-3.5 w-3.5 text-primary" />
+              <Download className="h-3.5 w-3.5" />
               Export CSV
             </Button>
           )}

@@ -489,31 +489,34 @@ export default function ProductsPage() {
   }, [products, stockMap]);
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-3.5 sm:space-y-5">
+      {/* Vibrant Purple Page Header */}
+      <div className="rounded-2xl bg-gradient-to-r from-purple-700 via-violet-600 to-fuchsia-600 text-white p-4 sm:p-5 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              Product Master Catalog
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className="text-lg sm:text-2xl font-black tracking-tight text-white">
+              Product Catalog (পণ্য তালিকা)
             </h1>
-            <Badge variant="primary" className="text-xs">
-              Item Registry & Pricing
+            <Badge className="bg-white/20 text-white border border-white/25 text-[10px] font-bold">
+              SKUs & Prices
             </Badge>
           </div>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            Configure refillable 20L jars, packaged waters, dispensers, GST tax rates, and base sale prices.
+          <p className="text-xs text-purple-100 mt-0.5">
+            Manage water jars, packaged bottles, drinks, and base prices.
           </p>
         </div>
 
-        <Button onClick={handleOpenAddModal} className="gap-2 shadow-xs">
+        <Button
+          onClick={handleOpenAddModal}
+          className="gap-1.5 h-9 bg-white text-purple-700 hover:bg-purple-50 font-black shadow-sm cursor-pointer"
+        >
           <Plus className="h-4 w-4" />
           Add Product
         </Button>
       </div>
 
       {/* 4 Summary KPI Cards */}
-      <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
         <Card className="border-border shadow-xs">
           <CardContent className="p-3.5 sm:p-4">
             <div className="flex items-center justify-between">

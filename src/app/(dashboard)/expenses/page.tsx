@@ -272,9 +272,9 @@ export default function UnifiedExpensesFinancialPage() {
   });
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-16 px-3 sm:px-6">
-      {/* 1. VISUAL PAGE HEADER */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border border-slate-800 p-5 sm:p-7 text-white shadow-xl">
+    <div className="space-y-3.5 sm:space-y-5 max-w-7xl mx-auto pb-16">
+      {/* 1. VIBRANT PURPLE PAGE HEADER */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-purple-700 via-violet-600 to-fuchsia-600 p-4 sm:p-6 text-white shadow-lg">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md text-xs font-semibold text-sky-300 mb-2">

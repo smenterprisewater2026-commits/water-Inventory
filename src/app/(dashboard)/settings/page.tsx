@@ -210,31 +210,31 @@ export default function BusinessSettingsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-3.5 sm:space-y-5">
+      {/* Vibrant Purple Header */}
+      <div className="rounded-2xl bg-gradient-to-r from-indigo-700 via-purple-600 to-fuchsia-600 text-white p-4 sm:p-5 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              Business Profile & Enterprise Settings
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className="text-lg sm:text-2xl font-black tracking-tight text-white">
+              Business Settings
             </h1>
-            <Badge variant="primary" className="text-xs">
-              Single Location
+            <Badge className="bg-white/20 text-white border border-white/25 text-[10px] font-bold">
+              Profile & Depot
             </Badge>
           </div>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            Configure primary enterprise information, GSTIN details, default jar deposit, and single warehouse depot.
+          <p className="text-xs text-purple-100 mt-0.5">
+            Manage business name, phone, logo, jar deposit, and warehouse details.
           </p>
         </div>
 
         <Button
           size="sm"
           onClick={() => setIsEditing(!isEditing)}
-          variant={isEditing ? "outline" : "primary"}
-          className="gap-2 text-xs"
+          variant="outline"
+          className="gap-1.5 text-xs h-8 bg-white text-purple-700 hover:bg-purple-50 border-white font-black"
         >
           <Settings className="h-4 w-4" />
-          {isEditing ? "Cancel Editing" : "Edit Business Settings"}
+          {isEditing ? "Cancel Editing" : "Edit Settings"}
         </Button>
       </div>
 

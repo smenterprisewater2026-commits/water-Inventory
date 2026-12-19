@@ -4,67 +4,67 @@
 
 @layer base {
   :root {
-    /* Soft cool slate background for high card contrast */
-    --background: 210 30% 97%;
-    --foreground: 222 52% 10%;
+    /* Rich soft lavender-purple canvas so pages never feel stark white */
+    --background: 256 42% 95%;
+    --foreground: 255 45% 11%;
 
-    --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card: 256 35% 99%;
+    --card-foreground: 255 45% 11%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
+    --popover-foreground: 255 45% 11%;
 
-    /* Premium Oceanic Cyan-Blue Primary */
-    --primary: 199 89% 44%;
+    /* Bright Vibrant Purple / Violet Primary */
+    --primary: 262 83% 56%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 204 90% 94%;
-    --secondary-foreground: 200 95% 24%;
+    --secondary: 262 75% 92%;
+    --secondary-foreground: 262 75% 28%;
 
-    --muted: 214 25% 91%;
-    --muted-foreground: 215 22% 34%;
+    --muted: 256 30% 89%;
+    --muted-foreground: 255 20% 28%;
 
-    --accent: 199 89% 92%;
-    --accent-foreground: 200 95% 24%;
+    --accent: 266 80% 91%;
+    --accent-foreground: 262 78% 28%;
 
-    --destructive: 0 84.2% 60.2%;
+    --destructive: 0 84.2% 56%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 214 26% 82%;
-    --input: 214 26% 82%;
-    --ring: 199 89% 44%;
+    --border: 258 30% 80%;
+    --input: 258 30% 78%;
+    --ring: 262 83% 56%;
 
-    --radius: 0.75rem;
+    --radius: 0.85rem;
   }
 
   .dark {
-    --background: 222 47% 7%;
-    --foreground: 210 40% 98%;
+    --background: 256 42% 7%;
+    --foreground: 250 40% 98%;
 
-    --card: 222 47% 10.5%;
-    --card-foreground: 210 40% 98%;
+    --card: 256 36% 11%;
+    --card-foreground: 250 40% 98%;
 
-    --popover: 222 47% 10.5%;
-    --popover-foreground: 210 40% 98%;
+    --popover: 256 36% 11%;
+    --popover-foreground: 250 40% 98%;
 
-    --primary: 199 89% 48%;
-    --primary-foreground: 222 47% 7%;
+    --primary: 263 85% 66%;
+    --primary-foreground: 256 45% 8%;
 
-    --secondary: 217.2 32.6% 16%;
-    --secondary-foreground: 210 40% 98%;
+    --secondary: 258 32% 18%;
+    --secondary-foreground: 250 40% 98%;
 
-    --muted: 217.2 32.6% 16%;
-    --muted-foreground: 215 20.2% 65.1%;
+    --muted: 258 30% 18%;
+    --muted-foreground: 252 22% 72%;
 
-    --accent: 217.2 32.6% 16%;
-    --accent-foreground: 210 40% 98%;
+    --accent: 262 35% 20%;
+    --accent-foreground: 250 40% 98%;
 
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 62.8% 36%;
+    --destructive-foreground: 250 40% 98%;
 
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 199 89% 48%;
+    --border: 258 28% 22%;
+    --input: 258 28% 22%;
+    --ring: 263 85% 66%;
   }
 }
 
@@ -103,11 +103,10 @@
   }
   .ambient-mesh {
     background-color: hsl(var(--background));
-    background-image: linear-gradient(
-      180deg,
-      hsl(var(--primary) / 0.04) 0%,
-      transparent 280px
-    );
+    background-image:
+      radial-gradient(at 0% 0%, hsl(266 90% 62% / 0.14) 0px, transparent 50%),
+      radial-gradient(at 100% 0%, hsl(212 95% 58% / 0.12) 0px, transparent 48%),
+      radial-gradient(at 50% 100%, hsl(320 85% 60% / 0.08) 0px, transparent 50%);
   }
   .speed-chip {
     @apply inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-all duration-150 active:scale-95 cursor-pointer select-none;

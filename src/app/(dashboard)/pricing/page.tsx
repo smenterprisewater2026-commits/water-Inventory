@@ -397,35 +397,35 @@ export default function PricingPage() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-3.5 sm:space-y-5">
+      {/* Vibrant Purple Header */}
+      <div className="rounded-2xl bg-gradient-to-r from-indigo-700 via-purple-600 to-fuchsia-600 text-white p-4 sm:p-5 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              Special Pricing & Contract Agreements
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className="text-lg sm:text-2xl font-black tracking-tight text-white">
+              Special Customer Pricing
             </h1>
-            <Badge variant="primary" className="text-xs">
-              {kpis.totalActive} Active Contracts
+            <Badge className="bg-white/20 text-white border border-white/25 text-[10px] font-bold">
+              {kpis.totalActive} Active
             </Badge>
           </div>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            Customer-specific negotiated product prices, tiered volume rates, and date-range contracts.
+          <p className="text-xs text-purple-100 mt-0.5">
+            Customer-specific agreed prices and contract rates.
           </p>
         </div>
 
         <Button
           size="sm"
           onClick={() => setIsAddModalOpen(true)}
-          className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-xs"
+          className="gap-1.5 h-9 bg-white text-purple-700 hover:bg-purple-50 font-black shadow-sm cursor-pointer"
         >
           <Plus className="h-4 w-4" />
-          New Price Agreement
+          New Price
         </Button>
       </div>
 
       {/* 5 KPI Summary Cards */}
-      <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-5 gap-2.5 sm:gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 sm:gap-3">
         <Card className="border-border shadow-2xs">
           <CardContent className="p-3.5 space-y-1">
             <div className="flex items-center justify-between">

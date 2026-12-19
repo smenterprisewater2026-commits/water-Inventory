@@ -143,26 +143,26 @@ export default function AccountingPage() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-3.5 sm:space-y-5">
+      {/* Vibrant Purple Header */}
+      <div className="rounded-2xl bg-gradient-to-r from-indigo-700 via-purple-700 to-violet-600 text-white p-4 sm:p-5 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              General Ledger & Accounting Dashboard
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className="text-lg sm:text-2xl font-black tracking-tight text-white">
+              Accounting & Ledger
             </h1>
-            <Badge variant="primary" className="text-xs">
-              Dual-Entry GAAP
+            <Badge className="bg-white/20 text-white border border-white/25 text-[10px] font-bold">
+              Double-Entry
             </Badge>
           </div>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            Strict separation of sales vs collections, real-time double-entry trial balance, and posted immutable journal entries.
+          <p className="text-xs text-purple-100 mt-0.5">
+            Track trial balance, sales, collections, and posted ledger entries.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Period selector */}
-          <div className="inline-flex rounded-md border border-border bg-card p-0.5 text-xs overflow-x-auto scrollbar-none flex-nowrap max-w-full">
+          <div className="inline-flex rounded-xl border border-white/25 bg-white/10 p-0.5 text-xs overflow-x-auto scrollbar-none flex-nowrap max-w-full">
             {(
               [
                 { id: "THIS_MONTH", label: "This Month" },

@@ -387,20 +387,20 @@ export default function PosPage() {
   });
 
   return (
-    <div className="space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-3.5 sm:space-y-5">
+      {/* Vibrant Purple Header */}
+      <div className="rounded-2xl bg-gradient-to-r from-fuchsia-600 via-purple-600 to-indigo-600 text-white p-4 sm:p-5 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-foreground">
-              Shop Counter Sale (দোকান কাউন্টার বিক্রি)
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className="text-lg sm:text-2xl font-black tracking-tight text-white">
+              Shop Counter Sale (দোকান বিক্রি)
             </h1>
-            <Badge variant="primary" className="text-xs font-bold">
+            <Badge className="bg-white/20 text-white border border-white/25 text-[10px] font-bold">
               Instant Sale
             </Badge>
           </div>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            Instant counter sale for water jars and drinks. Collect cash or UPI and print receipt.
+          <p className="text-xs text-purple-100 mt-0.5">
+            Fast counter billing for water jars & drinks. Collect cash or UPI.
           </p>
         </div>
 
@@ -409,16 +409,16 @@ export default function PosPage() {
             size="sm"
             variant="outline"
             onClick={() => window.print()}
-            className="gap-2 text-xs font-semibold"
+            className="gap-1.5 text-xs h-8 bg-white/15 hover:bg-white/25 border-white/25 text-white hover:text-white font-bold"
           >
             <Printer className="h-4 w-4" />
-            Print Last Bill (#{lastReceipt.receipt_number})
+            Print Bill (#{lastReceipt.receipt_number})
           </Button>
         )}
       </div>
 
       {/* POS Two-Pane Split: Catalog (Left) + Cart & Billing (Right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Left 7 Columns: Product Catalog */}
         <div className="lg:col-span-7 space-y-4">
           <Card className="border-border shadow-xs">

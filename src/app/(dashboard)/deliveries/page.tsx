@@ -223,34 +223,34 @@ export default function DeliveriesPage() {
   const awaitingOrders = overviewData?.awaiting_assignment_orders || [];
 
   return (
-    <div className="space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-3.5 sm:space-y-5">
+      {/* Vibrant Purple Header */}
+      <div className="rounded-2xl bg-gradient-to-r from-purple-600 via-indigo-600 to-sky-600 text-white p-4 sm:p-5 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              Delivery Route Logistics & Fleet Tracking
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className="text-lg sm:text-2xl font-black tracking-tight text-white">
+              Delivery Routes & Fleet
             </h1>
-            <Badge variant="outline" className="border-emerald-500/30 text-emerald-600 bg-emerald-500/5 text-xs">
-              Live Database Active
+            <Badge className="bg-emerald-400/25 text-emerald-100 border border-emerald-300/40 text-[10px] font-bold">
+              ● Live
             </Badge>
           </div>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            Real-time driver route manifests, stop execution statuses, customer payment collections, and jar custody balances.
+          <p className="text-xs text-purple-100 mt-0.5">
+            Track driver manifests, stops, payments, and jar custody.
           </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
           <Link href="/payments">
-            <Button size="sm" variant="outline" className="gap-2 text-xs">
-              <Receipt className="h-3.5 w-3.5 text-primary" />
-              Evening Cash Settlement
+            <Button size="sm" variant="outline" className="gap-1.5 text-xs h-8 bg-white/15 hover:bg-white/25 border-white/25 text-white hover:text-white font-bold">
+              <Receipt className="h-3.5 w-3.5" />
+              Settlement
             </Button>
           </Link>
 
           <Link href="/driver">
-            <Button size="sm" variant="secondary" className="gap-2 text-xs">
-              Driver Mobile View
+            <Button size="sm" className="gap-1.5 text-xs h-8 bg-white text-purple-700 hover:bg-purple-50 font-black">
+              Driver View
               <ArrowRight className="h-3.5 w-3.5" />
             </Button>
           </Link>
@@ -258,9 +258,9 @@ export default function DeliveriesPage() {
           <Button
             size="sm"
             variant="outline"
+            className="gap-1.5 text-xs h-8 bg-white/15 hover:bg-white/25 border-white/25 text-white hover:text-white font-bold"
             onClick={() => fetchOverview(selectedDate, selectedDriver, selectedStatus, true)}
             disabled={refreshing}
-            className="gap-1.5 text-xs"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
             Refresh

@@ -142,28 +142,28 @@ export default function PaymentsSettlementPage() {
   const totalSettledCash = summaries.reduce((acc, s) => acc + s.cash_handed_over, 0);
 
   return (
-    <div className="space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-3.5 sm:space-y-5">
+      {/* Vibrant Purple Header */}
+      <div className="rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 text-white p-4 sm:p-5 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              Collections & Evening Cash Handover
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className="text-lg sm:text-2xl font-black tracking-tight text-white">
+              Collections & Cash Handover
             </h1>
-            <Badge variant="outline" className="border-blue-500/30 text-blue-600 bg-blue-500/5 text-xs">
-              Section 3.3 Accounting Invariant
+            <Badge className="bg-white/20 text-white border border-white/25 text-[10px] font-bold">
+              Cash & UPI
             </Badge>
           </div>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            Evening reconciliation formula: Expected Cash = Opening Float + Route Cash Collections - Approved On-Route Expenses.
+          <p className="text-xs text-purple-100 mt-0.5">
+            Track daily collections, cash float, and evening driver handover.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <Link href="/deliveries">
-            <Button size="sm" variant="outline" className="gap-2 text-xs">
-              <Truck className="h-3.5 w-3.5 text-primary" />
-              Deliveries View
+            <Button size="sm" variant="outline" className="gap-1.5 text-xs h-8 bg-white/15 hover:bg-white/25 border-white/25 text-white hover:text-white font-bold">
+              <Truck className="h-3.5 w-3.5" />
+              Deliveries
             </Button>
           </Link>
 
@@ -172,7 +172,7 @@ export default function PaymentsSettlementPage() {
             variant="outline"
             onClick={() => fetchSettlements(selectedDate, true)}
             disabled={refreshing}
-            className="gap-1.5 text-xs"
+            className="gap-1.5 text-xs h-8 bg-white/15 hover:bg-white/25 border-white/25 text-white hover:text-white font-bold"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
             Refresh

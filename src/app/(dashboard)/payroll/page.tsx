@@ -298,20 +298,20 @@ export default function StaffSalaryPage() {
   const advanceTargetStaff = summaries.find((s) => s.staff_id === advanceStaffId);
 
   return (
-    <div className="space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-3.5 sm:space-y-5">
+      {/* Vibrant Purple Header */}
+      <div className="rounded-2xl bg-gradient-to-r from-violet-700 via-purple-600 to-indigo-600 text-white p-4 sm:p-5 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              Staff Salaries & Compensation
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className="text-lg sm:text-2xl font-black tracking-tight text-white">
+              Staff Salaries & Payroll
             </h1>
-            <Badge variant="primary" className="text-xs">
-              Advance & Payroll Control
+            <Badge className="bg-white/20 text-white border border-white/25 text-[10px] font-bold">
+              Advances & Pay
             </Badge>
           </div>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            Owner management of staff compensation, atomic salary advances, and automated FIFO salary deductions.
+          <p className="text-xs text-purple-100 mt-0.5">
+            Manage staff monthly salaries, advances, and automatic deductions.
           </p>
         </div>
 
@@ -321,7 +321,7 @@ export default function StaffSalaryPage() {
             variant="outline"
             onClick={() => loadData(true)}
             disabled={refreshing || loading}
-            className="gap-1.5 text-xs"
+            className="gap-1.5 text-xs h-8 bg-white/15 hover:bg-white/25 border-white/25 text-white hover:text-white font-bold"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
             Refresh
