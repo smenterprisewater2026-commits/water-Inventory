@@ -969,108 +969,103 @@ export default function StaffManagementPage() {
                   return sum + Number(o.amount_paid || 0);
                 }, 0);
 
-                const isExpanded = expandedStaffIds[staff.id] ?? (staffOrders.length > 0);
+                const isExpanded = expandedStaffIds[staff.id] ?? false;
 
                 return (
                   <Card
                     key={staff.id}
-                    className="border-2 border-border shadow-xs overflow-hidden transition-all bg-card"
+                    className="border-2 border-purple-300/80 dark:border-purple-700/60 shadow-md overflow-hidden transition-all"
                   >
-                    {/* Staff Summary Header */}
-                    <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/80">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-500 to-blue-600 text-white font-black text-base shadow-sm shadow-sky-500/30">
-                          {staff.full_name.charAt(0).toUpperCase()}
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <h3 className="font-extrabold text-base text-foreground">
-                              {staff.full_name}
-                            </h3>
-                            <Badge variant="outline" className="text-[10px] font-bold border-sky-300 dark:border-sky-500/40 text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/40">
-                              Staff #{idx + 1}
-                            </Badge>
+                    {/* Vibrant Staff Summary Header (Tap anywhere to expand/collapse) */}
+                    <div
+                      onClick={() => toggleStaffExpand(staff.id)}
+                      className="p-3.5 sm:p-4 bg-gradient-to-r from-indigo-600 via-purple-600 to-violet-600 text-white space-y-2.5 cursor-pointer select-none"
+                    >
+                      <div className="flex items-center justify-between gap-2.5">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/20 text-white font-black text-base shadow-xs">
+                            {staff.full_name.charAt(0).toUpperCase()}
                           </div>
-                          <p className="text-xs text-muted-foreground flex items-center gap-2 mt-0.5">
-                            <a href={`tel:${staff.phone}`} className="hover:text-primary flex items-center gap-1 font-mono">
-                              <Phone className="h-3 w-3 text-primary" />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <h3 className="font-black text-sm sm:text-base text-white truncate">
+                                {staff.full_name}
+                              </h3>
+                              <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-white/20 text-white">
+                                #{idx + 1}
+                              </span>
+                            </div>
+                            <a
+                              href={`tel:${staff.phone}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="text-[11px] text-purple-100 hover:text-white inline-flex items-center gap-1 font-mono"
+                            >
+                              <Phone className="h-3 w-3" />
                               {staff.phone}
                             </a>
-                            {staff.email && <span>• {staff.email}</span>}
-                          </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openReturnModal(staff.id, staff.full_name, totalEmpties);
+                            }}
+                            className="h-8 px-2.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[11px] flex items-center gap-1 cursor-pointer active:scale-95"
+                            title="Return collected jars to godown stock"
+                          >
+                            <Boxes className="h-3.5 w-3.5" />
+                            <span>Return</span>
+                          </button>
+
+                          <div className="h-8 w-8 flex items-center justify-center rounded-lg bg-white/20 text-white">
+                            {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                          </div>
                         </div>
                       </div>
 
-                      {/* Staff Performance Tally Badges */}
-                      <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-                        <div className="px-3.5 py-2 rounded-2xl bg-sky-500/15 dark:bg-sky-950/50 border-2 border-sky-400 dark:border-sky-500/50 text-center min-w-[78px] shadow-2xs">
-                          <span className="text-[9px] uppercase font-black tracking-wider text-sky-800 dark:text-sky-300 block">ডেলিভারি</span>
-                          <span className="text-xs sm:text-sm font-black text-sky-900 dark:text-sky-200">
-                            {deliveredCount} / {staffOrders.length}
-                          </span>
+                      {/* Compact 4-Column Mini Stats Strip */}
+                      <div className="grid grid-cols-4 gap-1.5 text-center">
+                        <div className="rounded-xl bg-white/15 py-1.5 px-1">
+                          <span className="text-[9px] font-bold uppercase text-purple-100 block">Done</span>
+                          <span className="text-xs font-black text-white">{deliveredCount}/{staffOrders.length}</span>
                         </div>
-
-                        <div className="px-3.5 py-2 rounded-2xl bg-emerald-500/15 dark:bg-emerald-950/50 border-2 border-emerald-400 dark:border-emerald-500/50 text-center min-w-[78px] shadow-2xs">
-                          <span className="text-[9px] uppercase font-black tracking-wider text-emerald-800 dark:text-emerald-300 block">জার দেওয়া</span>
-                          <span className="text-xs sm:text-sm font-black text-emerald-900 dark:text-emerald-200">
-                            {totalJars} 💧
-                          </span>
+                        <div className="rounded-xl bg-white/15 py-1.5 px-1">
+                          <span className="text-[9px] font-bold uppercase text-purple-100 block">Given</span>
+                          <span className="text-xs font-black text-white">{totalJars} 💧</span>
                         </div>
-
-                        <div className="px-3.5 py-2 rounded-2xl bg-amber-500/15 dark:bg-amber-950/50 border-2 border-amber-400 dark:border-amber-500/50 text-center min-w-[78px] shadow-2xs">
-                          <span className="text-[9px] uppercase font-black tracking-wider text-amber-800 dark:text-amber-300 block">জার সংগ্রহ</span>
-                          <span className="text-xs sm:text-sm font-black text-amber-900 dark:text-amber-200">
-                            {totalEmpties} 🔄
-                          </span>
+                        <div className="rounded-xl bg-white/15 py-1.5 px-1">
+                          <span className="text-[9px] font-bold uppercase text-purple-100 block">Empty</span>
+                          <span className="text-xs font-black text-white">{totalEmpties} 🔄</span>
                         </div>
-
-                        <button
-                          type="button"
-                          onClick={() => openReturnModal(staff.id, staff.full_name, totalEmpties)}
-                          className="px-3 py-2 rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-900 dark:text-amber-200 border-2 border-amber-400 dark:border-amber-500/50 text-center min-w-[78px] shadow-2xs font-bold text-xs flex items-center justify-center gap-1 cursor-pointer active:scale-95"
-                          title="Return collected jars to godown stock"
-                        >
-                          <Boxes className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-                          <span>স্টকে জমা</span>
-                        </button>
-
-                        <div className="px-3.5 py-2 rounded-2xl bg-purple-500/15 dark:bg-purple-950/50 border-2 border-purple-400 dark:border-purple-500/50 text-center min-w-[90px] shadow-2xs">
-                          <span className="text-[9px] uppercase font-black tracking-wider text-purple-800 dark:text-purple-300 block">মোট টাকা</span>
-                          <span className="text-xs sm:text-sm font-black text-purple-900 dark:text-purple-200">
-                            {formatCurrency(totalCollected)}
-                          </span>
+                        <div className="rounded-xl bg-white/15 py-1.5 px-1">
+                          <span className="text-[9px] font-bold uppercase text-purple-100 block">Cash</span>
+                          <span className="text-xs font-black text-emerald-200 truncate block">{formatCurrency(totalCollected)}</span>
                         </div>
-
-                        <button
-                          type="button"
-                          onClick={() => toggleStaffExpand(staff.id)}
-                          className="h-10 w-10 flex items-center justify-center rounded-2xl bg-muted hover:bg-muted/80 text-foreground cursor-pointer transition-colors active:scale-95 border border-border"
-                          title={isExpanded ? "Collapse stops" : "Expand stops"}
-                        >
-                          {isExpanded ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
-                        </button>
                       </div>
                     </div>
 
-                    {/* Expandable Stops Ledger for this Staff */}
+                    {/* Expandable Compact Colored Delivery Cards */}
                     {isExpanded && (
-                      <div className="p-4 sm:p-5 bg-muted/30 space-y-3.5 animate-in fade-in-50 duration-150">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs sm:text-sm font-extrabold text-foreground flex items-center gap-2">
-                            <MapPin className="h-4 w-4 text-primary" />
-                            {staff.full_name}-এর আজকের ডেলিভারি স্টপ ({staffOrders.length} Stops)
+                      <div className="p-3 sm:p-4 bg-purple-500/5 space-y-2.5 animate-in fade-in-50 duration-150">
+                        <div className="flex items-center justify-between text-xs font-extrabold text-foreground">
+                          <span className="flex items-center gap-1.5">
+                            <MapPin className="h-3.5 w-3.5 text-purple-600" />
+                            {staff.full_name} — {staffOrders.length} Stop(s)
                           </span>
-                          <Badge variant="outline" className="text-xs font-bold font-mono">
+                          <span className="text-[11px] font-bold text-muted-foreground">
                             {deliveredCount} সম্পন্ন • {staffOrders.length - deliveredCount} বাকি
-                          </Badge>
+                          </span>
                         </div>
 
                         {staffOrders.length === 0 ? (
-                          <div className="p-8 text-center rounded-2xl bg-card border-2 border-dashed border-border text-xs text-muted-foreground">
-                            {selectedDate}-এ {staff.full_name}-কে কোন ডেলিভারি অর্ডার দেওয়া হয়নি।
+                          <div className="p-5 text-center rounded-xl bg-card border border-dashed border-border text-xs text-muted-foreground">
+                            {selectedDate}-এ {staff.full_name}-কে কোন অর্ডার দেওয়া হয়নি।
                           </div>
                         ) : (
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                             {staffOrders.map((order, stopIdx) => {
                               const isDelivered = order.status === "DELIVERED";
                               const orderJars = order.items.reduce((sum, i) => sum + i.quantity, 0);
@@ -1078,78 +1073,72 @@ export default function StaffManagementPage() {
                               return (
                                 <div
                                   key={order.id}
-                                  className={`p-4 rounded-3xl border-2 transition-all space-y-3 shadow-xs ${
+                                  className={`p-3 rounded-2xl border-2 border-l-4 transition-all space-y-2 shadow-sm ${
                                     isDelivered
-                                      ? "bg-card border-emerald-400/80 dark:border-emerald-500/50 hover:border-emerald-500"
-                                      : "bg-card border-amber-400 dark:border-amber-500/60 hover:border-amber-500 shadow-md"
+                                      ? "border-emerald-300 dark:border-emerald-700 border-l-emerald-600 bg-gradient-to-br from-emerald-100/95 via-teal-50/90 to-emerald-50 dark:from-emerald-950/60 dark:via-teal-950/40 dark:to-slate-900"
+                                      : "border-amber-300 dark:border-amber-700 border-l-amber-500 bg-gradient-to-br from-amber-100/95 via-yellow-50/90 to-orange-50 dark:from-amber-950/60 dark:via-orange-950/40 dark:to-slate-900"
                                   }`}
                                 >
                                   {/* Stop Header */}
-                                  <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-2">
-                                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground font-black text-xs">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-1.5 min-w-0">
+                                      <span
+                                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white font-black text-[10px] ${
+                                          isDelivered ? "bg-emerald-600" : "bg-amber-500"
+                                        }`}
+                                      >
                                         {stopIdx + 1}
                                       </span>
-                                      <span className="font-mono font-black text-xs text-foreground">
-                                        #{order.order_number}
-                                      </span>
+                                      <h4 className="font-black text-sm text-foreground truncate">
+                                        {order.customer_name}
+                                      </h4>
                                     </div>
 
-                                    <Badge
-                                      variant={isDelivered ? "success" : "warning"}
-                                      className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5"
+                                    <span
+                                      className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-black text-white ${
+                                        isDelivered ? "bg-emerald-600" : "bg-amber-500"
+                                      }`}
                                     >
-                                      {isDelivered ? "ডেলিভারি সম্পন্ন ✓" : "বাকি আছে (Pending)"}
-                                    </Badge>
+                                      {isDelivered ? "✓ Done (সম্পন্ন)" : "⏳ Pending (বাকি)"}
+                                    </span>
                                   </div>
 
-                                  {/* Customer Info Card */}
-                                  <div className="space-y-1">
-                                    <h4 className="font-black text-base text-foreground leading-snug">
-                                      {order.customer_name}
-                                    </h4>
-                                    <p className="text-xs text-muted-foreground flex items-center gap-1.5">
-                                      <MapPin className="h-3.5 w-3.5 text-primary shrink-0" />
-                                      <span className="line-clamp-1">{order.delivery_address}</span>
-                                    </p>
+                                  {/* Compact Contact + Address */}
+                                  <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                                    <span className="inline-flex items-center gap-1 truncate min-w-0">
+                                      <MapPin className="h-3 w-3 text-rose-500 shrink-0" />
+                                      <span className="truncate">{order.delivery_address}</span>
+                                    </span>
                                     {order.customer_phone && (
-                                      <div className="pt-1">
-                                        <a
-                                          href={`tel:${order.customer_phone}`}
-                                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-xs font-bold hover:underline"
-                                        >
-                                          <Phone className="h-3 w-3" />
-                                          কল করুন: {order.customer_phone}
-                                        </a>
-                                      </div>
+                                      <a
+                                        href={`tel:${order.customer_phone}`}
+                                        className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/85 dark:bg-slate-900 text-sky-700 dark:text-sky-300 border border-sky-300 dark:border-sky-700 font-black text-[10px]"
+                                      >
+                                        <Phone className="h-2.5 w-2.5" />
+                                        Call
+                                      </a>
                                     )}
                                   </div>
 
-                                  {/* Order Items & Tally 3-Grid */}
-                                  <div className="grid grid-cols-3 gap-2 p-2.5 rounded-2xl bg-muted/40 border border-border/60 text-center">
-                                    <div className="p-1 rounded-xl bg-blue-500/10">
-                                      <span className="text-[9px] uppercase font-bold text-blue-800 dark:text-blue-300 block">ভরা জার</span>
-                                      <span className="text-xs sm:text-sm font-black text-blue-700 dark:text-blue-300">
-                                        {orderJars} 💧
-                                      </span>
+                                  {/* Compact 3-Grid Tally */}
+                                  <div className="grid grid-cols-3 gap-1.5 text-center">
+                                    <div className="py-1 px-1.5 rounded-lg bg-white/75 dark:bg-slate-900/60 border border-black/5 dark:border-white/10">
+                                      <span className="text-[9px] font-bold text-sky-700 dark:text-sky-300 block">Jars</span>
+                                      <span className="text-xs font-black text-foreground">{orderJars} 💧</span>
                                     </div>
-                                    <div className="p-1 rounded-xl bg-amber-500/10">
-                                      <span className="text-[9px] uppercase font-bold text-amber-800 dark:text-amber-300 block">খালি জার</span>
-                                      <span className="text-xs sm:text-sm font-black text-amber-700 dark:text-amber-300">
-                                        {order.empty_jars_collected ?? 0} 🔄
-                                      </span>
+                                    <div className="py-1 px-1.5 rounded-lg bg-white/75 dark:bg-slate-900/60 border border-black/5 dark:border-white/10">
+                                      <span className="text-[9px] font-bold text-amber-700 dark:text-amber-300 block">Empty</span>
+                                      <span className="text-xs font-black text-foreground">{order.empty_jars_collected ?? 0} 🔄</span>
                                     </div>
-                                    <div className="p-1 rounded-xl bg-emerald-500/10">
-                                      <span className="text-[9px] uppercase font-bold text-emerald-800 dark:text-emerald-300 block">টাকা</span>
-                                      <span className="text-xs sm:text-sm font-black text-emerald-700 dark:text-emerald-300">
-                                        {formatCurrency(order.total_amount)}
-                                      </span>
+                                    <div className="py-1 px-1.5 rounded-lg bg-white/75 dark:bg-slate-900/60 border border-black/5 dark:border-white/10">
+                                      <span className="text-[9px] font-bold text-emerald-700 dark:text-emerald-300 block">Amount</span>
+                                      <span className="text-xs font-black text-foreground">{formatCurrency(order.total_amount)}</span>
                                     </div>
                                   </div>
 
                                   {/* Action button if pending */}
                                   {!isDelivered ? (
-                                    <div className="pt-1">
+                                    <div className="pt-0.5">
                                       <Button
                                         size="sm"
                                         onClick={() => openDeliverModal(order, staff.id)}
