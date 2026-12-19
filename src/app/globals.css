@@ -14,18 +14,18 @@
     --popover: 0 0% 100%;
     --popover-foreground: 255 45% 11%;
 
-    /* Bright Vibrant Purple / Violet Primary */
-    --primary: 262 83% 56%;
+    /* Orders-matched Electric Sky/Blue Primary */
+    --primary: 211 96% 45%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 262 75% 92%;
-    --secondary-foreground: 262 75% 28%;
+    --secondary: 204 85% 93%;
+    --secondary-foreground: 215 80% 25%;
 
-    --muted: 256 30% 89%;
-    --muted-foreground: 255 20% 28%;
+    --muted: 214 32% 92%;
+    --muted-foreground: 215 20% 34%;
 
-    --accent: 266 80% 91%;
-    --accent-foreground: 262 78% 28%;
+    --accent: 204 90% 92%;
+    --accent-foreground: 211 85% 28%;
 
     --destructive: 0 84.2% 56%;
     --destructive-foreground: 0 0% 100%;
@@ -187,3 +187,27 @@
   :root:not(.dark) .text-amber-300 { color: hsl(38 92% 34%) !important; }
   :root:not(.dark) .text-sky-400 { color: hsl(199 89% 38%) !important; }
   :root:not(.dark) .text-cyan-400 { color: hsl(188 78% 34%) !important; }
+
+  /* Mobile keyboard-safe form controls (16px prevents iOS/Android auto-zoom) */
+  @media (max-width: 639px) {
+    input:not([type="checkbox"]):not([type="radio"]),
+    select,
+    textarea {
+      font-size: 16px !important;
+      scroll-margin-bottom: 120px;
+    }
+  }
+
+  /* Crisp white light-mode select/textarea styling matching Orders theme */
+  :root:not(.dark) select,
+  :root:not(.dark) textarea {
+    background-color: #ffffff;
+    border-color: hsl(214 32% 84%);
+  }
+
+  :root:not(.dark) select:focus,
+  :root:not(.dark) textarea:focus {
+    border-color: hsl(204 94% 48%);
+    outline: none;
+    box-shadow: 0 0 0 3px hsl(204 94% 48% / 0.16);
+  }
