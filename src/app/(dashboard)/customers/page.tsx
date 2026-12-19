@@ -898,112 +898,82 @@ export default function CustomersPage() {
         </div>
       </div>
 
-      {/* Filter Toolbar */}
-      <Card className="border-border shadow-xs">
-        <CardContent className="p-3.5 space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
-            {/* Search Input */}
-            <div className="sm:col-span-4 relative">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search name, phone, or shop..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 text-xs h-9"
-              />
-            </div>
-
-            {/* Type Filter */}
-            <div className="sm:col-span-3 flex rounded-lg bg-muted p-1 border border-border">
-              <button
-                type="button"
-                onClick={() => setTypeFilter("ALL")}
-                className={`flex-1 py-1 text-xs font-medium rounded-md transition-all ${
-                  typeFilter === "ALL"
-                    ? "bg-background text-foreground shadow-xs font-semibold"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                All
-              </button>
-              <button
-                type="button"
-                onClick={() => setTypeFilter("B2C")}
-                className={`flex-1 py-1 text-xs font-medium rounded-md transition-all ${
-                  typeFilter === "B2C"
-                    ? "bg-background text-foreground shadow-xs font-semibold"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                Home (B2C)
-              </button>
-              <button
-                type="button"
-                onClick={() => setTypeFilter("B2B")}
-                className={`flex-1 py-1 text-xs font-medium rounded-md transition-all ${
-                  typeFilter === "B2B"
-                    ? "bg-background text-foreground shadow-xs font-semibold"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                Shop (B2B)
-              </button>
-            </div>
-
-            {/* Status Filter */}
-            <div className="sm:col-span-3 flex rounded-lg bg-muted p-1 border border-border">
-              <button
-                type="button"
-                onClick={() => setStatusFilter("ACTIVE")}
-                className={`flex-1 py-1 text-xs font-medium rounded-md transition-all ${
-                  statusFilter === "ACTIVE"
-                    ? "bg-background text-foreground shadow-xs font-semibold"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                Active
-              </button>
-              <button
-                type="button"
-                onClick={() => setStatusFilter("INACTIVE")}
-                className={`flex-1 py-1 text-xs font-medium rounded-md transition-all ${
-                  statusFilter === "INACTIVE"
-                    ? "bg-background text-foreground shadow-xs font-semibold"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                Stopped
-              </button>
-              <button
-                type="button"
-                onClick={() => setStatusFilter("ALL")}
-                className={`flex-1 py-1 text-xs font-medium rounded-md transition-all ${
-                  statusFilter === "ALL"
-                    ? "bg-background text-foreground shadow-xs font-semibold"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                All
-              </button>
-            </div>
-
-            {/* Outstanding Balance Toggle */}
-            <div className="sm:col-span-2 flex items-center justify-end">
-              <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-foreground select-none">
-                <input
-                  type="checkbox"
-                  checked={hasBalanceFilter}
-                  onChange={(e) => setHasBalanceFilter(e.target.checked)}
-                  className="rounded border-border text-primary focus:ring-primary h-4 w-4"
-                />
-                <span className={hasBalanceFilter ? "font-bold text-rose-600 dark:text-rose-400" : ""}>
-                  Pending Due Only (বাকি টাকা)
-                </span>
-              </label>
-            </div>
+      {/* Compact 2-Row Colorful Filter Bar (half the height on mobile!) */}
+      <div className="rounded-2xl border border-sky-200/90 dark:border-sky-700/50 bg-white dark:bg-card p-2.5 sm:p-3 shadow-xs space-y-2">
+        {/* Row 1: Search + Due Only Pill */}
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1 min-w-0">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-sky-600 pointer-events-none" />
+            <Input
+              placeholder="Search name, phone, or shop..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-9 text-xs h-10 rounded-xl border-sky-200 dark:border-slate-700"
+            />
           </div>
-        </CardContent>
-      </Card>
+
+          <button
+            type="button"
+            onClick={() => setHasBalanceFilter(!hasBalanceFilter)}
+            className={`shrink-0 h-10 px-3 rounded-xl text-[11px] font-black transition-all cursor-pointer active:scale-95 whitespace-nowrap border-2 ${
+              hasBalanceFilter
+                ? "bg-gradient-to-r from-rose-500 to-red-500 text-white border-rose-600 shadow-sm"
+                : "bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 dark:bg-rose-950/30 dark:text-rose-300 dark:border-rose-700/50"
+            }`}
+          >
+            {hasBalanceFilter ? "✓ Due Only" : "Due Only"}
+          </button>
+        </div>
+
+        {/* Row 2: Single Scrollable Pill Strip (Type + Status together) */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+          {(
+            [
+              { id: "ALL", label: "All Types" },
+              { id: "B2C", label: "Home" },
+              { id: "B2B", label: "Shop" },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTypeFilter(t.id)}
+              className={`shrink-0 px-3 py-1.5 rounded-full text-[11px] font-black transition-all cursor-pointer whitespace-nowrap ${
+                typeFilter === t.id
+                  ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs"
+                  : "bg-sky-50 text-sky-800 border border-sky-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+
+          <span className="h-4 w-px bg-slate-300 dark:bg-slate-700 shrink-0 mx-0.5" />
+
+          {(
+            [
+              { id: "ACTIVE", label: "Active" },
+              { id: "INACTIVE", label: "Stopped" },
+              { id: "ALL", label: "All" },
+            ] as const
+          ).map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => setStatusFilter(s.id)}
+              className={`shrink-0 px-3 py-1.5 rounded-full text-[11px] font-black transition-all cursor-pointer whitespace-nowrap ${
+                statusFilter === s.id
+                  ? s.id === "INACTIVE"
+                    ? "bg-gradient-to-r from-rose-500 to-red-500 text-white shadow-xs"
+                    : "bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-xs"
+                  : "bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
+              }`}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {/* Main Two-Column Master-Detail Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -1058,60 +1028,57 @@ export default function CustomersPage() {
                       setSelectedCustomer(cust);
                       setMobileView("detail");
                     }}
-                    className={`rounded-2xl p-4 transition-all duration-200 cursor-pointer space-y-3 relative overflow-hidden border-2 border-l-4 ${
+                    className={`rounded-2xl p-3.5 transition-all duration-150 cursor-pointer space-y-2.5 relative overflow-hidden border-2 shadow-sm ${
                       !cust.is_active
-                        ? "border-slate-300 dark:border-slate-700 border-l-slate-500 bg-gradient-to-br from-slate-100 to-slate-50 dark:from-slate-900 dark:to-slate-950 opacity-80"
+                        ? "border-slate-300 dark:border-slate-700 bg-gradient-to-b from-slate-100 to-slate-50 dark:from-slate-900 dark:to-slate-950 opacity-85"
                         : Number(cust.current_balance) > 0
-                        ? "border-rose-300 dark:border-rose-700 border-l-rose-600 bg-gradient-to-br from-rose-100/90 via-amber-50/85 to-orange-50/80 dark:from-rose-950/60 dark:via-amber-950/40 dark:to-slate-900"
-                        : "border-emerald-300 dark:border-emerald-700 border-l-emerald-600 bg-gradient-to-br from-emerald-100/90 via-teal-50/85 to-cyan-50/75 dark:from-emerald-950/60 dark:via-teal-950/40 dark:to-slate-900"
-                    } ${isSelected ? "ring-2 ring-sky-500 border-sky-500 shadow-md shadow-sky-500/20" : "hover:shadow-md active:scale-[0.99]"}`}
+                        ? "border-rose-300 dark:border-rose-600/70 bg-gradient-to-b from-rose-50 via-white to-orange-50/70 dark:from-rose-950/50 dark:via-slate-900 dark:to-slate-900"
+                        : "border-emerald-300 dark:border-emerald-600/70 bg-gradient-to-b from-emerald-50 via-white to-sky-50/70 dark:from-emerald-950/50 dark:via-slate-900 dark:to-slate-900"
+                    } ${isSelected ? "ring-2 ring-sky-500 border-sky-500 shadow-md" : "hover:shadow-md active:scale-[0.99]"}`}
                   >
-
-                    {/* Card Header: Name, Type Badge, Active Indicator */}
-                    <div className="flex items-start justify-between gap-2 pt-0.5">
+                    {/* Card Header: Name, Crisp Badges, Solid Khata Pill */}
+                    <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="text-base font-black text-foreground tracking-tight truncate">
-                            {cust.contact_name}
-                          </h3>
-                          <Badge
-                            variant={cust.customer_type === "B2B" ? "primary" : "secondary"}
-                            className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md ${
+                        <h3 className="text-base font-black text-slate-900 dark:text-white tracking-tight truncate">
+                          {cust.contact_name}
+                        </h3>
+                        <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                          <span
+                            className={`text-[10px] font-black px-2 py-0.5 rounded-full text-white ${
                               cust.customer_type === "B2B"
-                                ? "bg-indigo-500/20 text-indigo-400 border border-indigo-500/30"
-                                : "bg-sky-500/20 text-sky-400 border border-sky-500/30"
+                                ? "bg-gradient-to-r from-indigo-500 to-blue-600"
+                                : "bg-gradient-to-r from-sky-500 to-blue-500"
                             }`}
                           >
-                            {cust.customer_type === "B2B" ? "Shop (B2B)" : "Home (B2C)"}
-                          </Badge>
+                            {cust.customer_type === "B2B" ? "Shop" : "Home"}
+                          </span>
                           {cust.is_active ? (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.2 rounded-full">
-                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                            <span className="inline-flex items-center gap-1 text-[10px] font-black text-white bg-gradient-to-r from-emerald-500 to-teal-500 px-2 py-0.5 rounded-full">
+                              <span className="h-1.5 w-1.5 rounded-full bg-white" />
                               Active
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-400 bg-rose-500/10 border border-rose-500/30 px-2 py-0.2 rounded-full">
+                            <span className="inline-flex items-center gap-1 text-[10px] font-black text-white bg-slate-500 px-2 py-0.5 rounded-full">
                               Stopped
                             </span>
                           )}
+                          {cust.business_name && (
+                            <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 truncate max-w-[140px] flex items-center gap-1">
+                              <Building className="h-3 w-3 text-indigo-500 shrink-0" />
+                              {cust.business_name}
+                            </span>
+                          )}
                         </div>
-
-                        {cust.business_name && (
-                          <p className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5 mt-1 truncate">
-                            <Building className="h-3.5 w-3.5 text-primary shrink-0" />
-                            {cust.business_name}
-                          </p>
-                        )}
                       </div>
 
-                      {/* Quick View Pill */}
-                      <div className="shrink-0 flex items-center gap-1 text-[11px] font-bold text-sky-500 dark:text-sky-400 bg-sky-500/10 hover:bg-sky-500/20 px-2.5 py-1 rounded-xl transition-colors">
+                      {/* Bold Solid Khata Button */}
+                      <div className="shrink-0 flex items-center gap-1 text-[11px] font-black text-white bg-gradient-to-r from-sky-500 to-indigo-600 px-3 py-1.5 rounded-xl shadow-xs">
                         <span>Khata ›</span>
                       </div>
                     </div>
 
-                    {/* Visual 2-Box Metric Row: Jars at House & Outstanding Due */}
-                    <div className="grid grid-cols-2 gap-2.5">
+                    {/* Visual 2-Box Metric Row: Bold Colors & Crisp Contrast */}
+                    <div className="grid grid-cols-2 gap-2">
                       {/* Box 1: Jars in Custody */}
                       <div
                         onClick={(e) => {
@@ -1120,45 +1087,40 @@ export default function CustomersPage() {
                             openCollectJarsModal(cust);
                           }
                         }}
-                        className={`rounded-xl p-2.5 bg-sky-500/10 border border-sky-500/25 flex flex-col justify-between transition-colors ${
-                          totalCustody > 0
-                            ? "hover:bg-sky-500/20 hover:border-sky-500/50 cursor-pointer"
-                            : ""
+                        className={`rounded-xl p-2.5 bg-gradient-to-br from-sky-100 to-blue-50 dark:from-sky-950/60 dark:to-blue-950/40 border-2 border-sky-300/80 dark:border-sky-600/60 flex flex-col justify-between ${
+                          totalCustody > 0 ? "cursor-pointer hover:border-sky-500" : ""
                         }`}
                         title={totalCustody > 0 ? "Click to collect returned jars back into stock" : undefined}
                       >
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300 flex items-center gap-1">
-                            <Droplets className="h-3 w-3 text-sky-500" /> Jars at House
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-[10px] font-black uppercase tracking-wider text-blue-900 dark:text-sky-200 flex items-center gap-1">
+                            <Droplets className="h-3 w-3 text-sky-600" /> Jars Held
                           </span>
                           {totalCustody > 0 && (
-                            <span className="text-[9px] font-bold text-sky-600 dark:text-sky-400 bg-sky-500/15 px-1.5 py-0.2 rounded-md">
-                              Return ↵
+                            <span className="text-[9px] font-black text-white bg-sky-600 px-1.5 py-0.5 rounded-full">
+                              Return
                             </span>
                           )}
                         </div>
                         <div className="mt-1 flex items-baseline gap-1">
-                          <span className="text-xl font-black text-sky-600 dark:text-sky-400 leading-none">
+                          <span className="text-xl font-black text-blue-700 dark:text-sky-300 leading-none">
                             {totalCustody}
                           </span>
-                          <span className="text-[11px] font-bold text-sky-700/80 dark:text-sky-300/80">Jars</span>
+                          <span className="text-[11px] font-bold text-blue-900/75 dark:text-sky-300/80">jars</span>
                         </div>
-                        <span className="text-[9px] text-muted-foreground mt-0.5 block truncate">
-                          {totalCustody > 0 ? "Click to collect to stock" : "No jars currently"}
-                        </span>
                       </div>
 
                       {/* Box 2: Pending Udhaari / Balance */}
                       <div
-                        className={`rounded-xl p-2.5 flex flex-col justify-between border ${
+                        className={`rounded-xl p-2.5 flex flex-col justify-between border-2 ${
                           Number(cust.current_balance) > 0
-                            ? "bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400"
-                            : "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-400"
+                            ? "bg-gradient-to-br from-rose-100 to-red-50 dark:from-rose-950/60 dark:to-red-950/40 border-rose-300/90 dark:border-rose-600/60 text-rose-700 dark:text-rose-300"
+                            : "bg-gradient-to-br from-emerald-100 to-teal-50 dark:from-emerald-950/60 dark:to-teal-950/40 border-emerald-300/90 dark:border-emerald-600/60 text-emerald-700 dark:text-emerald-300"
                         }`}
                       >
-                        <span className="text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
+                        <span className="text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
                           <DollarSign className="h-3 w-3" />
-                          {Number(cust.current_balance) > 0 ? "Pending Due (বাকি)" : "Balance Status"}
+                          {Number(cust.current_balance) > 0 ? "Pending Due" : "Cleared"}
                         </span>
                         <div className="mt-1 flex items-baseline gap-1">
                           <span className="text-xl font-black leading-none">
@@ -1167,58 +1129,38 @@ export default function CustomersPage() {
                               : "₹0"}
                           </span>
                         </div>
-                        <span className="text-[9px] font-medium opacity-80 mt-0.5 block truncate">
-                          {Number(cust.current_balance) > 0 ? "To collect from customer" : "All payments cleared"}
-                        </span>
                       </div>
                     </div>
 
-                    {/* Contact & Address Details */}
-                    <div className="text-xs space-y-1 pt-1 border-t border-border/40">
-                      <div className="flex items-center justify-between flex-wrap gap-1">
-                        <a
-                          href={`tel:${cust.phone}`}
-                          onClick={(e) => e.stopPropagation()}
-                          className="text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline inline-flex items-center gap-1.5"
-                        >
-                          <Phone className="h-3 w-3 text-sky-500" />
-                          {cust.phone}
-                        </a>
-
-                        {cust.address && (
-                          <span className="text-[11px] text-muted-foreground truncate max-w-[200px] flex items-center gap-1">
-                            <MapPin className="h-3 w-3 shrink-0 text-muted-foreground/60" />
-                            {cust.address}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Action Buttons Toolbar on Card */}
-                    <div className="flex items-center gap-2 pt-1 border-t border-border/40">
+                    {/* Contact & Address Row */}
+                    <div className="flex items-center justify-between gap-2 text-xs">
                       <a
                         href={`tel:${cust.phone}`}
                         onClick={(e) => e.stopPropagation()}
-                        className="flex-1 py-1.5 px-2 rounded-xl text-xs font-bold bg-primary/10 hover:bg-primary/20 text-primary border border-primary/25 inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                        className="font-black text-sky-700 dark:text-sky-400 hover:underline inline-flex items-center gap-1 shrink-0"
+                      >
+                        <Phone className="h-3.5 w-3.5 text-sky-600" />
+                        {cust.phone}
+                      </a>
+
+                      {cust.address && (
+                        <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 truncate flex items-center gap-1">
+                          <MapPin className="h-3 w-3 shrink-0 text-rose-500" />
+                          <span className="truncate">{cust.address}</span>
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Crisp Action Buttons Toolbar */}
+                    <div className="flex items-center gap-1.5 pt-1">
+                      <a
+                        href={`tel:${cust.phone}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="h-9 px-3 rounded-xl text-xs font-black bg-white dark:bg-slate-800 hover:bg-sky-50 text-sky-700 dark:text-sky-300 border-2 border-sky-200 dark:border-sky-700 inline-flex items-center justify-center gap-1 transition-colors cursor-pointer shrink-0"
                       >
                         <Phone className="h-3.5 w-3.5" />
                         <span>Call</span>
                       </a>
-
-                      {totalCustody > 0 && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openCollectJarsModal(cust);
-                          }}
-                          className="py-1.5 px-2.5 rounded-xl text-xs font-black bg-cyan-600 hover:bg-cyan-500 text-white shadow-xs inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
-                          title="Collect jars back to stock"
-                        >
-                          <Droplets className="h-3.5 w-3.5" />
-                          <span>Return ({totalCustody})</span>
-                        </button>
-                      )}
 
                       <button
                         type="button"
@@ -1226,7 +1168,7 @@ export default function CustomersPage() {
                           e.stopPropagation();
                           openDirectPaymentModal(cust);
                         }}
-                        className="flex-1 py-1.5 px-2 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                        className="flex-1 h-9 px-3 rounded-xl text-xs font-black bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white shadow-sm inline-flex items-center justify-center gap-1 transition-colors cursor-pointer active:scale-95 whitespace-nowrap"
                       >
                         <DollarSign className="h-3.5 w-3.5" />
                         <span>Collect ₹</span>
@@ -1235,11 +1177,11 @@ export default function CustomersPage() {
                       <Link
                         href={`/orders?new=true`}
                         onClick={(e) => e.stopPropagation()}
-                        className="py-1.5 px-2.5 rounded-xl text-xs font-bold bg-sky-600/15 hover:bg-sky-600/25 text-sky-600 dark:text-sky-400 border border-sky-500/30 inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                        className="h-9 px-3 rounded-xl text-xs font-black bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white shadow-sm inline-flex items-center justify-center gap-1 transition-colors cursor-pointer active:scale-95 whitespace-nowrap shrink-0"
                         title="Create new order"
                       >
-                        <Plus className="h-3.5 w-3.5" />
-                        <span>+ Order</span>
+                        <Plus className="h-3.5 w-3.5 stroke-[3]" />
+                        <span>Order</span>
                       </Link>
                     </div>
                   </div>
