@@ -664,9 +664,9 @@ export default function StaffManagementPage() {
   const unassignedOrders = staffOrdersMap.get("unassigned") || [];
 
   return (
-    <div className="space-y-3.5 sm:space-y-5">
-      {/* Vibrant Purple Header */}
-      <div className="rounded-2xl bg-gradient-to-r from-purple-700 via-violet-600 to-indigo-600 text-white p-4 sm:p-5 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="space-y-3 sm:space-y-4">
+      {/* Uniform Orders-Matched Sky→Blue→Indigo Header */}
+      <div className="rounded-2xl bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 text-white p-3.5 sm:p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <h1 className="text-lg sm:text-2xl font-black tracking-tight text-white">
@@ -676,7 +676,7 @@ export default function StaffManagementPage() {
               Team & Fleet
             </Badge>
           </div>
-          <p className="text-xs text-purple-100 mt-0.5">
+          <p className="text-[11px] sm:text-xs text-sky-100 mt-0.5">
             Manage drivers, PINs, access rights, and daily deliveries.
           </p>
         </div>
@@ -685,7 +685,7 @@ export default function StaffManagementPage() {
           <Button
             size="sm"
             onClick={() => setIsCreateModalOpen(true)}
-            className="gap-1.5 h-9 bg-white text-purple-700 hover:bg-purple-50 font-black shadow-sm active:scale-95 cursor-pointer"
+            className="gap-1.5 h-9 bg-white text-blue-700 hover:bg-sky-50 font-black shadow-sm active:scale-95 cursor-pointer"
           >
             <UserPlus className="h-4 w-4" />
             <span>+ Add Staff</span>
@@ -974,12 +974,12 @@ export default function StaffManagementPage() {
                 return (
                   <Card
                     key={staff.id}
-                    className="border-2 border-purple-300/80 dark:border-purple-700/60 shadow-md overflow-hidden transition-all"
+                    className="border-2 border-sky-300/80 dark:border-sky-700/60 shadow-md overflow-hidden transition-all"
                   >
                     {/* Vibrant Staff Summary Header (Tap anywhere to expand/collapse) */}
                     <div
                       onClick={() => toggleStaffExpand(staff.id)}
-                      className="p-3.5 sm:p-4 bg-gradient-to-r from-indigo-600 via-purple-600 to-violet-600 text-white space-y-2.5 cursor-pointer select-none"
+                      className="p-3.5 sm:p-4 bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 text-white space-y-2.5 cursor-pointer select-none"
                     >
                       <div className="flex items-center justify-between gap-2.5">
                         <div className="flex items-center gap-2.5 min-w-0">

@@ -491,7 +491,7 @@ export default function ProductsPage() {
   return (
     <div className="space-y-3.5 sm:space-y-5">
       {/* Vibrant Purple Page Header */}
-      <div className="rounded-2xl bg-gradient-to-r from-purple-700 via-violet-600 to-fuchsia-600 text-white p-4 sm:p-5 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="rounded-2xl bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 text-white p-4 sm:p-5 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <h1 className="text-lg sm:text-2xl font-black tracking-tight text-white">

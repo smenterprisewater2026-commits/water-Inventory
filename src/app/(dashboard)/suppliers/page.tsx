@@ -350,52 +350,52 @@ export default function SuppliersPage() {
   const totalPlantJars = suppliers.reduce((sum, s) => sum + (s.jars_in_custody || 0), 0);
 
   return (
-    <div className="space-y-3.5 sm:space-y-5 max-w-7xl mx-auto pb-16">
-      {/* 1. VIBRANT PURPLE HEADER BANNER */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-violet-700 via-purple-600 to-fuchsia-600 p-4 sm:p-6 text-white shadow-lg">
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="space-y-3 sm:space-y-4 max-w-7xl mx-auto pb-16">
+      {/* 1. UNIFORM ORDERS-MATCHED SKY→BLUE→INDIGO HEADER */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 p-3.5 sm:p-5 text-white shadow-md">
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-xs font-bold text-white mb-2">
-              <Building2 className="h-4 w-4 text-cyan-200" />
-              <span>সাপ্লায়ার ও প্ল্যান্ট ডিরেক্টরি (Suppliers & Bottling Plants)</span>
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 text-[10px] font-bold text-white mb-1.5">
+              <Building2 className="h-3.5 w-3.5 text-sky-100" />
+              <span>সাপ্লায়ার ও প্ল্যান্ট ডিরেক্টরি</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
+            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
               Suppliers & Procurement
             </h1>
-            <p className="text-xs sm:text-sm text-cyan-100 font-medium mt-1 max-w-2xl">
-              Manage wholesale water suppliers, bottling plants, jar accounts, and outstanding payables.
+            <p className="text-[11px] sm:text-xs text-sky-100 font-medium mt-0.5 max-w-2xl">
+              Manage wholesale water suppliers, bottling plants, jar accounts, and payables.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
               variant="outline"
               onClick={() => loadData(true)}
               disabled={isRefreshing}
-              className="bg-white/10 hover:bg-white/20 text-white border-white/30 text-xs font-bold backdrop-blur-xs cursor-pointer shadow-xs"
+              className="h-9 bg-white/15 hover:bg-white/25 text-white border-white/30 text-xs font-bold cursor-pointer"
             >
-              <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${isRefreshing ? "animate-spin" : ""}`} />
-              Refresh (রিফ্রেশ)
+              <RefreshCw className={`h-3.5 w-3.5 mr-1 ${isRefreshing ? "animate-spin" : ""}`} />
+              Refresh
             </Button>
 
             <Link href="/purchases?new=true">
               <Button
                 size="sm"
-                className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs shadow-md shadow-cyan-950/20 cursor-pointer active:scale-95 transition-all"
+                className="h-9 bg-white text-blue-700 hover:bg-sky-50 font-black text-xs shadow-sm cursor-pointer active:scale-95 transition-all"
               >
                 <Plus className="h-3.5 w-3.5 mr-1" />
-                Place Purchase Order (নতুন অর্ডার)
+                New PO
               </Button>
             </Link>
 
             <Button
               size="sm"
               onClick={() => setIsAddModalOpen(true)}
-              className="bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xs shadow-md shadow-emerald-950/20 cursor-pointer active:scale-95 transition-all"
+              className="h-9 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-black text-xs shadow-sm cursor-pointer active:scale-95 transition-all"
             >
               <Plus className="h-3.5 w-3.5 mr-1" />
-              + Add Supplier (নতুন সাপ্লায়ার)
+              + Add Supplier
             </Button>
           </div>
         </div>

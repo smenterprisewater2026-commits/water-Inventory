@@ -293,9 +293,9 @@ export default function JarTrackingInventoryPage() {
   const totalTrackedStock = summary?.totalJars ?? (storeStock + customerStock);
 
   return (
-    <div className="space-y-3.5 sm:space-y-5 max-w-7xl mx-auto pb-16">
-      {/* 1. VIBRANT PURPLE-CYAN PAGE HEADER */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-violet-600 via-indigo-600 to-cyan-600 p-4 sm:p-6 text-white shadow-lg">
+    <div className="space-y-3 sm:space-y-4 max-w-7xl mx-auto pb-16">
+      {/* 1. UNIFORM ORDERS-MATCHED SKY→BLUE→INDIGO HEADER */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 p-3.5 sm:p-5 text-white shadow-md">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-xs font-bold text-white mb-2">

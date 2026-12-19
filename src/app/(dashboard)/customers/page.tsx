@@ -847,20 +847,20 @@ export default function CustomersPage() {
   };
 
   return (
-    <div className="space-y-3.5 sm:space-y-5">
-      {/* Uniform Vibrant Purple Header */}
-      <div className="rounded-2xl bg-gradient-to-r from-purple-700 via-violet-600 to-indigo-600 text-white p-4 sm:p-5 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="space-y-3 sm:space-y-4">
+      {/* Uniform Orders-Matched Sky→Blue→Indigo Header */}
+      <div className="rounded-2xl bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 text-white p-3.5 sm:p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <h1 className="text-lg sm:text-2xl font-black tracking-tight text-white">
-              Customers & Khata (কাস্টমার ও খাতা)
+              Customers & Khata
             </h1>
             <Badge className="bg-white/20 text-white border border-white/25 text-[10px] font-bold">
               {totalCount} Customers
             </Badge>
           </div>
-          <p className="text-xs text-purple-100 mt-0.5">
-            Customer details, jars at house, pending due, and payment collection.
+          <p className="text-[11px] sm:text-xs text-sky-100 mt-0.5">
+            কাস্টমার ও খাতা • Jars at house, pending due & collections
           </p>
         </div>
 
@@ -876,19 +876,19 @@ export default function CustomersPage() {
                 setIsAddModalOpen(true);
               }
             }}
-            className="gap-1.5 text-xs font-black bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-emerald-500 hover:to-teal-500 text-white shadow-md shadow-emerald-950/20 active:scale-95 transition-all cursor-pointer"
+            className="gap-1.5 h-9 text-xs font-black bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white shadow-sm active:scale-95 transition-all cursor-pointer"
           >
             <DollarSign className="h-4 w-4 stroke-[2.5]" />
-            Receive Money (টাকা জমা নিন)
+            Receive Money
           </Button>
 
           <Button
             size="sm"
             onClick={() => setIsAddModalOpen(true)}
-            className="gap-2 bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 hover:from-sky-600 hover:to-indigo-700 text-white font-black shadow-md shadow-sky-500/25 active:scale-95 transition-all cursor-pointer"
+            className="gap-1.5 h-9 bg-white text-blue-700 hover:bg-sky-50 text-xs font-black shadow-sm active:scale-95 transition-all cursor-pointer"
           >
             <Plus className="h-4 w-4 stroke-[3]" />
-            + New Customer (নতুন কাস্টমার)
+            + New Customer
           </Button>
         </div>
       </div>

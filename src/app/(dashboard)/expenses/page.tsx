@@ -280,122 +280,122 @@ export default function UnifiedExpensesFinancialPage() {
   });
 
   return (
-    <div className="space-y-3.5 sm:space-y-5 max-w-7xl mx-auto pb-16">
-      {/* 1. VIBRANT PURPLE PAGE HEADER */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-purple-700 via-violet-600 to-fuchsia-600 p-4 sm:p-6 text-white shadow-lg">
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="space-y-3 sm:space-y-4 max-w-7xl mx-auto pb-16">
+      {/* 1. UNIFORM ORDERS-MATCHED SKY→BLUE→INDIGO HEADER */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 p-3.5 sm:p-5 text-white shadow-md">
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md text-xs font-semibold text-sky-300 mb-2">
-              <DollarSign className="h-4 w-4 text-sky-400" />
-              <span>টাকা ও খরচের হিসাব (All Money Spent & Expenses)</span>
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 text-[10px] font-bold text-white mb-1.5">
+              <DollarSign className="h-3.5 w-3.5 text-sky-100" />
+              <span>টাকা ও খরচের হিসাব</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-              Expenses & Financial Report
+            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+              Expenses & Money Spent
             </h1>
-            <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-2xl">
-              Complete view of all money going out: supplier water purchases, staff monthly salaries, fuel, and daily operating expenses.
+            <p className="text-[11px] sm:text-xs text-sky-100 mt-0.5 max-w-2xl">
+              All outgoing money: supplier purchases, staff salaries, fuel, and daily expenses.
             </p>
           </div>
 
           {/* Quick Action Buttons */}
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
               variant="outline"
               onClick={() => loadSpendingReport(true)}
               disabled={refreshing || loading}
-              className="bg-white/10 hover:bg-white/20 text-white border-white/20 text-xs font-semibold cursor-pointer"
+              className="h-9 bg-white/15 hover:bg-white/25 text-white border-white/30 text-xs font-bold cursor-pointer"
             >
-              <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${refreshing ? "animate-spin" : ""}`} />
-              Refresh (রিফ্রেশ)
+              <RefreshCw className={`h-3.5 w-3.5 mr-1 ${refreshing ? "animate-spin" : ""}`} />
+              Refresh
             </Button>
 
             <Link href="/purchases">
               <Button
                 size="sm"
-                className="bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow-md shadow-sky-950/20 cursor-pointer"
+                className="h-9 bg-white text-blue-700 hover:bg-sky-50 font-black text-xs shadow-sm cursor-pointer"
               >
-                <ShoppingBag className="h-3.5 w-3.5 mr-1.5" />
-                + Purchase Stock (মাল কিনুন)
+                <ShoppingBag className="h-3.5 w-3.5 mr-1" />
+                + Purchase
               </Button>
             </Link>
 
             <Button
               size="sm"
               onClick={() => setIsAddModalOpen(true)}
-              className="bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs shadow-md shadow-emerald-950/20 cursor-pointer"
+              className="h-9 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-black text-xs shadow-sm cursor-pointer"
             >
-              <Plus className="h-3.5 w-3.5 mr-1.5" />
-              + Add Expense (নতুন খরচ)
+              <Plus className="h-3.5 w-3.5 mr-1" />
+              + Add Expense
             </Button>
           </div>
         </div>
       </div>
 
-      {/* 2. FOUR ESSENTIAL SPENDING KPI CARDS */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      {/* 2. FOUR ESSENTIAL SPENDING KPI CARDS (Orders-matched crisp style) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
         {/* Total Money Spent */}
-        <div className="rounded-2xl border-2 border-rose-500/40 bg-gradient-to-br from-rose-950/30 via-background to-rose-900/10 p-4 shadow-sm">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-rose-400">
+        <div className="rounded-2xl border border-rose-200/90 dark:border-rose-500/30 bg-gradient-to-b from-white to-rose-50/70 dark:from-card dark:to-rose-950/20 p-3 sm:p-4 shadow-xs">
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-[10px] font-black uppercase tracking-wider text-rose-600 dark:text-rose-400">
               Total Spent (মোট খরচ)
             </span>
-            <div className="p-2 rounded-xl bg-rose-500/15 text-rose-400 border border-rose-500/30">
-              <TrendingDown className="h-4 w-4" />
+            <div className="p-1.5 rounded-lg bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-300">
+              <TrendingDown className="h-3.5 w-3.5" />
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-black text-foreground tracking-tight">
+          <div className="text-lg sm:text-2xl font-black text-rose-600 dark:text-rose-300 tracking-tight">
             {loading ? "..." : formatCurrency(spendingData?.totalSpent || 0)}
           </div>
-          <p className="text-[10px] text-muted-foreground mt-1 font-medium">
+          <p className="text-[10px] text-muted-foreground mt-0.5 font-medium">
             All purchases, salaries & ops
           </p>
         </div>
 
         {/* Supplier Purchases */}
-        <div className="rounded-2xl border-2 border-blue-500/30 bg-gradient-to-br from-blue-950/30 via-background to-blue-900/10 p-4 shadow-sm">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-blue-400">
+        <div className="rounded-2xl border border-sky-200/90 dark:border-sky-500/30 bg-gradient-to-b from-white to-sky-50/70 dark:from-card dark:to-sky-950/20 p-3 sm:p-4 shadow-xs">
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-[10px] font-black uppercase tracking-wider text-sky-600 dark:text-sky-400">
               Purchases (মাল কেনা)
             </span>
-            <div className="p-2 rounded-xl bg-blue-500/15 text-blue-400 border border-blue-500/30">
-              <ShoppingBag className="h-4 w-4" />
+            <div className="p-1.5 rounded-lg bg-sky-100 dark:bg-sky-500/20 text-sky-600 dark:text-sky-300">
+              <ShoppingBag className="h-3.5 w-3.5" />
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-black text-foreground tracking-tight">
+          <div className="text-lg sm:text-2xl font-black text-sky-600 dark:text-sky-300 tracking-tight">
             {loading ? "..." : formatCurrency(spendingData?.purchasesTotal || 0)}
           </div>
-          <p className="text-[10px] text-muted-foreground mt-1 font-medium">
+          <p className="text-[10px] text-muted-foreground mt-0.5 font-medium">
             Water & Jar Purchase Orders
           </p>
         </div>
 
         {/* Staff Salaries */}
-        <div className="rounded-2xl border-2 border-emerald-500/30 bg-gradient-to-br from-emerald-950/30 via-background to-emerald-900/10 p-4 shadow-sm">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
-              Salaries (স্টাফের বেতন)
+        <div className="rounded-2xl border border-emerald-200/90 dark:border-emerald-500/30 bg-gradient-to-b from-white to-emerald-50/70 dark:from-card dark:to-emerald-950/20 p-3 sm:p-4 shadow-xs">
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+              Salaries (বেতন)
             </span>
-            <div className="p-2 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-              <Users className="h-4 w-4" />
+            <div className="p-1.5 rounded-lg bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-300">
+              <Users className="h-3.5 w-3.5" />
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-black text-foreground tracking-tight">
+          <div className="text-lg sm:text-2xl font-black text-emerald-600 dark:text-emerald-300 tracking-tight">
             {loading ? "..." : formatCurrency(spendingData?.salariesTotal || 0)}
           </div>
-          <p className="text-[10px] text-muted-foreground mt-1 font-medium">
+          <p className="text-[10px] text-muted-foreground mt-0.5 font-medium">
             Monthly driver & staff wages
           </p>
         </div>
 
         {/* Operations & Fuel */}
-        <div className="rounded-2xl border-2 border-amber-500/30 bg-gradient-to-br from-amber-950/30 via-background to-amber-900/10 p-4 shadow-sm">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
-              Operations & Fuel (জ্বালানি)
+        <div className="rounded-2xl border border-amber-200/90 dark:border-amber-500/30 bg-gradient-to-b from-white to-amber-50/70 dark:from-card dark:to-amber-950/20 p-3 sm:p-4 shadow-xs">
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-[10px] font-black uppercase tracking-wider text-amber-600 dark:text-amber-400">
+              Ops & Fuel (জ্বালানি)
             </span>
-            <div className="p-2 rounded-xl bg-amber-500/15 text-amber-400 border border-amber-500/30">
-              <Fuel className="h-4 w-4" />
+            <div className="p-1.5 rounded-lg bg-amber-100 dark:bg-amber-500/20 text-amber-600 dark:text-amber-300">
+              <Fuel className="h-3.5 w-3.5" />
             </div>
           </div>
           <div className="text-2xl sm:text-3xl font-black text-foreground tracking-tight">

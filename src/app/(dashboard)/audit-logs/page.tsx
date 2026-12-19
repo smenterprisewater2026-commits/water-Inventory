@@ -222,9 +222,9 @@ export default function AuditLogsPage() {
   };
 
   return (
-    <div className="space-y-5">
-      {/* Vibrant Gradient Header */}
-      <div className="rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-sky-900 text-white p-4 sm:p-6 shadow-lg border border-sky-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-3 sm:space-y-4">
+      {/* Uniform Orders-Matched Sky→Blue→Indigo Header */}
+      <div className="rounded-2xl bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 text-white p-3.5 sm:p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-start gap-3.5">
           <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-sky-400 to-indigo-500 flex items-center justify-center shadow-md shrink-0">
             <ShieldCheck className="h-6 w-6 text-white" />
