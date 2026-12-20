@@ -26,6 +26,7 @@ import {
   CalendarDays,
   Phone,
   Filter,
+  Pencil,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -35,6 +36,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { OrderBookingCalendar } from "@/components/orders/OrderBookingCalendar";
+import { EditOrderModal } from "@/components/orders/EditOrderModal";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { useToast } from "@/components/ui/Toast";
@@ -171,6 +173,7 @@ export default function OrdersPage() {
 
   // Cancellation Modal State
   const [orderToCancel, setOrderToCancel] = React.useState<OrderRecord | null>(null);
+  const [orderToEdit, setOrderToEdit] = React.useState<OrderRecord | null>(null);
   const [cancelReason, setCancelReason] = React.useState("");
   const [isCancelling, setIsCancelling] = React.useState(false);
 
@@ -1346,6 +1349,7 @@ export default function OrdersPage() {
           onDeliverOrder={(order) => openDeliverModal(order)}
           onAssignOrder={(order) => openReassignModal(order)}
           onCancelOrder={(order) => setOrderToCancel(order)}
+          onEditOrder={(order) => setOrderToEdit(order)}
         />
       )}
 
@@ -1703,6 +1707,18 @@ export default function OrdersPage() {
                         {isDelivered ? "✓ Delivered" : o.status.replace(/_/g, " ")}
                       </Badge>
 
+                      {o.status !== "CANCELLED" && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setOrderToEdit(o)}
+                          className="h-8 text-xs px-2.5 font-bold text-sky-700 dark:text-sky-300 border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 hover:bg-sky-50 cursor-pointer gap-1"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Edit
+                        </Button>
+                      )}
+
                       {canCancelOrder(o.status) && (
                         <Button
                           variant="outline"
@@ -1873,6 +1889,17 @@ export default function OrdersPage() {
                         </td>
                         <td className="py-3 px-4 text-right whitespace-nowrap">
                           <div className="flex items-center justify-end gap-1.5">
+                            {o.status !== "CANCELLED" && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setOrderToEdit(o)}
+                                className="h-7 px-2 text-[11px] gap-1 font-bold text-sky-700 dark:text-sky-300 border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 hover:bg-sky-50 cursor-pointer"
+                              >
+                                <Pencil className="h-3 w-3" />
+                                Edit
+                              </Button>
+                            )}
                             {o.status !== "DELIVERED" && o.status !== "CANCELLED" && (
                               <Button
                                 variant="primary"
@@ -3227,6 +3254,21 @@ export default function OrdersPage() {
           </div>
         )}
       </Dialog>
+
+      <EditOrderModal
+        order={orderToEdit}
+        products={products}
+        staffList={staffList}
+        isOpen={Boolean(orderToEdit)}
+        onClose={() => setOrderToEdit(null)}
+        onSaved={async () => {
+          const freshRes = await getOrders();
+          if (freshRes.success && freshRes.data) {
+            setOrders(freshRes.data);
+            if (cachedOrdersState) cachedOrdersState.orders = freshRes.data;
+          }
+        }}
+      />
     </div>
   );
 }

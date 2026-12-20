@@ -14,6 +14,8 @@ import {
   DeliveryExecutionSchema,
   OrderRecord,
   OrderStatus,
+  UpdateOrderInput,
+  UpdateOrderSchema,
 } from "./order.schema";
 
 /**
@@ -641,4 +643,69 @@ export async function cancelOrder(
  * Backward-compatible alias for cancelOrder
  */
 export const cancelCustomerOrder = cancelOrder;
+
+/**
+ * Edit an existing order (pending, assigned, or delivered).
+ * Calls atomic RPC rpc_update_customer_order so orders, order_items, invoices,
+ * invoice_items, customer A/R balance, reusable jar custody, inventory deltas
+ * (for delivered orders), and audit logs stay perfectly synchronized across
+ * every page of the application.
+ */
+export async function updateOrder(
+  input: UpdateOrderInput
+): Promise<ActionResponse<{
+  order_id: string;
+  order_number: string;
+  subtotal: number;
+  total_amount: number;
+  payment_status: string;
+  balance_delta: number;
+  jar_delta: number;
+}>> {
+  try {
+    const validated = UpdateOrderSchema.parse(input);
+    const supabase = await createClient();
+
+    const userId = await getVerifiedUserId(supabase);
+    if (!userId) {
+      return { success: false, error: "Authentication required to edit orders." };
+    }
+
+    const { data: rpcResult, error: rpcError } = await supabase.rpc(
+      "rpc_update_customer_order",
+      {
+        p_order_id: validated.order_id,
+        p_delivery_address: validated.delivery_address,
+        p_delivery_date: validated.delivery_date,
+        p_assigned_staff_id: validated.assigned_staff_id || null,
+        p_notes: validated.notes ?? null,
+        p_items: validated.items.map((item) => ({
+          product_id: item.product_id,
+          quantity: item.quantity,
+          unit_price: item.unit_price,
+        })),
+      }
+    );
+
+    if (rpcError) {
+      return { success: false, error: formatErrorMessage(rpcError.message) };
+    }
+
+    return {
+      success: true,
+      data: {
+        order_id: rpcResult.order_id,
+        order_number: rpcResult.order_number,
+        subtotal: Number(rpcResult.subtotal ?? 0),
+        total_amount: Number(rpcResult.total_amount ?? 0),
+        payment_status: String(rpcResult.payment_status ?? "UNPAID"),
+        balance_delta: Number(rpcResult.balance_delta ?? 0),
+        jar_delta: Number(rpcResult.jar_delta ?? 0),
+      },
+    };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Failed to update order.";
+    return { success: false, error: message };
+  }
+}
 

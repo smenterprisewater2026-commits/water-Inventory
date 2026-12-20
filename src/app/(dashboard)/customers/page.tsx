@@ -48,6 +48,11 @@ import {
   returnCustomerJars,
 } from "@/modules/customers/customer.service";
 import { getOrders } from "@/modules/orders/order.service";
+import { getProducts } from "@/modules/products/product.service";
+import { ProductRecord } from "@/modules/products/product.schema";
+import { getOperationalStaffList } from "@/modules/staff/staff.service";
+import { StaffRecord } from "@/modules/staff/staff.schema";
+import { EditOrderModal } from "@/components/orders/EditOrderModal";
 import {
   CustomerRecord,
   CustomerInput,
@@ -251,6 +256,21 @@ export default function CustomersPage() {
   const [returnQty, setReturnQty] = React.useState<number>(1);
   const [returnNotes, setReturnNotes] = React.useState<string>("");
   const [isSubmittingReturn, setIsSubmittingReturn] = React.useState(false);
+  const [orderToEdit, setOrderToEdit] = React.useState<OrderRecord | null>(null);
+  const [catalogProducts, setCatalogProducts] = React.useState<ProductRecord[]>([]);
+  const [staffOptions, setStaffOptions] = React.useState<StaffRecord[]>([]);
+
+  const handleOpenEditOrder = async (ord: OrderRecord) => {
+    if (catalogProducts.length === 0) {
+      const [prodRes, staffRes] = await Promise.all([
+        getProducts({ isActive: true, pageSize: 500 }),
+        getOperationalStaffList(),
+      ]);
+      if (prodRes.success && prodRes.data) setCatalogProducts(prodRes.data.items || []);
+      if (staffRes.success && staffRes.data) setStaffOptions(staffRes.data || []);
+    }
+    setOrderToEdit(ord);
+  };
 
   useSubmitLoadingSync(isSubmitting, "Saving Customer Details...", "কাস্টমার তথ্য সংরক্ষণ হচ্ছে...");
   useSubmitLoadingSync(isSubmittingReturn, "Collecting Jars...", "জার ফেরত নেওয়া হচ্ছে...");
@@ -1833,17 +1853,30 @@ export default function CustomersPage() {
                                         )}
                                       </div>
 
-                                      <Badge
-                                        className={`text-xs font-bold py-1 px-2.5 ${
-                                          isDelivered
-                                            ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/40"
-                                            : isCancelled
-                                            ? "bg-rose-500/20 text-rose-400 border border-rose-500/40"
-                                            : "bg-amber-500/20 text-amber-400 border border-amber-500/40"
-                                        }`}
-                                      >
-                                        {isDelivered ? "✓ Delivered" : o.status.replace(/_/g, " ")}
-                                      </Badge>
+                                      <div className="flex items-center gap-1.5">
+                                        {!isCancelled && (
+                                          <button
+                                            type="button"
+                                            onClick={() => void handleOpenEditOrder(o)}
+                                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-black bg-white dark:bg-slate-800 border border-sky-300 dark:border-sky-700 text-sky-700 dark:text-sky-300 hover:bg-sky-50 cursor-pointer active:scale-95 transition-all"
+                                          >
+                                            <Edit3 className="h-3 w-3" />
+                                            Edit
+                                          </button>
+                                        )}
+
+                                        <Badge
+                                          className={`text-xs font-bold py-1 px-2.5 ${
+                                            isDelivered
+                                              ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/40"
+                                              : isCancelled
+                                              ? "bg-rose-500/20 text-rose-400 border border-rose-500/40"
+                                              : "bg-amber-500/20 text-amber-400 border border-amber-500/40"
+                                          }`}
+                                        >
+                                          {isDelivered ? "✓ Delivered" : o.status.replace(/_/g, " ")}
+                                        </Badge>
+                                      </div>
                                     </div>
                                   </div>
                                 );
@@ -2988,6 +3021,25 @@ export default function CustomersPage() {
               isLoading={isSubmitting}
             />
           )}
+
+          <EditOrderModal
+            order={orderToEdit}
+            products={catalogProducts}
+            staffList={staffOptions}
+            isOpen={Boolean(orderToEdit)}
+            onClose={() => setOrderToEdit(null)}
+            onSaved={async () => {
+              if (selectedCustomer) {
+                customerTabCache.delete(`${selectedCustomer.id}:orders`);
+                customerTabCache.delete(`${selectedCustomer.id}:invoices`);
+                customerTabCache.delete(`${selectedCustomer.id}:jars`);
+                await Promise.all([
+                  loadCustomers(page, true),
+                  loadCustomerTabData(selectedCustomer.id, "orders"),
+                ]);
+              }
+            }}
+          />
     </div>
   );
 }

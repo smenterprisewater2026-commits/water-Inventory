@@ -45,6 +45,20 @@ export const CreateOrderSchema = z.object({
 
 export type CreateOrderInput = z.infer<typeof CreateOrderSchema>;
 
+export const UpdateOrderSchema = z.object({
+  order_id: z.string().uuid("Order ID is required"),
+  delivery_date: z.string().min(1, "Delivery date is required"),
+  delivery_address: z.string().min(1, "Delivery address required"),
+  assigned_staff_id: z.preprocess(
+    (val) => (!val ? null : val),
+    z.string().uuid().nullable().optional()
+  ),
+  notes: z.string().max(500).optional().nullable(),
+  items: z.array(OrderItemSchema).min(1, "At least one product item is required"),
+});
+
+export type UpdateOrderInput = z.infer<typeof UpdateOrderSchema>;
+
 export const DeliveryExecutionItemSchema = z.object({
   product_id: z.string().uuid("Product ID is required"),
   quantity_delivered: z.number().int().nonnegative("Delivered quantity must be non-negative"),

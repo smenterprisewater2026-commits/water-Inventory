@@ -14,6 +14,7 @@ import {
   Ban,
   Phone,
   MapPin,
+  Pencil,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { OrderRecord } from "@/modules/orders/order.schema";
@@ -27,6 +28,7 @@ interface OrderBookingCalendarProps {
   onDeliverOrder: (order: OrderRecord) => void;
   onAssignOrder: (order: OrderRecord) => void;
   onCancelOrder: (order: OrderRecord) => void;
+  onEditOrder?: (order: OrderRecord) => void;
 }
 
 interface DaySummary {
@@ -56,6 +58,7 @@ export function OrderBookingCalendar({
   onDeliverOrder,
   onAssignOrder,
   onCancelOrder,
+  onEditOrder,
 }: OrderBookingCalendarProps) {
   const todayStr = React.useMemo(() => new Date().toISOString().split("T")[0], []);
   const dayPanelRef = React.useRef<HTMLDivElement | null>(null);
@@ -521,38 +524,62 @@ export function OrderBookingCalendar({
                     )}
                   </div>
 
-                  {canAct && (
+                  {order.status !== "CANCELLED" && (
                     <div className="pt-2 border-t border-border/60 flex items-center gap-1.5">
-                      <Button
-                        size="sm"
-                        onClick={() => onDeliverOrder(order)}
-                        className="flex-1 h-8 text-xs font-bold bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white gap-1 cursor-pointer"
-                      >
-                        <Truck className="h-3.5 w-3.5" />
-                        Deliver
-                      </Button>
+                      {canAct ? (
+                        <Button
+                          size="sm"
+                          onClick={() => onDeliverOrder(order)}
+                          className="flex-1 h-8 text-xs font-bold bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white gap-1 cursor-pointer"
+                        >
+                          <Truck className="h-3.5 w-3.5" />
+                          Deliver
+                        </Button>
+                      ) : (
+                        <div className="flex-1 text-[11px] font-black text-emerald-700 dark:text-emerald-400 flex items-center gap-1 px-1">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Delivered
+                        </div>
+                      )}
 
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => onAssignOrder(order)}
-                        className="h-8 px-2.5 text-xs font-semibold gap-1 cursor-pointer"
-                      >
-                        <UserCheck className="h-3.5 w-3.5 text-sky-500" />
-                        <span className="max-w-[72px] truncate">
-                          {order.assigned_staff_name || "Assign"}
-                        </span>
-                      </Button>
+                      {onEditOrder && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => onEditOrder(order)}
+                          className="h-8 px-2.5 text-xs font-bold text-sky-700 dark:text-sky-300 border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 hover:bg-sky-50 gap-1 cursor-pointer"
+                          aria-label="Edit order"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Edit
+                        </Button>
+                      )}
 
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => onCancelOrder(order)}
-                        className="h-8 px-2 text-xs font-semibold text-rose-600 border-rose-200 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
-                        aria-label="Cancel order"
-                      >
-                        <Ban className="h-3.5 w-3.5" />
-                      </Button>
+                      {canAct && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => onAssignOrder(order)}
+                          className="h-8 px-2.5 text-xs font-semibold gap-1 cursor-pointer"
+                        >
+                          <UserCheck className="h-3.5 w-3.5 text-sky-500" />
+                          <span className="max-w-[72px] truncate">
+                            {order.assigned_staff_name || "Assign"}
+                          </span>
+                        </Button>
+                      )}
+
+                      {canAct && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => onCancelOrder(order)}
+                          className="h-8 px-2 text-xs font-semibold text-rose-600 border-rose-200 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                          aria-label="Cancel order"
+                        >
+                          <Ban className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
                     </div>
                   )}
                 </div>
