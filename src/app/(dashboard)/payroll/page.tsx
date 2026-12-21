@@ -410,11 +410,17 @@ export default function PieceRatePayrollPage() {
                 </div>
               </div>
 
-              {/* 3 Work Breakdown Boxes */}
+              {/* 3 Clearly Labeled Work Breakdown Boxes */}
               <div className="grid grid-cols-3 gap-1.5 text-center">
-                <div className="rounded-xl border border-sky-200 dark:border-sky-800/60 bg-sky-50/70 dark:bg-sky-950/30 p-2">
-                  <Truck className="h-3.5 w-3.5 text-sky-600 mx-auto" />
-                  <div className="text-sm font-black text-sky-700 dark:text-sky-300 mt-0.5">
+                <div className="rounded-xl border border-sky-200 dark:border-sky-800/60 bg-sky-50/70 dark:bg-sky-950/30 p-2 space-y-0.5">
+                  <div className="flex items-center justify-center gap-1 text-[10px] font-black text-sky-800 dark:text-sky-200">
+                    <Truck className="h-3 w-3 shrink-0" />
+                    <span>Delivery</span>
+                  </div>
+                  <div className="text-[9px] font-bold text-sky-700/80 dark:text-sky-300/80 leading-none">
+                    ডেলিভারি
+                  </div>
+                  <div className="text-base font-black text-sky-700 dark:text-sky-300 leading-tight pt-0.5">
                     {row.deliveryCount}
                   </div>
                   <div className="text-[9px] font-bold text-slate-600 dark:text-slate-400">
@@ -422,9 +428,15 @@ export default function PieceRatePayrollPage() {
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30 p-2">
-                  <Droplets className="h-3.5 w-3.5 text-emerald-600 mx-auto" />
-                  <div className="text-sm font-black text-emerald-700 dark:text-emerald-300 mt-0.5">
+                <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30 p-2 space-y-0.5">
+                  <div className="flex items-center justify-center gap-1 text-[10px] font-black text-emerald-800 dark:text-emerald-200">
+                    <Droplets className="h-3 w-3 shrink-0" />
+                    <span>Refilling</span>
+                  </div>
+                  <div className="text-[9px] font-bold text-emerald-700/80 dark:text-emerald-300/80 leading-none">
+                    রিফিলিং
+                  </div>
+                  <div className="text-base font-black text-emerald-700 dark:text-emerald-300 leading-tight pt-0.5">
                     {row.refillingCount}
                   </div>
                   <div className="text-[9px] font-bold text-slate-600 dark:text-slate-400">
@@ -432,9 +444,15 @@ export default function PieceRatePayrollPage() {
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 p-2">
-                  <Package className="h-3.5 w-3.5 text-amber-600 mx-auto" />
-                  <div className="text-sm font-black text-amber-700 dark:text-amber-300 mt-0.5">
+                <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 p-2 space-y-0.5">
+                  <div className="flex items-center justify-center gap-1 text-[10px] font-black text-amber-800 dark:text-amber-200">
+                    <Package className="h-3 w-3 shrink-0" />
+                    <span>Transport</span>
+                  </div>
+                  <div className="text-[9px] font-bold text-amber-700/80 dark:text-amber-300/80 leading-none">
+                    মাল পরিবহন
+                  </div>
+                  <div className="text-base font-black text-amber-700 dark:text-amber-300 leading-tight pt-0.5">
                     {row.transportCount}
                   </div>
                   <div className="text-[9px] font-bold text-slate-600 dark:text-slate-400">
