@@ -15,7 +15,6 @@ import {
   ChevronUp,
   User,
   Clock,
-  Activity,
   Sparkles,
   Filter,
 } from "lucide-react";
@@ -229,22 +228,22 @@ export default function AuditLogsPage() {
     <div className="space-y-3 sm:space-y-4">
       {/* Uniform Orders-Matched Sky→Blue→Indigo Header */}
       <div className="rounded-2xl bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 text-white p-3.5 sm:p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-start gap-3.5">
-          <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-sky-400 to-indigo-500 flex items-center justify-center shadow-md shrink-0">
-            <ShieldCheck className="h-6 w-6 text-white" />
+        <div className="flex items-start gap-3">
+          <div className="h-10 w-10 rounded-xl bg-white/20 flex items-center justify-center shadow-xs shrink-0">
+            <ShieldCheck className="h-5 w-5 text-white" />
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight">
+              <h1 className="text-lg sm:text-2xl font-black tracking-tight text-white">
                 Audit Trail & Activity Log
               </h1>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/25 text-emerald-300 border border-emerald-400/40">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500 text-white shadow-xs">
                 <Sparkles className="h-3 w-3" />
-                AUTO-TRACKING LIVE
+                LIVE
               </span>
             </div>
-            <p className="text-xs sm:text-sm text-sky-100/85 mt-0.5">
-              Complete history of every order, customer, stock change, payment, expense, and staff action across your business.
+            <p className="text-[11px] sm:text-xs text-sky-100 mt-0.5 font-medium">
+              Complete history of every order, customer, stock change, payment, expense & staff action.
             </p>
           </div>
         </div>
@@ -255,7 +254,7 @@ export default function AuditLogsPage() {
             variant="outline"
             onClick={loadAudit}
             disabled={isLoading}
-            className="gap-1.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white border-white/20 hover:text-white cursor-pointer"
+            className="h-9 gap-1.5 text-xs font-bold bg-white/15 hover:bg-white/25 text-white border-white/30 hover:text-white cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
             Refresh
@@ -263,7 +262,7 @@ export default function AuditLogsPage() {
           <Button
             size="sm"
             onClick={handleExportCsv}
-            className="gap-1.5 text-xs font-bold bg-gradient-to-r from-emerald-400 to-teal-400 hover:from-emerald-300 hover:to-teal-300 text-slate-950 shadow-sm cursor-pointer"
+            className="h-9 gap-1.5 text-xs font-black bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white shadow-sm cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
             Export CSV
@@ -271,55 +270,41 @@ export default function AuditLogsPage() {
         </div>
       </div>
 
-      {/* 4 Colorful KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-2xl p-4 bg-gradient-to-br from-indigo-500/15 to-sky-500/10 border border-indigo-500/25 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-black uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-              Total Events
-            </span>
-            <Activity className="h-4 w-4 text-indigo-500" />
-          </div>
-          <div className="text-2xl font-black text-foreground mt-1">{stats.total}</div>
-          <div className="text-[11px] text-muted-foreground mt-0.5">
-            {stats.uniqueActors > 0 ? `${stats.uniqueActors} active user(s)` : "All tracked actions"}
+      {/* Orders-Matched Compact 4-Column Mini-KPI Strip */}
+      <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5">
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-card px-2 py-2.5 text-center shadow-xs">
+          <span className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+            Events
+          </span>
+          <div className="text-base sm:text-xl font-black text-slate-900 dark:text-white leading-tight mt-0.5">
+            {stats.total}
           </div>
         </div>
 
-        <div className="rounded-2xl p-4 bg-gradient-to-br from-cyan-500/15 to-blue-500/10 border border-cyan-500/25 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-black uppercase tracking-wider text-cyan-700 dark:text-cyan-300">
-              Today&apos;s Activity
-            </span>
-            <Clock className="h-4 w-4 text-cyan-500" />
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-card px-2 py-2.5 text-center shadow-xs">
+          <span className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+            Today
+          </span>
+          <div className="text-base sm:text-xl font-black text-sky-600 dark:text-sky-400 leading-tight mt-0.5">
+            {stats.today}
           </div>
-          <div className="text-2xl font-black text-foreground mt-1">{stats.today}</div>
-          <div className="text-[11px] text-muted-foreground mt-0.5">Actions logged today</div>
         </div>
 
-        <div className="rounded-2xl p-4 bg-gradient-to-br from-emerald-500/15 to-teal-500/10 border border-emerald-500/25 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-              Created / Added
-            </span>
-            <Plus className="h-4 w-4 text-emerald-500" />
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-card px-2 py-2.5 text-center shadow-xs">
+          <span className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+            Added
+          </span>
+          <div className="text-base sm:text-xl font-black text-emerald-600 dark:text-emerald-400 leading-tight mt-0.5">
+            {stats.inserts}
           </div>
-          <div className="text-2xl font-black text-foreground mt-1">{stats.inserts}</div>
-          <div className="text-[11px] text-muted-foreground mt-0.5">New records created</div>
         </div>
 
-        <div className="rounded-2xl p-4 bg-gradient-to-br from-amber-500/15 to-rose-500/10 border border-amber-500/25 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">
-              Edits & Deletes
-            </span>
-            <Pencil className="h-4 w-4 text-amber-500" />
-          </div>
-          <div className="text-2xl font-black text-foreground mt-1">
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-card px-2 py-2.5 text-center shadow-xs">
+          <span className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+            Edits
+          </span>
+          <div className="text-base sm:text-xl font-black text-amber-500 leading-tight mt-0.5">
             {stats.updates + stats.deletes}
-          </div>
-          <div className="text-[11px] text-muted-foreground mt-0.5">
-            {stats.updates} edited • {stats.deletes} deleted
           </div>
         </div>
       </div>
@@ -530,14 +515,19 @@ export default function AuditLogsPage() {
               </div>
             );
           })}
-          {filteredEvents.length > PAGE_SIZE && (
-            <div className="pt-2">
+          {filteredEvents.length > 0 && (
+            <div className="pt-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-card px-2 shadow-xs">
               <Pagination
                 currentPage={currentPage}
                 totalPages={totalPages}
                 totalItems={filteredEvents.length}
                 pageSize={PAGE_SIZE}
-                onPageChange={setCurrentPage}
+                onPageChange={(p) => {
+                  setCurrentPage(p);
+                  if (typeof window !== "undefined") {
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }
+                }}
               />
             </div>
           )}

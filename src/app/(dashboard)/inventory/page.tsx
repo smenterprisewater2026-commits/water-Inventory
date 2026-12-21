@@ -555,8 +555,8 @@ export default function SingleWarehouseInventoryPage() {
 
   return (
     <div className="space-y-3 sm:space-y-4">
-      {/* Top Header with Dual-Mode Gradient & Bright Accents */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 dark:from-slate-950 dark:via-indigo-950 dark:to-slate-900 text-white border-2 border-sky-400/40 dark:border-indigo-500/40 shadow-md dark:shadow-xl">
+      {/* Top Header matching Orders Sky→Blue→Indigo in both Light & Dark mode */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 text-white shadow-md">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <div className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 via-teal-500 to-cyan-500 text-slate-950 shadow-md shadow-emerald-400/30">

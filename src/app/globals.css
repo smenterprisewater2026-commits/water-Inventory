@@ -30,41 +30,42 @@
     --destructive: 0 84.2% 56%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 258 30% 80%;
-    --input: 258 30% 78%;
-    --ring: 262 83% 56%;
+    --border: 214 28% 84%;
+    --input: 214 28% 82%;
+    --ring: 211 96% 45%;
 
     --radius: 0.85rem;
   }
 
+  /* Clean, solid, Orders-matched Dark Mode (zero neon purple/pink) */
   .dark {
-    --background: 256 42% 7%;
-    --foreground: 250 40% 98%;
+    --background: 222 39% 11%;
+    --foreground: 210 40% 98%;
 
-    --card: 256 36% 11%;
-    --card-foreground: 250 40% 98%;
+    --card: 222 32% 15%;
+    --card-foreground: 210 40% 98%;
 
-    --popover: 256 36% 11%;
-    --popover-foreground: 250 40% 98%;
+    --popover: 222 32% 16%;
+    --popover-foreground: 210 40% 98%;
 
-    --primary: 263 85% 66%;
-    --primary-foreground: 256 45% 8%;
+    --primary: 204 94% 52%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 258 32% 18%;
-    --secondary-foreground: 250 40% 98%;
+    --secondary: 217 28% 22%;
+    --secondary-foreground: 210 40% 98%;
 
-    --muted: 258 30% 18%;
-    --muted-foreground: 252 22% 72%;
+    --muted: 217 26% 20%;
+    --muted-foreground: 215 20% 72%;
 
-    --accent: 262 35% 20%;
-    --accent-foreground: 250 40% 98%;
+    --accent: 214 35% 23%;
+    --accent-foreground: 210 40% 98%;
 
-    --destructive: 0 62.8% 36%;
-    --destructive-foreground: 250 40% 98%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 210 40% 98%;
 
-    --border: 258 28% 22%;
-    --input: 258 28% 22%;
-    --ring: 263 85% 66%;
+    --border: 217 24% 25%;
+    --input: 217 24% 28%;
+    --ring: 204 94% 52%;
   }
 }
 
@@ -104,9 +105,12 @@
   .ambient-mesh {
     background-color: hsl(var(--background));
     background-image:
-      radial-gradient(at 0% 0%, hsl(266 90% 62% / 0.14) 0px, transparent 50%),
-      radial-gradient(at 100% 0%, hsl(212 95% 58% / 0.12) 0px, transparent 48%),
-      radial-gradient(at 50% 100%, hsl(320 85% 60% / 0.08) 0px, transparent 50%);
+      radial-gradient(at 0% 0%, hsl(204 94% 52% / 0.06) 0px, transparent 48%),
+      radial-gradient(at 100% 0%, hsl(221 83% 53% / 0.05) 0px, transparent 48%);
+  }
+  .dark .ambient-mesh {
+    background-color: hsl(var(--background));
+    background-image: none;
   }
   .speed-chip {
     @apply inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-all duration-150 active:scale-95 cursor-pointer select-none;
