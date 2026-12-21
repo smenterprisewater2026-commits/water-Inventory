@@ -835,7 +835,7 @@ export default function DashboardPage() {
                         </span>
                       </div>
 
-                      {/* Row 2: Big Easy Status + Payment Pills */}
+                      {/* Row 2: Big Easy Status + Payment Pills + Assigned Driver */}
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className={`px-2.5 py-1 rounded-full text-[11px] font-black shadow-2xs ${statusPill}`}>
                           {statusLabel}
@@ -849,6 +849,12 @@ export default function DashboardPage() {
                         >
                           {isPaid ? "Paid (পেয়েছি)" : "Due (বাকি)"}
                         </span>
+                        {ro.assigned_staff_name && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black bg-indigo-600/15 text-indigo-800 dark:text-indigo-200 border border-indigo-500/35">
+                            <UserCheck className="h-3 w-3 shrink-0" />
+                            <span className="truncate max-w-[140px]">{ro.assigned_staff_name}</span>
+                          </span>
+                        )}
                       </div>
 
                       {/* Row 3: Items + One-Tap Call */}
