@@ -381,22 +381,8 @@ export default function OrdersPage() {
     setQuickCustErrors({});
     setCustomerSpecialPrices({});
 
-    // Start with default reusable jar or first active product
-    const defaultProd = products.find((p) => p.is_reusable_jar) || products[0];
-    if (defaultProd) {
-      const defPrice = Number(defaultProd.default_sale_price);
-      setItemRows([
-        {
-          product_id: defaultProd.id,
-          quantity: 2,
-          unit_price: defPrice,
-          base_unit_price: defPrice,
-        },
-      ]);
-      setPriceDrafts({ [defaultProd.id]: String(defPrice) });
-    } else {
-      setItemRows([]);
-    }
+    // Always start with an empty cart so the user selects only the items they want
+    setItemRows([]);
 
     setIsCreateModalOpen(true);
   };
