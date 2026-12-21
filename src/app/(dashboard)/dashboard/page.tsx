@@ -473,12 +473,15 @@ export default function DashboardPage() {
   const totalDeliveries = kpis.completedDeliveries + kpis.awaitingDeliveryCount;
   const deliveryPct = totalDeliveries > 0 ? Math.round((kpis.completedDeliveries / totalDeliveries) * 100) : 100;
 
-  // Format today's date for header
+  // Format selected or today's date for header
+  const todayIso = new Date().toISOString().split("T")[0];
+  const selectedIso = dateRange === "custom" && customFrom ? customFrom : todayIso;
+  const isViewingToday = selectedIso === todayIso;
   const todayFormatted = new Intl.DateTimeFormat("en-IN", {
     weekday: "short",
     day: "numeric",
     month: "short",
-  }).format(new Date());
+  }).format(new Date(`${selectedIso}T00:00:00`));
 
   return (
     <div className="space-y-4 md:space-y-6">
@@ -502,6 +505,41 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex items-center gap-1.5">
+            {!isViewingToday && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDateRange("today");
+                  setCustomFrom("");
+                  setCustomTo("");
+                  void fetchSummary("today");
+                }}
+                className="h-8 px-2.5 text-[11px] font-black rounded-xl bg-sky-500 text-white shadow-xs cursor-pointer"
+              >
+                Today
+              </button>
+            )}
+            <input
+              type="date"
+              value={selectedIso}
+              onChange={(e) => {
+                const picked = e.target.value;
+                if (!picked) return;
+                if (picked === todayIso) {
+                  setDateRange("today");
+                  setCustomFrom("");
+                  setCustomTo("");
+                  void fetchSummary("today");
+                } else {
+                  setDateRange("custom");
+                  setCustomFrom(picked);
+                  setCustomTo(picked);
+                  void fetchSummary("custom", picked, picked);
+                }
+              }}
+              aria-label="Filter dashboard by date"
+              className="h-8 px-2 text-[11px] font-bold rounded-xl border border-sky-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white cursor-pointer"
+            />
             <Button
               variant="outline"
               size="sm"
@@ -520,7 +558,9 @@ export default function DashboardPage() {
           {/* Tile 1: Today's Sales */}
           <div className="rounded-2xl border border-emerald-400/40 bg-gradient-to-br from-emerald-600 via-teal-600 to-emerald-700 text-white p-3.5 shadow-md shadow-emerald-600/25 flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-emerald-100">Today&apos;s Sales (আজকের বিক্রি)</span>
+              <span className="text-[11px] font-bold text-emerald-100">
+                {isViewingToday ? "Today's Sales (আজকের বিক্রি)" : `${todayFormatted} Sales`}
+              </span>
               <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-white/20 text-white backdrop-blur-xs">
                 <DollarSign className="h-3.5 w-3.5" />
               </div>

@@ -10,6 +10,7 @@ import {
   UserCheck,
   FileSpreadsheet,
   Settings,
+  TrendingUp,
 } from "lucide-react";
 
 export interface NavItem {
@@ -121,6 +122,14 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
   {
     label: "FINANCE & EXPENSES",
     items: [
+      {
+        title: "Sales & Report (বিক্রি ও হিসাব)",
+        href: "/sales",
+        icon: TrendingUp,
+        isImplemented: true,
+        moduleNumber: 12,
+        roles: ["owner"],
+      },
       {
         title: "Expenses & Money Spent (খরচ ও হিসাব)",
         href: "/expenses",

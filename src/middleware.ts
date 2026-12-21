@@ -33,6 +33,8 @@ const OWNER_ONLY_ROUTES = [
   "/dashboard/pricing",
   "/expenses",
   "/dashboard/expenses",
+  "/sales",
+  "/dashboard/sales",
   "/products",
   "/dashboard/products",
   "/audit-logs",

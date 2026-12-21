@@ -17,6 +17,7 @@ import {
   LogOut,
   User,
   Check,
+  TrendingUp,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/Toast";
@@ -96,6 +97,16 @@ const DESTINATIONS: DestinationItem[] = [
   },
 
   // Finance
+  {
+    title: "Sales & Report",
+    titleBn: "বিক্রি ও হিসাব",
+    href: "/sales",
+    description: "Sold, collected, due & bought",
+    icon: TrendingUp,
+    badge: "Report",
+    ownerOnly: true,
+    category: "finance",
+  },
   {
     title: "Expenses & Spent",
     titleBn: "খরচ ও হিসাব",
