@@ -8,9 +8,7 @@ import { useSubmitLoadingSync } from "@/components/providers/SubmitOverlayProvid
 import {
   getMyWorkLogForDate,
   upsertStaffWorkLog,
-  WorkRates,
 } from "@/modules/worklogs/worklog.service";
-import { formatCurrency } from "@/lib/utils";
 
 export function StaffDailyWorkLogCard() {
   const { addToast } = useToast();
@@ -20,11 +18,6 @@ export function StaffDailyWorkLogCard() {
   const [refillingCount, setRefillingCount] = React.useState(0);
   const [transportCount, setTransportCount] = React.useState(0);
   const [notes, setNotes] = React.useState("");
-  const [rates, setRates] = React.useState<WorkRates>({
-    deliveryRate: 5,
-    refillingRate: 10,
-    transportRate: 12,
-  });
   const [isLoading, setIsLoading] = React.useState(true);
   const [isSaving, setIsSaving] = React.useState(false);
 
@@ -35,7 +28,6 @@ export function StaffDailyWorkLogCard() {
     try {
       const res = await getMyWorkLogForDate(dateStr);
       if (res.success && res.data) {
-        setRates(res.data.rates);
         setDeliveryCount(res.data.log?.delivery_count ?? 0);
         setRefillingCount(res.data.log?.refilling_count ?? 0);
         setTransportCount(res.data.log?.transport_count ?? 0);
@@ -49,11 +41,6 @@ export function StaffDailyWorkLogCard() {
   React.useEffect(() => {
     void loadLog(workDate);
   }, [workDate, loadLog]);
-
-  const totalEarned =
-    deliveryCount * rates.deliveryRate +
-    refillingCount * rates.refillingRate +
-    transportCount * rates.transportRate;
 
   const handleSave = async () => {
     setIsSaving(true);
@@ -88,7 +75,6 @@ export function StaffDailyWorkLogCard() {
   const StepperRow = ({
     label,
     labelBn,
-    rate,
     count,
     setCount,
     icon: Icon,
@@ -96,7 +82,6 @@ export function StaffDailyWorkLogCard() {
   }: {
     label: string;
     labelBn: string;
-    rate: number;
     count: number;
     setCount: (val: number) => void;
     icon: React.ComponentType<{ className?: string }>;
@@ -110,7 +95,7 @@ export function StaffDailyWorkLogCard() {
         <div className="min-w-0">
           <p className="text-xs font-black text-slate-900 dark:text-white truncate">{label}</p>
           <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
-            {labelBn} • {formatCurrency(rate)}/ea
+            {labelBn}
           </p>
         </div>
       </div>
@@ -172,7 +157,6 @@ export function StaffDailyWorkLogCard() {
             <StepperRow
               label="Delivery"
               labelBn="ডেলিভারি"
-              rate={rates.deliveryRate}
               count={deliveryCount}
               setCount={setDeliveryCount}
               icon={Truck}
@@ -181,7 +165,6 @@ export function StaffDailyWorkLogCard() {
             <StepperRow
               label="Refilling"
               labelBn="রিফিলিং"
-              rate={rates.refillingRate}
               count={refillingCount}
               setCount={setRefillingCount}
               icon={Droplets}
@@ -190,7 +173,6 @@ export function StaffDailyWorkLogCard() {
             <StepperRow
               label="Transporting"
               labelBn="মাল পরিবহন"
-              rate={rates.transportRate}
               count={transportCount}
               setCount={setTransportCount}
               icon={Package}
@@ -204,15 +186,6 @@ export function StaffDailyWorkLogCard() {
               placeholder="Optional note (ঐচ্ছিক মন্তব্য)..."
               className="w-full h-10 rounded-xl border border-sky-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs font-semibold text-slate-900 dark:text-white"
             />
-
-            <div className="rounded-xl bg-emerald-500/15 border border-emerald-500/30 px-3 py-2 flex items-center justify-between">
-              <span className="text-xs font-black text-emerald-800 dark:text-emerald-300">
-                Estimated Pay ({workDate})
-              </span>
-              <span className="text-base font-black text-emerald-700 dark:text-emerald-300">
-                {formatCurrency(totalEarned)}
-              </span>
-            </div>
 
             <Button
               type="button"

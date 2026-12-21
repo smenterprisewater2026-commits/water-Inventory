@@ -13,7 +13,6 @@ import {
   Plus,
   Minus,
   Save,
-  CheckCircle2,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -250,7 +249,7 @@ export default function PieceRatePayrollPage() {
             Staff Work & Payroll
           </h1>
           <p className="text-[11px] sm:text-xs text-sky-100 mt-0.5 font-medium">
-            Default rates: Delivery {formatCurrency(data?.defaultRates.deliveryRate || 0)} • Refill {formatCurrency(data?.defaultRates.refillingRate || 0)} • Transport {formatCurrency(data?.defaultRates.transportRate || 0)}
+            View daily Delivery, Refilling &amp; Transporting work and decide each person&apos;s payout.
           </p>
         </div>
 
@@ -423,9 +422,11 @@ export default function PieceRatePayrollPage() {
                   <div className="text-base font-black text-sky-700 dark:text-sky-300 leading-tight pt-0.5">
                     {row.deliveryCount}
                   </div>
-                  <div className="text-[9px] font-bold text-slate-600 dark:text-slate-400">
-                    ×{formatCurrency(row.deliveryRate)} = {formatCurrency(row.deliveryEarned)}
-                  </div>
+                  {row.deliveryRate > 0 && (
+                    <div className="text-[9px] font-bold text-slate-600 dark:text-slate-400">
+                      ×{formatCurrency(row.deliveryRate)} = {formatCurrency(row.deliveryEarned)}
+                    </div>
+                  )}
                 </div>
 
                 <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30 p-2 space-y-0.5">
@@ -439,9 +440,11 @@ export default function PieceRatePayrollPage() {
                   <div className="text-base font-black text-emerald-700 dark:text-emerald-300 leading-tight pt-0.5">
                     {row.refillingCount}
                   </div>
-                  <div className="text-[9px] font-bold text-slate-600 dark:text-slate-400">
-                    ×{formatCurrency(row.refillingRate)} = {formatCurrency(row.refillingEarned)}
-                  </div>
+                  {row.refillingRate > 0 && (
+                    <div className="text-[9px] font-bold text-slate-600 dark:text-slate-400">
+                      ×{formatCurrency(row.refillingRate)} = {formatCurrency(row.refillingEarned)}
+                    </div>
+                  )}
                 </div>
 
                 <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 p-2 space-y-0.5">
@@ -455,9 +458,11 @@ export default function PieceRatePayrollPage() {
                   <div className="text-base font-black text-amber-700 dark:text-amber-300 leading-tight pt-0.5">
                     {row.transportCount}
                   </div>
-                  <div className="text-[9px] font-bold text-slate-600 dark:text-slate-400">
-                    ×{formatCurrency(row.transportRate)} = {formatCurrency(row.transportEarned)}
-                  </div>
+                  {row.transportRate > 0 && (
+                    <div className="text-[9px] font-bold text-slate-600 dark:text-slate-400">
+                      ×{formatCurrency(row.transportRate)} = {formatCurrency(row.transportEarned)}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -495,25 +500,18 @@ export default function PieceRatePayrollPage() {
                   Rates
                 </Button>
 
-                {row.balanceToPay > 0 ? (
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      setPayStaff(row);
-                      setPayAmount(String(row.balanceToPay));
-                      setPayNotes("");
-                    }}
-                    className="flex-1 h-9 text-xs font-black rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white gap-1 cursor-pointer"
-                  >
-                    <Wallet className="h-3.5 w-3.5" />
-                    Pay {formatCurrency(row.balanceToPay)}
-                  </Button>
-                ) : (
-                  <span className="flex-1 inline-flex items-center justify-center gap-1 h-9 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-black">
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    {row.totalEarned > 0 ? "Paid in Full" : "No Work Logged"}
-                  </span>
-                )}
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setPayStaff(row);
+                    setPayAmount(row.balanceToPay > 0 ? String(row.balanceToPay) : "");
+                    setPayNotes("");
+                  }}
+                  className="flex-1 h-9 text-xs font-black rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white gap-1 cursor-pointer"
+                >
+                  <Wallet className="h-3.5 w-3.5" />
+                  {row.balanceToPay > 0 ? `Pay ${formatCurrency(row.balanceToPay)}` : "Pay Staff"}
+                </Button>
               </div>
             </div>
           ))}

@@ -75,9 +75,9 @@ export async function getDefaultWorkRates(): Promise<ActionResponse<WorkRates>> 
     return {
       success: true,
       data: {
-        deliveryRate: Number(data?.default_delivery_rate ?? 5),
-        refillingRate: Number(data?.default_refilling_rate ?? 10),
-        transportRate: Number(data?.default_transport_rate ?? 12),
+        deliveryRate: Number(data?.default_delivery_rate ?? 0),
+        refillingRate: Number(data?.default_refilling_rate ?? 0),
+        transportRate: Number(data?.default_transport_rate ?? 0),
       },
     };
   } catch (err: unknown) {
@@ -193,9 +193,9 @@ export async function getMyWorkLogForDate(
         .maybeSingle(),
     ]);
 
-    const defDelivery = Number(settingsRes.data?.default_delivery_rate ?? 5);
-    const defRefilling = Number(settingsRes.data?.default_refilling_rate ?? 10);
-    const defTransport = Number(settingsRes.data?.default_transport_rate ?? 12);
+    const defDelivery = Number(settingsRes.data?.default_delivery_rate ?? 0);
+    const defRefilling = Number(settingsRes.data?.default_refilling_rate ?? 0);
+    const defTransport = Number(settingsRes.data?.default_transport_rate ?? 0);
 
     const rates: WorkRates = {
       deliveryRate:
@@ -324,9 +324,9 @@ export async function getPayrollOverview(params: {
     ]);
 
     const defaultRates: WorkRates = {
-      deliveryRate: Number(settingsRes.data?.default_delivery_rate ?? 5),
-      refillingRate: Number(settingsRes.data?.default_refilling_rate ?? 10),
-      transportRate: Number(settingsRes.data?.default_transport_rate ?? 12),
+      deliveryRate: Number(settingsRes.data?.default_delivery_rate ?? 0),
+      refillingRate: Number(settingsRes.data?.default_refilling_rate ?? 0),
+      transportRate: Number(settingsRes.data?.default_transport_rate ?? 0),
     };
 
     const logs = (logsRes.data || []) as StaffWorkLogRow[];
