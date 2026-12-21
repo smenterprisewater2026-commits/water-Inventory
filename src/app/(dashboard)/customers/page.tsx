@@ -15,7 +15,6 @@ import {
   Ban,
   Edit3,
   ChevronLeft,
-  ChevronRight,
   ChevronDown,
   ChevronUp,
   ShieldCheck,
@@ -32,6 +31,7 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
 import { LoadingState } from "@/components/ui/LoadingState";
+import { Pagination } from "@/components/ui/Pagination";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
 import { useSubmitLoadingSync } from "@/components/providers/SubmitOverlayProvider";
@@ -128,7 +128,7 @@ export default function CustomersPage() {
 
   // Filters & Pagination
   const [searchQuery, setSearchQuery] = React.useState("");
-  const debouncedSearchQuery = useDebouncedValue(searchQuery, 350);
+  const debouncedSearchQuery = useDebouncedValue(searchQuery, 150);
   const [typeFilter, setTypeFilter] = React.useState<"ALL" | "B2C" | "B2B">("ALL");
   const [statusFilter, setStatusFilter] = React.useState<"ALL" | "ACTIVE" | "INACTIVE">("ACTIVE");
   const [hasBalanceFilter, setHasBalanceFilter] = React.useState(false);
@@ -411,7 +411,7 @@ export default function CustomersPage() {
         status: statusFilter,
         hasOutstandingBalance: hasBalanceFilter ? true : undefined,
         page: targetPage,
-        pageSize: 15,
+        pageSize: 10,
       });
 
       if (res.success && res.data) {
@@ -929,11 +929,21 @@ export default function CustomersPage() {
           <div className="relative flex-1 min-w-0">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-sky-600 pointer-events-none" />
             <Input
-              placeholder="Search name, phone, or shop..."
+              placeholder="Type 1-3 letters: name, phone, area..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 text-xs h-10 rounded-xl border-sky-200 dark:border-slate-700"
+              className="pl-9 pr-14 text-xs h-10 rounded-xl border-sky-200 dark:border-slate-700"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 h-6 px-2 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-700 dark:bg-slate-800 dark:text-sky-300 text-[10px] font-black cursor-pointer"
+                aria-label="Clear search"
+              >
+                Clear
+              </button>
+            )}
           </div>
 
           <button
@@ -1214,40 +1224,22 @@ export default function CustomersPage() {
             )}
           </div>
 
-          {/* Pagination controls */}
-          {totalPages > 1 && (
-            <div className="p-3 bg-card border border-border rounded-2xl flex items-center justify-between text-xs text-muted-foreground shadow-2xs">
-              <span className="font-medium">
-                Page {page} of {totalPages}
-              </span>
-              <div className="flex items-center gap-1">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={page <= 1 || isLoading}
-                  onClick={() => {
-                    const newPage = page - 1;
-                    setPage(newPage);
-                    loadCustomers(newPage);
-                  }}
-                  className="h-7 w-7 p-0 rounded-lg cursor-pointer"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={page >= totalPages || isLoading}
-                  onClick={() => {
-                    const newPage = page + 1;
-                    setPage(newPage);
-                    loadCustomers(newPage);
-                  }}
-                  className="h-7 w-7 p-0 rounded-lg cursor-pointer"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-              </div>
+          {/* Always-visible Orders-Matched Pagination */}
+          {totalCount > 0 && (
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-card px-2 shadow-xs">
+              <Pagination
+                currentPage={page}
+                totalPages={Math.max(1, totalPages)}
+                totalItems={totalCount}
+                pageSize={10}
+                onPageChange={(newPage) => {
+                  setPage(newPage);
+                  void loadCustomers(newPage);
+                  if (typeof window !== "undefined") {
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }
+                }}
+              />
             </div>
           )}
         </div>

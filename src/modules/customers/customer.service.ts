@@ -47,8 +47,9 @@ export async function getCustomers(params?: {
       query = query.gt("current_balance", 0);
     }
     if (params?.search) {
+      const q = params.search.trim();
       query = query.or(
-        `contact_name.ilike.%${params.search}%,business_name.ilike.%${params.search}%,phone.ilike.%${params.search}%`
+        `contact_name.ilike.%${q}%,business_name.ilike.%${q}%,phone.ilike.%${q}%,address.ilike.%${q}%`
       );
     }
 
