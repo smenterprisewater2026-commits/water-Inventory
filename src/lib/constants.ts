@@ -117,6 +117,14 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
         moduleNumber: 11,
         roles: ["owner"],
       },
+      {
+        title: "Staff Work & Payroll (বেতন)",
+        href: "/payroll",
+        icon: FileSpreadsheet,
+        isImplemented: true,
+        moduleNumber: 12,
+        roles: ["owner"],
+      },
     ],
   },
   {

@@ -174,7 +174,7 @@ export default function StaffManagementPage() {
   const [newPin, setNewPin] = React.useState("123456");
   const [newPhone, setNewPhone] = React.useState("");
   const [newSalary, setNewSalary] = React.useState("18000");
-  const [newSalaryType, setNewSalaryType] = React.useState<"MONTHLY" | "FIXED_PERIOD">("MONTHLY");
+  const [newSalaryType] = React.useState<"MONTHLY" | "FIXED_PERIOD">("MONTHLY");
   const [newCanPos, setNewCanPos] = React.useState(false);
   const [newCanWarehouse, setNewCanWarehouse] = React.useState(false);
   const [newCanCustomers, setNewCanCustomers] = React.useState(false);
@@ -1913,31 +1913,9 @@ export default function StaffManagementPage() {
                 </div>
               </div>
 
-              {/* Salary Configuration */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-border/60">
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-foreground">Starting Monthly Salary (₹)</label>
-                  <Input
-                    type="number"
-                    min="0"
-                    placeholder="18000"
-                    value={newSalary}
-                    onChange={(e) => setNewSalary(e.target.value)}
-                    className="text-xs"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-foreground">Salary Frequency</label>
-                  <select
-                    value={newSalaryType}
-                    onChange={(e) => setNewSalaryType(e.target.value as "MONTHLY" | "FIXED_PERIOD")}
-                    className="w-full rounded-md border border-border bg-background p-2 text-xs text-foreground"
-                  >
-                    <option value="MONTHLY">Monthly</option>
-                    <option value="FIXED_PERIOD">Fixed Period</option>
-                  </select>
-                </div>
+              {/* Piece-Rate Note (No fixed monthly salary) */}
+              <div className="rounded-xl border border-sky-200 dark:border-sky-700/50 bg-sky-50 dark:bg-sky-950/30 p-2.5 text-[11px] font-semibold text-sky-900 dark:text-sky-200">
+                Staff pay is calculated automatically per <strong>Delivery</strong>, <strong>Refilling</strong> &amp; <strong>Transporting</strong> in <strong>Staff Work &amp; Payroll</strong>.
               </div>
 
               {/* Modular Permissions Assignment */}
@@ -2089,34 +2067,9 @@ export default function StaffManagementPage() {
                 </div>
               </div>
 
-              {/* Salary Configuration */}
-              <div className="space-y-2 pt-2 border-t border-border">
-                <label className="font-semibold text-foreground block">
-                  Salary & Remuneration
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="space-y-1">
-                    <span className="text-[11px] text-muted-foreground">Amount (₹)</span>
-                    <Input
-                      type="number"
-                      min="0"
-                      value={salaryAmount}
-                      onChange={(e) => setSalaryAmount(Number(e.target.value) || 0)}
-                      className="text-xs"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <span className="text-[11px] text-muted-foreground">Type</span>
-                    <select
-                      value={salaryType}
-                      onChange={(e) => setSalaryType(e.target.value as "MONTHLY" | "FIXED_PERIOD")}
-                      className="w-full rounded-md border border-border bg-background p-2 text-xs text-foreground"
-                    >
-                      <option value="MONTHLY">Monthly</option>
-                      <option value="FIXED_PERIOD">Fixed Period</option>
-                    </select>
-                  </div>
-                </div>
+              {/* Piece-Rate Info */}
+              <div className="rounded-xl border border-sky-200 dark:border-sky-700/50 bg-sky-50 dark:bg-sky-950/30 p-2.5 text-[11px] font-semibold text-sky-900 dark:text-sky-200">
+                Pay rates for Delivery, Refilling &amp; Transport can be customized per person on the <strong>Payroll</strong> page.
               </div>
             </div>
 

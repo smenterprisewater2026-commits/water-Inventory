@@ -26,6 +26,7 @@ import { useToast } from "@/components/ui/Toast";
 import { getStaffAssignedDeliveries, executeDeliveryStop } from "@/modules/orders/order.service";
 import { getCurrentUserProfile } from "@/modules/staff/staff.service";
 import { returnStaffJarsToStock } from "@/modules/jars/jar.service";
+import { StaffDailyWorkLogCard } from "@/components/worklogs/StaffDailyWorkLogCard";
 import { OrderRecord } from "@/modules/orders/order.schema";
 import { StaffRecord } from "@/modules/staff/staff.schema";
 import { formatCurrency } from "@/lib/utils";
@@ -681,16 +682,21 @@ export default function StaffPortalPage() {
                   </div>
                 </div>
 
-                <div className="p-3 rounded-xl bg-muted/20 border border-border text-xs text-muted-foreground space-y-1">
-                  <div className="font-bold text-foreground">Salary Disbursement Information:</div>
+                <div className="p-3 rounded-xl bg-sky-500/10 border border-sky-500/30 text-xs text-sky-900 dark:text-sky-200 space-y-1">
+                  <div className="font-bold">Piece-Rate Pay (কাজ অনুযায়ী বেতন):</div>
                   <p>
-                    Monthly payouts and mid-month advances are processed directly by the business accountant. For any advance requests or payroll questions, please contact management.
+                    Your pay is calculated from the daily Delivery, Refilling &amp; Transporting counts you log below.
                   </p>
                 </div>
               </CardContent>
             </Card>
           </div>
         )}
+
+        {/* Daily Work Log Card (Delivery, Refilling & Transporting) */}
+        <div className="pt-2">
+          <StaffDailyWorkLogCard />
+        </div>
       </main>
 
       {/* TACTILE DELIVERY COMPLETION MODAL */}

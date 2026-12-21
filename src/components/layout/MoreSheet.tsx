@@ -95,6 +95,16 @@ const DESTINATIONS: DestinationItem[] = [
     badge: "Team",
     category: "workforce",
   },
+  {
+    title: "Work & Payroll",
+    titleBn: "কাজ ও বেতন হিসাব",
+    href: "/payroll",
+    description: "Delivery, refill & transport pay",
+    icon: FileSpreadsheet,
+    badge: "Pay",
+    ownerOnly: true,
+    category: "workforce",
+  },
 
   // Finance
   {
