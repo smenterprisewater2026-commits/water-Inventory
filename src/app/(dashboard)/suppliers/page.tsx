@@ -134,7 +134,7 @@ export default function SuppliersPage() {
     setPaySupplier(s);
     setPayPurchase(po || null);
     const defaultAmt = po ? po.balance_due : overrideDue !== undefined ? overrideDue : s.current_payable || 0;
-    setPayAmount(String(defaultAmt));
+    setPayAmount(defaultAmt > 0 ? String(defaultAmt) : "");
     setPayMethod("CASH");
     setPayRef("");
     setPayNotes(po ? `Payment for ${po.po_number}` : `Due settlement for ${s.name}`);
@@ -701,25 +701,23 @@ export default function SuppliersPage() {
                 </div>
               </div>
 
-              {/* Row 4: Orders-Matched Action Bar */}
-              <div className="flex items-center gap-1.5 pt-1">
-                {hasDue && (
-                  <Button
-                    size="sm"
-                    onClick={() => openPaySupplierModal(s, undefined, effectiveDue)}
-                    className="h-9 px-3 text-xs bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white font-black rounded-xl cursor-pointer active:scale-95 transition-all gap-1 shadow-xs whitespace-nowrap"
-                  >
-                    <Wallet className="h-3.5 w-3.5" />
-                    Pay {formatCurrency(effectiveDue)}
-                  </Button>
-                )}
+              {/* Row 4: Always-Visible Orders-Matched Action Bar */}
+              <div className="grid grid-cols-2 sm:flex items-center gap-1.5 pt-1">
+                <Button
+                  size="sm"
+                  onClick={() => openPaySupplierModal(s, undefined, hasDue ? effectiveDue : 0)}
+                  className="h-9 px-3 text-xs bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white font-black rounded-xl cursor-pointer active:scale-95 transition-all gap-1 shadow-xs whitespace-nowrap"
+                >
+                  <Wallet className="h-3.5 w-3.5 shrink-0" />
+                  {hasDue ? `Pay ${formatCurrency(effectiveDue)}` : "Pay"}
+                </Button>
 
-                <Link href={`/purchases?new=true&supplierId=${s.id}`} className="flex-1">
+                <Link href={`/purchases?new=true&supplierId=${s.id}`} className="sm:flex-1">
                   <Button
                     size="sm"
-                    className="w-full h-9 text-xs bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-black rounded-xl cursor-pointer active:scale-95 transition-all gap-1 shadow-xs"
+                    className="w-full h-9 text-xs bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-black rounded-xl cursor-pointer active:scale-95 transition-all gap-1 shadow-xs whitespace-nowrap"
                   >
-                    <Plus className="h-3.5 w-3.5 stroke-[3]" />
+                    <Plus className="h-3.5 w-3.5 stroke-[3] shrink-0" />
                     New PO
                   </Button>
                 </Link>
@@ -738,10 +736,11 @@ export default function SuppliersPage() {
                   size="sm"
                   variant="outline"
                   onClick={() => handleOpenEdit(s)}
-                  className="h-9 w-9 p-0 shrink-0 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-sky-600 hover:bg-sky-50 cursor-pointer"
+                  className="h-9 px-3 sm:w-9 sm:p-0 shrink-0 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-sky-600 hover:bg-sky-50 cursor-pointer"
                   aria-label="Edit supplier"
                 >
                   <Pencil className="h-3.5 w-3.5" />
+                  <span className="sm:hidden text-xs font-bold ml-1">Edit</span>
                 </Button>
               </div>
             </div>
