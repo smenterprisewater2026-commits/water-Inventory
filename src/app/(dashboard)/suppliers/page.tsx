@@ -7,7 +7,6 @@ import {
   Plus,
   Search,
   Phone,
-  Mail,
   MapPin,
   RotateCcw,
   History,
@@ -71,6 +70,8 @@ export default function SuppliersPage() {
   const { addToast } = useToast();
   const initialData = React.useMemo(() => getInitialSuppliers(), []);
   const [suppliers, setSuppliers] = React.useState<SupplierRecord[]>(initialData);
+  const [allPurchases, setAllPurchases] = React.useState<PurchaseRecord[]>([]);
+  const [allPayments, setAllPayments] = React.useState<SupplierPaymentRecord[]>([]);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [isLoading, setIsLoading] = React.useState(initialData.length === 0);
   const [isRefreshing, setIsRefreshing] = React.useState(false);
@@ -184,12 +185,18 @@ export default function SuppliersPage() {
     setLoadError(null);
 
     try {
-      const res = await getSuppliers({ pageSize: 100 });
+      const [res, purRes, payRes] = await Promise.all([
+        getSuppliers({ pageSize: 100 }),
+        getPurchases(),
+        getSupplierPayments(),
+      ]);
       if (!res.success) {
         throw new Error(res.error || "Failed to retrieve suppliers.");
       }
       const items = res.data?.items || [];
       setSuppliers(items);
+      if (purRes.success && purRes.data) setAllPurchases(purRes.data);
+      if (payRes.success && payRes.data) setAllPayments(payRes.data);
       const freshCache = { items, timestamp: Date.now() };
       cachedSuppliersState = freshCache;
       if (typeof window !== "undefined") {
@@ -413,7 +420,31 @@ export default function SuppliersPage() {
     );
   });
 
-  const totalPayables = suppliers.reduce((sum, s) => sum + (s.current_payable || 0), 0);
+  const supplierStatsMap = React.useMemo(() => {
+    const map: Record<string, { bought: number; paid: number; poDue: number; poCount: number; unpaidCount: number; lastPoDate: string | null }> = {};
+    for (const p of allPurchases) {
+      if (p.status === "CANCELLED") continue;
+      const cur = map[p.supplier_id] || { bought: 0, paid: 0, poDue: 0, poCount: 0, unpaidCount: 0, lastPoDate: null };
+      cur.bought += Number(p.total_amount || 0);
+      cur.poDue += Math.max(0, Number(p.balance_due || 0));
+      cur.poCount += 1;
+      if (Number(p.balance_due || 0) > 0) cur.unpaidCount += 1;
+      if (!cur.lastPoDate || p.purchase_date > cur.lastPoDate) cur.lastPoDate = p.purchase_date;
+      map[p.supplier_id] = cur;
+    }
+    for (const pay of allPayments) {
+      const cur = map[pay.supplier_id] || { bought: 0, paid: 0, poDue: 0, poCount: 0, unpaidCount: 0, lastPoDate: null };
+      cur.paid += Number(pay.amount || 0);
+      map[pay.supplier_id] = cur;
+    }
+    return map;
+  }, [allPurchases, allPayments]);
+
+  const totalPayables = suppliers.reduce((sum, s) => {
+    const st = supplierStatsMap[s.id];
+    const effectiveDue = Math.max(Number(s.current_payable || 0), st?.poDue || 0);
+    return sum + effectiveDue;
+  }, 0);
   const totalPlantJars = suppliers.reduce((sum, s) => sum + (s.jars_in_custody || 0), 0);
 
   if (isLoading && suppliers.length === 0) {
@@ -546,7 +577,9 @@ export default function SuppliersPage() {
         <>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3">
           {filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE).map((s) => {
-            const hasDue = Number(s.current_payable || 0) > 0;
+            const st = supplierStatsMap[s.id] || { bought: 0, paid: 0, poDue: 0, poCount: 0, unpaidCount: 0, lastPoDate: null };
+            const effectiveDue = Math.max(Number(s.current_payable || 0), st.poDue);
+            const hasDue = effectiveDue > 0;
             return (
             <div
               key={s.id}
@@ -586,7 +619,7 @@ export default function SuppliersPage() {
                           : "text-emerald-600 dark:text-emerald-400"
                       }`}
                     >
-                      {hasDue ? formatCurrency(s.current_payable || 0) : "₹0.00"}
+                      {hasDue ? formatCurrency(effectiveDue) : "₹0.00"}
                     </div>
                     <span
                       className={`text-[9px] font-black uppercase tracking-wider ${
@@ -623,22 +656,47 @@ export default function SuppliersPage() {
                     {s.jars_in_custody || 0} Jars
                   </span>
 
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white dark:bg-slate-800 border border-sky-200 dark:border-sky-700/50 font-bold text-sky-700 dark:text-sky-300">
+                    {st.poCount} PO{st.poCount === 1 ? "" : "s"}
+                    {st.unpaidCount > 0 ? ` • ${st.unpaidCount} due` : ""}
+                  </span>
+
                   {s.address && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-medium max-w-full truncate">
                       <MapPin className="h-3 w-3 shrink-0 text-rose-400" />
                       <span className="truncate">{s.address}</span>
                     </span>
                   )}
+                </div>
 
-                  {s.email && (
-                    <a
-                      href={`mailto:${s.email}`}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-medium truncate max-w-[180px]"
-                    >
-                      <Mail className="h-3 w-3 shrink-0 text-sky-500" />
-                      <span className="truncate">{s.email}</span>
-                    </a>
-                  )}
+                {/* Row 4: Full Bought / Paid / Due Financial Breakdown inside Card */}
+                <div className="grid grid-cols-3 gap-1.5 text-center pt-0.5">
+                  <div className="rounded-xl border border-sky-200 dark:border-sky-800/60 bg-white dark:bg-slate-900 p-2">
+                    <span className="text-[9px] font-black uppercase text-sky-700 dark:text-sky-300 block">
+                      Bought
+                    </span>
+                    <span className="text-xs font-black text-sky-700 dark:text-sky-300 truncate block mt-0.5">
+                      {formatCurrency(st.bought)}
+                    </span>
+                  </div>
+
+                  <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-white dark:bg-slate-900 p-2">
+                    <span className="text-[9px] font-black uppercase text-emerald-700 dark:text-emerald-300 block">
+                      Paid
+                    </span>
+                    <span className="text-xs font-black text-emerald-600 dark:text-emerald-400 truncate block mt-0.5">
+                      {formatCurrency(st.paid)}
+                    </span>
+                  </div>
+
+                  <div className={`rounded-xl border p-2 ${hasDue ? "border-rose-300 bg-rose-50 dark:bg-rose-950/30 dark:border-rose-700/60" : "border-emerald-200 bg-white dark:bg-slate-900 dark:border-emerald-800/60"}`}>
+                    <span className={`text-[9px] font-black uppercase block ${hasDue ? "text-rose-700 dark:text-rose-300" : "text-emerald-700 dark:text-emerald-300"}`}>
+                      Due
+                    </span>
+                    <span className={`text-xs font-black truncate block mt-0.5 ${hasDue ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"}`}>
+                      {formatCurrency(effectiveDue)}
+                    </span>
+                  </div>
                 </div>
               </div>
 
