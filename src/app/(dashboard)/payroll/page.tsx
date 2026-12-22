@@ -3,8 +3,8 @@
 import * as React from "react";
 import {
   Truck,
-  Droplets,
   Package,
+  Droplets,
   RefreshCw,
   Settings2,
   Wallet,
@@ -69,22 +69,22 @@ export default function PieceRatePayrollPage() {
 
   // Default rates modal
   const [showDefaultRates, setShowDefaultRates] = React.useState(false);
-  const [defDelivery, setDefDelivery] = React.useState("5");
-  const [defRefilling, setDefRefilling] = React.useState("10");
-  const [defTransport, setDefTransport] = React.useState("12");
+  const [defJar, setDefJar] = React.useState("0");
+  const [defPetty, setDefPetty] = React.useState("0");
+  const [defRef, setDefRef] = React.useState("0");
 
   // Per-staff rates modal
   const [rateStaff, setRateStaff] = React.useState<StaffPayrollRow | null>(null);
-  const [customDel, setCustomDel] = React.useState("");
+  const [customJar, setCustomJar] = React.useState("");
+  const [customPetty, setCustomPetty] = React.useState("");
   const [customRef, setCustomRef] = React.useState("");
-  const [customTra, setCustomTra] = React.useState("");
 
   // Log work modal (owner logging on behalf of staff)
   const [logStaff, setLogStaff] = React.useState<StaffPayrollRow | null>(null);
   const [logDate, setLogDate] = React.useState(todayStr);
-  const [logDel, setLogDel] = React.useState(0);
+  const [logJar, setLogJar] = React.useState(0);
+  const [logPetty, setLogPetty] = React.useState(0);
   const [logRef, setLogRef] = React.useState(0);
-  const [logTra, setLogTra] = React.useState(0);
   const [logNotes, setLogNotes] = React.useState("");
 
   // Pay salary modal
@@ -106,9 +106,9 @@ export default function PieceRatePayrollPage() {
         return;
       }
       setData(res.data);
-      setDefDelivery(String(res.data.defaultRates.deliveryRate));
-      setDefRefilling(String(res.data.defaultRates.refillingRate));
-      setDefTransport(String(res.data.defaultRates.transportRate));
+      setDefJar(String(res.data.defaultRates.jarDeliveryRate));
+      setDefPetty(String(res.data.defaultRates.pettyDeliveryRate));
+      setDefRef(String(res.data.defaultRates.refillingRate));
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to load payroll data.");
     } finally {
@@ -133,15 +133,15 @@ export default function PieceRatePayrollPage() {
     setIsSaving(true);
     try {
       const res = await updateDefaultWorkRates({
-        deliveryRate: Number(defDelivery) || 0,
-        refillingRate: Number(defRefilling) || 0,
-        transportRate: Number(defTransport) || 0,
+        jarDeliveryRate: Number(defJar) || 0,
+        pettyDeliveryRate: Number(defPetty) || 0,
+        refillingRate: Number(defRef) || 0,
       });
       if (!res.success) {
         addToast({ type: "error", title: "Save Failed", message: res.error || "Could not update rates." });
         return;
       }
-      addToast({ type: "success", title: "Default Rates Updated", message: "Global Delivery, Refilling & Transport rates saved." });
+      addToast({ type: "success", title: "Default Rates Updated", message: "Global Jar Delivery, Petty Delivery & Refilling rates saved." });
       setShowDefaultRates(false);
       await loadData(startDate, endDate);
     } finally {
@@ -156,9 +156,9 @@ export default function PieceRatePayrollPage() {
     try {
       const res = await updateStaffWorkRates({
         staffId: rateStaff.staffId,
-        deliveryRate: customDel.trim() === "" ? null : Number(customDel),
+        jarDeliveryRate: customJar.trim() === "" ? null : Number(customJar),
+        pettyDeliveryRate: customPetty.trim() === "" ? null : Number(customPetty),
         refillingRate: customRef.trim() === "" ? null : Number(customRef),
-        transportRate: customTra.trim() === "" ? null : Number(customTra),
       });
       if (!res.success) {
         addToast({ type: "error", title: "Save Failed", message: res.error || "Could not update staff rates." });
@@ -180,9 +180,9 @@ export default function PieceRatePayrollPage() {
       const res = await upsertStaffWorkLog({
         staffId: logStaff.staffId,
         workDate: logDate,
-        deliveryCount: logDel,
+        jarDeliveryCount: logJar,
+        pettyDeliveryCount: logPetty,
         refillingCount: logRef,
-        transportCount: logTra,
         notes: logNotes,
       });
       if (!res.success) {
@@ -249,7 +249,7 @@ export default function PieceRatePayrollPage() {
             Staff Work & Payroll
           </h1>
           <p className="text-[11px] sm:text-xs text-sky-100 mt-0.5 font-medium">
-            View daily Delivery, Refilling &amp; Transporting work and decide each person&apos;s payout.
+            Track daily Jar Delivery, Petty Delivery &amp; Refilling and decide each person&apos;s payout.
           </p>
         </div>
 
@@ -334,26 +334,26 @@ export default function PieceRatePayrollPage() {
       <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5">
         <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-card px-2 py-2.5 text-center shadow-xs">
           <span className="text-[9px] sm:text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400 block">
-            Delivery
+            Jar Del.
           </span>
           <div className="text-base sm:text-xl font-black text-sky-600 dark:text-sky-400 mt-0.5">
-            {data?.totalDeliveries || 0}
+            {data?.totalJarDeliveries || 0}
           </div>
         </div>
         <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-card px-2 py-2.5 text-center shadow-xs">
           <span className="text-[9px] sm:text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400 block">
-            Refill
+            Petty Del.
+          </span>
+          <div className="text-base sm:text-xl font-black text-amber-500 mt-0.5">
+            {data?.totalPettyDeliveries || 0}
+          </div>
+        </div>
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-card px-2 py-2.5 text-center shadow-xs">
+          <span className="text-[9px] sm:text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400 block">
+            Refilling
           </span>
           <div className="text-base sm:text-xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5">
             {data?.totalRefillings || 0}
-          </div>
-        </div>
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-card px-2 py-2.5 text-center shadow-xs">
-          <span className="text-[9px] sm:text-[10px] font-extrabold uppercase text-slate-500 dark:text-slate-400 block">
-            Transport
-          </span>
-          <div className="text-base sm:text-xl font-black text-amber-500 mt-0.5">
-            {data?.totalTransports || 0}
           </div>
         </div>
         <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-card px-2 py-2.5 text-center shadow-xs">
@@ -393,20 +393,22 @@ export default function PieceRatePayrollPage() {
                   </p>
                 </div>
 
-                <div className="text-right shrink-0">
-                  <div className="text-lg font-black text-slate-900 dark:text-white leading-none">
-                    {formatCurrency(row.totalEarned)}
+                {row.totalEarned > 0 && (
+                  <div className="text-right shrink-0">
+                    <div className="text-lg font-black text-slate-900 dark:text-white leading-none">
+                      {formatCurrency(row.totalEarned)}
+                    </div>
+                    <span
+                      className={`text-[10px] font-black ${
+                        row.balanceToPay > 0
+                          ? "text-rose-600 dark:text-rose-400"
+                          : "text-emerald-600 dark:text-emerald-400"
+                      }`}
+                    >
+                      {row.balanceToPay > 0 ? `Due ${formatCurrency(row.balanceToPay)}` : "Paid"}
+                    </span>
                   </div>
-                  <span
-                    className={`text-[10px] font-black ${
-                      row.balanceToPay > 0
-                        ? "text-rose-600 dark:text-rose-400"
-                        : "text-emerald-600 dark:text-emerald-400"
-                    }`}
-                  >
-                    {row.balanceToPay > 0 ? `Due ${formatCurrency(row.balanceToPay)}` : "Paid"}
-                  </span>
-                </div>
+                )}
               </div>
 
               {/* 3 Clearly Labeled Work Breakdown Boxes */}
@@ -414,17 +416,35 @@ export default function PieceRatePayrollPage() {
                 <div className="rounded-xl border border-sky-200 dark:border-sky-800/60 bg-sky-50/70 dark:bg-sky-950/30 p-2 space-y-0.5">
                   <div className="flex items-center justify-center gap-1 text-[10px] font-black text-sky-800 dark:text-sky-200">
                     <Truck className="h-3 w-3 shrink-0" />
-                    <span>Delivery</span>
+                    <span>Jar Del.</span>
                   </div>
                   <div className="text-[9px] font-bold text-sky-700/80 dark:text-sky-300/80 leading-none">
-                    ডেলিভারি
+                    জার ডেলিভারি
                   </div>
                   <div className="text-base font-black text-sky-700 dark:text-sky-300 leading-tight pt-0.5">
-                    {row.deliveryCount}
+                    {row.jarDeliveryCount}
                   </div>
-                  {row.deliveryRate > 0 && (
+                  {row.jarDeliveryRate > 0 && (
                     <div className="text-[9px] font-bold text-slate-600 dark:text-slate-400">
-                      ×{formatCurrency(row.deliveryRate)} = {formatCurrency(row.deliveryEarned)}
+                      ×{formatCurrency(row.jarDeliveryRate)} = {formatCurrency(row.jarDeliveryEarned)}
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 p-2 space-y-0.5">
+                  <div className="flex items-center justify-center gap-1 text-[10px] font-black text-amber-800 dark:text-amber-200">
+                    <Package className="h-3 w-3 shrink-0" />
+                    <span>Petty Del.</span>
+                  </div>
+                  <div className="text-[9px] font-bold text-amber-700/80 dark:text-amber-300/80 leading-none">
+                    পেটি ডেলিভারি
+                  </div>
+                  <div className="text-base font-black text-amber-700 dark:text-amber-300 leading-tight pt-0.5">
+                    {row.pettyDeliveryCount}
+                  </div>
+                  {row.pettyDeliveryRate > 0 && (
+                    <div className="text-[9px] font-bold text-slate-600 dark:text-slate-400">
+                      ×{formatCurrency(row.pettyDeliveryRate)} = {formatCurrency(row.pettyDeliveryEarned)}
                     </div>
                   )}
                 </div>
@@ -446,24 +466,6 @@ export default function PieceRatePayrollPage() {
                     </div>
                   )}
                 </div>
-
-                <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 p-2 space-y-0.5">
-                  <div className="flex items-center justify-center gap-1 text-[10px] font-black text-amber-800 dark:text-amber-200">
-                    <Package className="h-3 w-3 shrink-0" />
-                    <span>Transport</span>
-                  </div>
-                  <div className="text-[9px] font-bold text-amber-700/80 dark:text-amber-300/80 leading-none">
-                    মাল পরিবহন
-                  </div>
-                  <div className="text-base font-black text-amber-700 dark:text-amber-300 leading-tight pt-0.5">
-                    {row.transportCount}
-                  </div>
-                  {row.transportRate > 0 && (
-                    <div className="text-[9px] font-bold text-slate-600 dark:text-slate-400">
-                      ×{formatCurrency(row.transportRate)} = {formatCurrency(row.transportEarned)}
-                    </div>
-                  )}
-                </div>
               </div>
 
               {/* Action Buttons */}
@@ -474,9 +476,9 @@ export default function PieceRatePayrollPage() {
                     const existingToday = row.logs.find((l) => l.work_date === endDate);
                     setLogStaff(row);
                     setLogDate(endDate);
-                    setLogDel(existingToday?.delivery_count ?? 0);
+                    setLogJar(existingToday?.delivery_count ?? 0);
+                    setLogPetty(existingToday?.petty_delivery_count ?? 0);
                     setLogRef(existingToday?.refilling_count ?? 0);
-                    setLogTra(existingToday?.transport_count ?? 0);
                     setLogNotes(existingToday?.notes ?? "");
                   }}
                   className="h-9 px-3 text-xs font-black rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 text-white gap-1 cursor-pointer"
@@ -490,9 +492,9 @@ export default function PieceRatePayrollPage() {
                   variant="outline"
                   onClick={() => {
                     setRateStaff(row);
-                    setCustomDel(row.rawDeliveryRate !== null ? String(row.rawDeliveryRate) : "");
+                    setCustomJar(row.rawJarDeliveryRate !== null ? String(row.rawJarDeliveryRate) : "");
+                    setCustomPetty(row.rawPettyDeliveryRate !== null ? String(row.rawPettyDeliveryRate) : "");
                     setCustomRef(row.rawRefillingRate !== null ? String(row.rawRefillingRate) : "");
-                    setCustomTra(row.rawTransportRate !== null ? String(row.rawTransportRate) : "");
                   }}
                   className="h-9 px-2.5 text-xs font-bold rounded-xl gap-1 cursor-pointer"
                 >
@@ -523,12 +525,12 @@ export default function PieceRatePayrollPage() {
         isOpen={showDefaultRates}
         onClose={() => !isSaving && setShowDefaultRates(false)}
         title="Default Piece Rates"
-        description="Standard ₹ paid per unit for all staff (unless overridden)"
+        description="Optional ₹ paid per unit for all staff (unless overridden)"
       >
         <form onSubmit={handleSaveDefaultRates} className="space-y-3">
-          <Input label="Delivery Rate (₹ per delivery)" type="number" step="0.5" min="0" value={defDelivery} onChange={(e) => setDefDelivery(e.target.value)} required />
-          <Input label="Refilling Rate (₹ per refill)" type="number" step="0.5" min="0" value={defRefilling} onChange={(e) => setDefRefilling(e.target.value)} required />
-          <Input label="Transporting Rate (₹ per transport)" type="number" step="0.5" min="0" value={defTransport} onChange={(e) => setDefTransport(e.target.value)} required />
+          <Input label="Jar Delivery Rate (₹ per jar delivery)" type="number" step="0.5" min="0" value={defJar} onChange={(e) => setDefJar(e.target.value)} required />
+          <Input label="Petty Delivery Rate (₹ per petty delivery)" type="number" step="0.5" min="0" value={defPetty} onChange={(e) => setDefPetty(e.target.value)} required />
+          <Input label="Refilling Rate (₹ per refill)" type="number" step="0.5" min="0" value={defRef} onChange={(e) => setDefRef(e.target.value)} required />
           <Button type="submit" disabled={isSaving} className="w-full h-11 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-black gap-1.5 cursor-pointer">
             <Save className="h-4 w-4" /> Save Default Rates
           </Button>
@@ -543,9 +545,9 @@ export default function PieceRatePayrollPage() {
         description="Leave blank to use the global default rate"
       >
         <form onSubmit={handleSaveStaffRates} className="space-y-3">
-          <Input label={`Delivery Rate (Default ₹${data?.defaultRates.deliveryRate ?? 5})`} type="number" step="0.5" min="0" placeholder="Use default" value={customDel} onChange={(e) => setCustomDel(e.target.value)} />
-          <Input label={`Refilling Rate (Default ₹${data?.defaultRates.refillingRate ?? 10})`} type="number" step="0.5" min="0" placeholder="Use default" value={customRef} onChange={(e) => setCustomRef(e.target.value)} />
-          <Input label={`Transport Rate (Default ₹${data?.defaultRates.transportRate ?? 12})`} type="number" step="0.5" min="0" placeholder="Use default" value={customTra} onChange={(e) => setCustomTra(e.target.value)} />
+          <Input label="Jar Delivery Rate (₹)" type="number" step="0.5" min="0" placeholder="Enter rate" value={customJar} onChange={(e) => setCustomJar(e.target.value)} />
+          <Input label="Petty Delivery Rate (₹)" type="number" step="0.5" min="0" placeholder="Enter rate" value={customPetty} onChange={(e) => setCustomPetty(e.target.value)} />
+          <Input label="Refilling Rate (₹)" type="number" step="0.5" min="0" placeholder="Enter rate" value={customRef} onChange={(e) => setCustomRef(e.target.value)} />
           <Button type="submit" disabled={isSaving} className="w-full h-11 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-black gap-1.5 cursor-pointer">
             <Save className="h-4 w-4" /> Save Staff Rates
           </Button>
@@ -557,15 +559,15 @@ export default function PieceRatePayrollPage() {
         isOpen={Boolean(logStaff)}
         onClose={() => !isSaving && setLogStaff(null)}
         title={logStaff ? `Log Work — ${logStaff.fullName}` : "Log Work"}
-        description="Enter daily counts for Delivery, Refilling & Transport"
+        description="Enter daily counts for Jar Delivery, Petty Delivery & Refilling"
       >
         <form onSubmit={handleSaveWorkLog} className="space-y-3">
           <Input label="Work Date" type="date" value={logDate} onChange={(e) => setLogDate(e.target.value)} required />
           {(
             [
-              { label: "Delivery", val: logDel, set: setLogDel },
-              { label: "Refilling", val: logRef, set: setLogRef },
-              { label: "Transporting", val: logTra, set: setLogTra },
+              { label: "Jar Delivery (জার ডেলিভারি)", val: logJar, set: setLogJar },
+              { label: "Petty Delivery (পেটি ডেলিভারি)", val: logPetty, set: setLogPetty },
+              { label: "Refilling (রিফিলিং)", val: logRef, set: setLogRef },
             ] as const
           ).map((f) => (
             <div key={f.label} className="flex items-center justify-between bg-white dark:bg-slate-900 border-2 border-sky-200 dark:border-slate-700 rounded-xl p-2.5">
@@ -588,7 +590,7 @@ export default function PieceRatePayrollPage() {
         </form>
       </Dialog>
 
-      {/* Modal 4: Pay Calculated Salary */}
+      {/* Modal 4: Pay Salary */}
       <Dialog
         isOpen={Boolean(payStaff)}
         onClose={() => !isSaving && setPayStaff(null)}

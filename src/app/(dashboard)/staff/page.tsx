@@ -1915,7 +1915,7 @@ export default function StaffManagementPage() {
 
               {/* Piece-Rate Note (No fixed monthly salary) */}
               <div className="rounded-xl border border-sky-200 dark:border-sky-700/50 bg-sky-50 dark:bg-sky-950/30 p-2.5 text-[11px] font-semibold text-sky-900 dark:text-sky-200">
-                Staff pay is calculated automatically per <strong>Delivery</strong>, <strong>Refilling</strong> &amp; <strong>Transporting</strong> in <strong>Staff Work &amp; Payroll</strong>.
+                Staff pay is calculated per <strong>Jar Delivery</strong>, <strong>Petty Delivery</strong> &amp; <strong>Refilling</strong> in <strong>Staff Work &amp; Payroll</strong>.
               </div>
 
               {/* Modular Permissions Assignment */}
@@ -2069,7 +2069,7 @@ export default function StaffManagementPage() {
 
               {/* Piece-Rate Info */}
               <div className="rounded-xl border border-sky-200 dark:border-sky-700/50 bg-sky-50 dark:bg-sky-950/30 p-2.5 text-[11px] font-semibold text-sky-900 dark:text-sky-200">
-                Pay rates for Delivery, Refilling &amp; Transport can be customized per person on the <strong>Payroll</strong> page.
+                Pay rates for Jar Delivery, Petty Delivery &amp; Refilling can be customized per person on the <strong>Payroll</strong> page.
               </div>
             </div>
 

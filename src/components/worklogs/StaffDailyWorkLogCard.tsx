@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Truck, Droplets, Package, Plus, Minus, Save, Calendar } from "lucide-react";
+import { Truck, Package, Droplets, Plus, Minus, Save, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { useSubmitLoadingSync } from "@/components/providers/SubmitOverlayProvider";
@@ -14,9 +14,9 @@ export function StaffDailyWorkLogCard() {
   const { addToast } = useToast();
   const todayStr = React.useMemo(() => new Date().toISOString().split("T")[0], []);
   const [workDate, setWorkDate] = React.useState(todayStr);
-  const [deliveryCount, setDeliveryCount] = React.useState(0);
+  const [jarDeliveryCount, setJarDeliveryCount] = React.useState(0);
+  const [pettyDeliveryCount, setPettyDeliveryCount] = React.useState(0);
   const [refillingCount, setRefillingCount] = React.useState(0);
-  const [transportCount, setTransportCount] = React.useState(0);
   const [notes, setNotes] = React.useState("");
   const [isLoading, setIsLoading] = React.useState(true);
   const [isSaving, setIsSaving] = React.useState(false);
@@ -28,9 +28,9 @@ export function StaffDailyWorkLogCard() {
     try {
       const res = await getMyWorkLogForDate(dateStr);
       if (res.success && res.data) {
-        setDeliveryCount(res.data.log?.delivery_count ?? 0);
+        setJarDeliveryCount(res.data.log?.delivery_count ?? 0);
+        setPettyDeliveryCount(res.data.log?.petty_delivery_count ?? 0);
         setRefillingCount(res.data.log?.refilling_count ?? 0);
-        setTransportCount(res.data.log?.transport_count ?? 0);
         setNotes(res.data.log?.notes ?? "");
       }
     } finally {
@@ -47,9 +47,9 @@ export function StaffDailyWorkLogCard() {
     try {
       const res = await upsertStaffWorkLog({
         workDate,
-        deliveryCount,
+        jarDeliveryCount,
+        pettyDeliveryCount,
         refillingCount,
-        transportCount,
         notes,
       });
 
@@ -65,7 +65,7 @@ export function StaffDailyWorkLogCard() {
       addToast({
         type: "success",
         title: "Work Log Saved",
-        message: `Saved ${deliveryCount} delivery, ${refillingCount} refilling, ${transportCount} transport for ${workDate}.`,
+        message: `Saved ${jarDeliveryCount} jar delivery, ${pettyDeliveryCount} petty delivery, ${refillingCount} refilling for ${workDate}.`,
       });
     } finally {
       setIsSaving(false);
@@ -133,7 +133,7 @@ export function StaffDailyWorkLogCard() {
         <div>
           <h2 className="text-sm font-black tracking-tight">Daily Work Log (আজকের কাজ)</h2>
           <p className="text-[10px] text-sky-100 font-medium">
-            Log deliveries, refills & transport counts
+            Jar delivery, petty delivery &amp; refilling counts
           </p>
         </div>
         <div className="flex items-center gap-1 bg-white/20 px-2 py-1 rounded-xl">
@@ -155,12 +155,20 @@ export function StaffDailyWorkLogCard() {
         ) : (
           <>
             <StepperRow
-              label="Delivery"
-              labelBn="ডেলিভারি"
-              count={deliveryCount}
-              setCount={setDeliveryCount}
+              label="Jar Delivery"
+              labelBn="জার ডেলিভারি"
+              count={jarDeliveryCount}
+              setCount={setJarDeliveryCount}
               icon={Truck}
               accentClass="bg-gradient-to-br from-sky-500 to-blue-600"
+            />
+            <StepperRow
+              label="Petty Delivery"
+              labelBn="পেটি ডেলিভারি"
+              count={pettyDeliveryCount}
+              setCount={setPettyDeliveryCount}
+              icon={Package}
+              accentClass="bg-gradient-to-br from-amber-500 to-orange-500"
             />
             <StepperRow
               label="Refilling"
@@ -169,14 +177,6 @@ export function StaffDailyWorkLogCard() {
               setCount={setRefillingCount}
               icon={Droplets}
               accentClass="bg-gradient-to-br from-emerald-500 to-teal-500"
-            />
-            <StepperRow
-              label="Transporting"
-              labelBn="মাল পরিবহন"
-              count={transportCount}
-              setCount={setTransportCount}
-              icon={Package}
-              accentClass="bg-gradient-to-br from-amber-500 to-orange-500"
             />
 
             <input

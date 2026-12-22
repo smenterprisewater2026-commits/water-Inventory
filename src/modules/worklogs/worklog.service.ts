@@ -5,18 +5,18 @@ import { getVerifiedUserId } from "@/lib/auth/verify-user";
 import { ActionResponse } from "@/types/api.types";
 
 export interface WorkRates {
-  deliveryRate: number;
+  jarDeliveryRate: number;
+  pettyDeliveryRate: number;
   refillingRate: number;
-  transportRate: number;
 }
 
 export interface StaffWorkLogRow {
   id: string;
   staff_id: string;
   work_date: string;
-  delivery_count: number;
-  refilling_count: number;
-  transport_count: number;
+  delivery_count: number; // Jar Delivery
+  petty_delivery_count: number; // Petty Delivery
+  refilling_count: number; // Refilling
   notes: string | null;
   updated_at: string;
 }
@@ -28,18 +28,18 @@ export interface StaffPayrollRow {
   role: string;
   isActive: boolean;
   hasCustomRates: boolean;
-  deliveryRate: number;
+  jarDeliveryRate: number;
+  pettyDeliveryRate: number;
   refillingRate: number;
-  transportRate: number;
-  rawDeliveryRate: number | null;
+  rawJarDeliveryRate: number | null;
+  rawPettyDeliveryRate: number | null;
   rawRefillingRate: number | null;
-  rawTransportRate: number | null;
-  deliveryCount: number;
+  jarDeliveryCount: number;
+  pettyDeliveryCount: number;
   refillingCount: number;
-  transportCount: number;
-  deliveryEarned: number;
+  jarDeliveryEarned: number;
+  pettyDeliveryEarned: number;
   refillingEarned: number;
-  transportEarned: number;
   totalEarned: number;
   alreadyPaid: number;
   balanceToPay: number;
@@ -50,9 +50,9 @@ export interface PayrollOverviewData {
   startDate: string;
   endDate: string;
   defaultRates: WorkRates;
-  totalDeliveries: number;
+  totalJarDeliveries: number;
+  totalPettyDeliveries: number;
   totalRefillings: number;
-  totalTransports: number;
   totalEarned: number;
   totalPaid: number;
   totalBalanceToPay: number;
@@ -64,20 +64,18 @@ export async function getDefaultWorkRates(): Promise<ActionResponse<WorkRates>> 
     const supabase = await createClient();
     const { data, error } = await supabase
       .from("business_settings")
-      .select("default_delivery_rate, default_refilling_rate, default_transport_rate")
+      .select("default_delivery_rate, default_petty_delivery_rate, default_refilling_rate")
       .limit(1)
       .maybeSingle();
 
-    if (error) {
-      return { success: false, error: error.message };
-    }
+    if (error) return { success: false, error: error.message };
 
     return {
       success: true,
       data: {
-        deliveryRate: Number(data?.default_delivery_rate ?? 0),
+        jarDeliveryRate: Number(data?.default_delivery_rate ?? 0),
+        pettyDeliveryRate: Number(data?.default_petty_delivery_rate ?? 0),
         refillingRate: Number(data?.default_refilling_rate ?? 0),
-        transportRate: Number(data?.default_transport_rate ?? 0),
       },
     };
   } catch (err: unknown) {
@@ -107,17 +105,17 @@ export async function updateDefaultWorkRates(
     }
 
     const clean: WorkRates = {
-      deliveryRate: Math.max(0, Number(rates.deliveryRate) || 0),
+      jarDeliveryRate: Math.max(0, Number(rates.jarDeliveryRate) || 0),
+      pettyDeliveryRate: Math.max(0, Number(rates.pettyDeliveryRate) || 0),
       refillingRate: Math.max(0, Number(rates.refillingRate) || 0),
-      transportRate: Math.max(0, Number(rates.transportRate) || 0),
     };
 
     const { error } = await supabase
       .from("business_settings")
       .update({
-        default_delivery_rate: clean.deliveryRate,
+        default_delivery_rate: clean.jarDeliveryRate,
+        default_petty_delivery_rate: clean.pettyDeliveryRate,
         default_refilling_rate: clean.refillingRate,
-        default_transport_rate: clean.transportRate,
       })
       .eq("id", settings.id);
 
@@ -133,9 +131,9 @@ export async function updateDefaultWorkRates(
 
 export async function updateStaffWorkRates(input: {
   staffId: string;
-  deliveryRate: number | null;
+  jarDeliveryRate: number | null;
+  pettyDeliveryRate: number | null;
   refillingRate: number | null;
-  transportRate: number | null;
 }): Promise<ActionResponse<boolean>> {
   try {
     const supabase = await createClient();
@@ -150,9 +148,9 @@ export async function updateStaffWorkRates(input: {
     const { error } = await supabase
       .from("profiles")
       .update({
-        delivery_rate: cleanNum(input.deliveryRate),
+        delivery_rate: cleanNum(input.jarDeliveryRate),
+        petty_delivery_rate: cleanNum(input.pettyDeliveryRate),
         refilling_rate: cleanNum(input.refillingRate),
-        transport_rate: cleanNum(input.transportRate),
       })
       .eq("id", input.staffId);
 
@@ -177,12 +175,12 @@ export async function getMyWorkLogForDate(
     const [profileRes, settingsRes, logRes] = await Promise.all([
       supabase
         .from("profiles")
-        .select("delivery_rate, refilling_rate, transport_rate")
+        .select("delivery_rate, petty_delivery_rate, refilling_rate")
         .eq("id", userId)
         .maybeSingle(),
       supabase
         .from("business_settings")
-        .select("default_delivery_rate, default_refilling_rate, default_transport_rate")
+        .select("default_delivery_rate, default_petty_delivery_rate, default_refilling_rate")
         .limit(1)
         .maybeSingle(),
       supabase
@@ -193,23 +191,23 @@ export async function getMyWorkLogForDate(
         .maybeSingle(),
     ]);
 
-    const defDelivery = Number(settingsRes.data?.default_delivery_rate ?? 0);
-    const defRefilling = Number(settingsRes.data?.default_refilling_rate ?? 0);
-    const defTransport = Number(settingsRes.data?.default_transport_rate ?? 0);
+    const defJar = Number(settingsRes.data?.default_delivery_rate ?? 0);
+    const defPetty = Number(settingsRes.data?.default_petty_delivery_rate ?? 0);
+    const defRef = Number(settingsRes.data?.default_refilling_rate ?? 0);
 
     const rates: WorkRates = {
-      deliveryRate:
+      jarDeliveryRate:
         profileRes.data?.delivery_rate !== null && profileRes.data?.delivery_rate !== undefined
           ? Number(profileRes.data.delivery_rate)
-          : defDelivery,
+          : defJar,
+      pettyDeliveryRate:
+        profileRes.data?.petty_delivery_rate !== null && profileRes.data?.petty_delivery_rate !== undefined
+          ? Number(profileRes.data.petty_delivery_rate)
+          : defPetty,
       refillingRate:
         profileRes.data?.refilling_rate !== null && profileRes.data?.refilling_rate !== undefined
           ? Number(profileRes.data.refilling_rate)
-          : defRefilling,
-      transportRate:
-        profileRes.data?.transport_rate !== null && profileRes.data?.transport_rate !== undefined
-          ? Number(profileRes.data.transport_rate)
-          : defTransport,
+          : defRef,
     };
 
     const log: StaffWorkLogRow | null = logRes.data
@@ -218,8 +216,8 @@ export async function getMyWorkLogForDate(
           staff_id: logRes.data.staff_id,
           work_date: logRes.data.work_date,
           delivery_count: Number(logRes.data.delivery_count || 0),
+          petty_delivery_count: Number(logRes.data.petty_delivery_count || 0),
           refilling_count: Number(logRes.data.refilling_count || 0),
-          transport_count: Number(logRes.data.transport_count || 0),
           notes: logRes.data.notes || null,
           updated_at: logRes.data.updated_at,
         }
@@ -237,9 +235,9 @@ export async function getMyWorkLogForDate(
 export async function upsertStaffWorkLog(input: {
   staffId?: string;
   workDate: string;
-  deliveryCount: number;
+  jarDeliveryCount: number;
+  pettyDeliveryCount: number;
   refillingCount: number;
-  transportCount: number;
   notes?: string | null;
 }): Promise<ActionResponse<StaffWorkLogRow>> {
   try {
@@ -248,9 +246,9 @@ export async function upsertStaffWorkLog(input: {
     if (!userId) return { success: false, error: "Authentication required." };
 
     const targetStaffId = input.staffId || userId;
-    const deliveryCount = Math.max(0, Math.round(Number(input.deliveryCount) || 0));
+    const deliveryCount = Math.max(0, Math.round(Number(input.jarDeliveryCount) || 0));
+    const pettyDeliveryCount = Math.max(0, Math.round(Number(input.pettyDeliveryCount) || 0));
     const refillingCount = Math.max(0, Math.round(Number(input.refillingCount) || 0));
-    const transportCount = Math.max(0, Math.round(Number(input.transportCount) || 0));
 
     const { data, error } = await supabase
       .from("staff_work_logs")
@@ -259,8 +257,8 @@ export async function upsertStaffWorkLog(input: {
           staff_id: targetStaffId,
           work_date: input.workDate,
           delivery_count: deliveryCount,
+          petty_delivery_count: pettyDeliveryCount,
           refilling_count: refillingCount,
-          transport_count: transportCount,
           notes: input.notes?.trim() || null,
           created_by: userId,
         },
@@ -278,8 +276,8 @@ export async function upsertStaffWorkLog(input: {
         staff_id: data.staff_id,
         work_date: data.work_date,
         delivery_count: Number(data.delivery_count || 0),
+        petty_delivery_count: Number(data.petty_delivery_count || 0),
         refilling_count: Number(data.refilling_count || 0),
-        transport_count: Number(data.transport_count || 0),
         notes: data.notes || null,
         updated_at: data.updated_at,
       },
@@ -303,12 +301,12 @@ export async function getPayrollOverview(params: {
     const [settingsRes, staffRes, logsRes, paymentsRes] = await Promise.all([
       supabase
         .from("business_settings")
-        .select("default_delivery_rate, default_refilling_rate, default_transport_rate")
+        .select("default_delivery_rate, default_petty_delivery_rate, default_refilling_rate")
         .limit(1)
         .maybeSingle(),
       supabase
         .from("profiles")
-        .select("id, full_name, phone, role, is_active, delivery_rate, refilling_rate, transport_rate")
+        .select("id, full_name, phone, role, is_active, delivery_rate, petty_delivery_rate, refilling_rate")
         .order("full_name", { ascending: true }),
       supabase
         .from("staff_work_logs")
@@ -324,9 +322,9 @@ export async function getPayrollOverview(params: {
     ]);
 
     const defaultRates: WorkRates = {
-      deliveryRate: Number(settingsRes.data?.default_delivery_rate ?? 0),
+      jarDeliveryRate: Number(settingsRes.data?.default_delivery_rate ?? 0),
+      pettyDeliveryRate: Number(settingsRes.data?.default_petty_delivery_rate ?? 0),
       refillingRate: Number(settingsRes.data?.default_refilling_rate ?? 0),
-      transportRate: Number(settingsRes.data?.default_transport_rate ?? 0),
     };
 
     const logs = (logsRes.data || []) as StaffWorkLogRow[];
@@ -340,25 +338,26 @@ export async function getPayrollOverview(params: {
       .filter((p) => p.role === "staff" || logs.some((l) => l.staff_id === p.id))
       .map((p) => {
         const myLogs = logs.filter((l) => l.staff_id === p.id);
-        const deliveryCount = myLogs.reduce((s, l) => s + Number(l.delivery_count || 0), 0);
+        const jarDeliveryCount = myLogs.reduce((s, l) => s + Number(l.delivery_count || 0), 0);
+        const pettyDeliveryCount = myLogs.reduce((s, l) => s + Number(l.petty_delivery_count || 0), 0);
         const refillingCount = myLogs.reduce((s, l) => s + Number(l.refilling_count || 0), 0);
-        const transportCount = myLogs.reduce((s, l) => s + Number(l.transport_count || 0), 0);
 
-        const rawDeliveryRate =
+        const rawJarDeliveryRate =
           p.delivery_rate !== null && p.delivery_rate !== undefined ? Number(p.delivery_rate) : null;
+        const rawPettyDeliveryRate =
+          p.petty_delivery_rate !== null && p.petty_delivery_rate !== undefined ? Number(p.petty_delivery_rate) : null;
         const rawRefillingRate =
           p.refilling_rate !== null && p.refilling_rate !== undefined ? Number(p.refilling_rate) : null;
-        const rawTransportRate =
-          p.transport_rate !== null && p.transport_rate !== undefined ? Number(p.transport_rate) : null;
 
-        const deliveryRate = rawDeliveryRate ?? defaultRates.deliveryRate;
+        const jarDeliveryRate = rawJarDeliveryRate ?? defaultRates.jarDeliveryRate;
+        const pettyDeliveryRate = rawPettyDeliveryRate ?? defaultRates.pettyDeliveryRate;
         const refillingRate = rawRefillingRate ?? defaultRates.refillingRate;
-        const transportRate = rawTransportRate ?? defaultRates.transportRate;
 
-        const deliveryEarned = Math.round(deliveryCount * deliveryRate * 100) / 100;
+        const jarDeliveryEarned = Math.round(jarDeliveryCount * jarDeliveryRate * 100) / 100;
+        const pettyDeliveryEarned = Math.round(pettyDeliveryCount * pettyDeliveryRate * 100) / 100;
         const refillingEarned = Math.round(refillingCount * refillingRate * 100) / 100;
-        const transportEarned = Math.round(transportCount * transportRate * 100) / 100;
-        const totalEarned = Math.round((deliveryEarned + refillingEarned + transportEarned) * 100) / 100;
+        const totalEarned =
+          Math.round((jarDeliveryEarned + pettyDeliveryEarned + refillingEarned) * 100) / 100;
 
         const alreadyPaid = payments
           .filter((pay) => pay.staff_id === p.id)
@@ -373,19 +372,21 @@ export async function getPayrollOverview(params: {
           role: p.role,
           isActive: Boolean(p.is_active),
           hasCustomRates:
-            rawDeliveryRate !== null || rawRefillingRate !== null || rawTransportRate !== null,
-          deliveryRate,
+            rawJarDeliveryRate !== null ||
+            rawPettyDeliveryRate !== null ||
+            rawRefillingRate !== null,
+          jarDeliveryRate,
+          pettyDeliveryRate,
           refillingRate,
-          transportRate,
-          rawDeliveryRate,
+          rawJarDeliveryRate,
+          rawPettyDeliveryRate,
           rawRefillingRate,
-          rawTransportRate,
-          deliveryCount,
+          jarDeliveryCount,
+          pettyDeliveryCount,
           refillingCount,
-          transportCount,
-          deliveryEarned,
+          jarDeliveryEarned,
+          pettyDeliveryEarned,
           refillingEarned,
-          transportEarned,
           totalEarned,
           alreadyPaid,
           balanceToPay,
@@ -399,9 +400,9 @@ export async function getPayrollOverview(params: {
         startDate,
         endDate,
         defaultRates,
-        totalDeliveries: staffRows.reduce((s, r) => s + r.deliveryCount, 0),
+        totalJarDeliveries: staffRows.reduce((s, r) => s + r.jarDeliveryCount, 0),
+        totalPettyDeliveries: staffRows.reduce((s, r) => s + r.pettyDeliveryCount, 0),
         totalRefillings: staffRows.reduce((s, r) => s + r.refillingCount, 0),
-        totalTransports: staffRows.reduce((s, r) => s + r.transportCount, 0),
         totalEarned: Math.round(staffRows.reduce((s, r) => s + r.totalEarned, 0) * 100) / 100,
         totalPaid: Math.round(staffRows.reduce((s, r) => s + r.alreadyPaid, 0) * 100) / 100,
         totalBalanceToPay: Math.round(staffRows.reduce((s, r) => s + r.balanceToPay, 0) * 100) / 100,

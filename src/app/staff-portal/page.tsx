@@ -685,7 +685,7 @@ export default function StaffPortalPage() {
                 <div className="p-3 rounded-xl bg-sky-500/10 border border-sky-500/30 text-xs text-sky-900 dark:text-sky-200 space-y-1">
                   <div className="font-bold">Piece-Rate Pay (কাজ অনুযায়ী বেতন):</div>
                   <p>
-                    Your pay is calculated from the daily Delivery, Refilling &amp; Transporting counts you log below.
+                    Your pay is calculated from the daily Jar Delivery, Petty Delivery &amp; Refilling counts you log below.
                   </p>
                 </div>
               </CardContent>

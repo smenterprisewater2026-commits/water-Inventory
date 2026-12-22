@@ -99,7 +99,7 @@ const DESTINATIONS: DestinationItem[] = [
     title: "Work & Payroll",
     titleBn: "কাজ ও বেতন হিসাব",
     href: "/payroll",
-    description: "Delivery, refill & transport pay",
+    description: "Jar, petty delivery & refilling",
     icon: FileSpreadsheet,
     badge: "Pay",
     ownerOnly: true,
