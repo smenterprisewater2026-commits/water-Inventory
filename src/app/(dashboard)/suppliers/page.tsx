@@ -123,17 +123,18 @@ export default function SuppliersPage() {
   const [paySupplier, setPaySupplier] = React.useState<SupplierRecord | null>(null);
   const [payPurchase, setPayPurchase] = React.useState<PurchaseRecord | null>(null);
   const [payAmount, setPayAmount] = React.useState("");
-  const [payMethod, setPayMethod] = React.useState<"CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE">("CASH");
+  const [payMethod, setPayMethod] = React.useState<"CASH" | "UPI" | "BANK_TRANSFER">("CASH");
   const [payRef, setPayRef] = React.useState("");
   const [payNotes, setPayNotes] = React.useState("");
   const [isPayingSupplier, setIsPayingSupplier] = React.useState(false);
 
   useSubmitLoadingSync(isPayingSupplier, "Recording Supplier Payment...", "সাপ্লায়ার পেমেন্ট সংরক্ষণ হচ্ছে...");
 
-  const openPaySupplierModal = (s: SupplierRecord, po?: PurchaseRecord) => {
+  const openPaySupplierModal = (s: SupplierRecord, po?: PurchaseRecord, overrideDue?: number) => {
     setPaySupplier(s);
     setPayPurchase(po || null);
-    setPayAmount(String(po ? po.balance_due : s.current_payable || 0));
+    const defaultAmt = po ? po.balance_due : overrideDue !== undefined ? overrideDue : s.current_payable || 0;
+    setPayAmount(String(defaultAmt));
     setPayMethod("CASH");
     setPayRef("");
     setPayNotes(po ? `Payment for ${po.po_number}` : `Due settlement for ${s.name}`);
@@ -705,11 +706,11 @@ export default function SuppliersPage() {
                 {hasDue && (
                   <Button
                     size="sm"
-                    onClick={() => openPaySupplierModal(s)}
-                    className="h-9 px-3 text-xs bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white font-black rounded-xl cursor-pointer active:scale-95 transition-all gap-1 shadow-xs"
+                    onClick={() => openPaySupplierModal(s, undefined, effectiveDue)}
+                    className="h-9 px-3 text-xs bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white font-black rounded-xl cursor-pointer active:scale-95 transition-all gap-1 shadow-xs whitespace-nowrap"
                   >
                     <Wallet className="h-3.5 w-3.5" />
-                    Pay Due
+                    Pay {formatCurrency(effectiveDue)}
                   </Button>
                 )}
 
@@ -1231,13 +1232,12 @@ export default function SuppliersPage() {
             </label>
             <select
               value={payMethod}
-              onChange={(e) => setPayMethod(e.target.value as "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE")}
+              onChange={(e) => setPayMethod(e.target.value as "CASH" | "UPI" | "BANK_TRANSFER")}
               className="w-full h-11 rounded-xl border-2 border-sky-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-sm font-bold"
             >
               <option value="CASH">Cash</option>
               <option value="UPI">UPI</option>
               <option value="BANK_TRANSFER">Bank Transfer</option>
-              <option value="CHEQUE">Cheque</option>
             </select>
           </div>
           <Input

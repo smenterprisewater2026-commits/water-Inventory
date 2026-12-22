@@ -116,7 +116,7 @@ export default function PurchasesPage() {
   const [poNotes, setPoNotes] = React.useState("");
   const [createItemRows, setCreateItemRows] = React.useState<PurchaseItemFormRow[]>([]);
   const [markPaidNow, setMarkPaidNow] = React.useState(false);
-  const [paidNowMethod, setPaidNowMethod] = React.useState<"CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE">("CASH");
+  const [paidNowMethod, setPaidNowMethod] = React.useState<"CASH" | "UPI" | "BANK_TRANSFER">("CASH");
   const [paidNowRef, setPaidNowRef] = React.useState("");
   const [isSubmittingPO, setIsSubmittingPO] = React.useState(false);
   const [poErrors, setPoErrors] = React.useState<{
@@ -1526,13 +1526,12 @@ export default function PurchasesPage() {
                     </label>
                     <select
                       value={paidNowMethod}
-                      onChange={(e) => setPaidNowMethod(e.target.value as "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE")}
+                      onChange={(e) => setPaidNowMethod(e.target.value as "CASH" | "UPI" | "BANK_TRANSFER")}
                       className="w-full h-10 rounded-xl border-2 border-sky-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs font-bold"
                     >
                       <option value="CASH">Cash</option>
                       <option value="UPI">UPI</option>
                       <option value="BANK_TRANSFER">Bank Transfer</option>
-                      <option value="CHEQUE">Cheque</option>
                     </select>
                   </div>
                   <div className="space-y-1">
