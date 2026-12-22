@@ -26,7 +26,7 @@ import { Pagination } from "@/components/ui/Pagination";
 import { useToast } from "@/components/ui/Toast";
 import { useSubmitLoadingSync } from "@/components/providers/SubmitOverlayProvider";
 import {
-  getPurchases,
+  getPurchasesPageData,
   createPurchase,
   markPurchaseReceived,
   recordSupplierPayment,
@@ -38,8 +38,6 @@ import {
   CreatePurchaseInput,
   SupplierPaymentRecord,
 } from "@/modules/purchases/purchase.schema";
-import { getSuppliers } from "@/modules/suppliers/supplier.service";
-import { getProducts } from "@/modules/products/product.service";
 import { SupplierRecord } from "@/modules/suppliers/supplier.schema";
 import { ProductRecord } from "@/modules/products/product.schema";
 import { formatCurrency } from "@/lib/utils";
@@ -168,34 +166,15 @@ export default function PurchasesPage() {
     }
     setLoadError(null);
     try {
-      const [purchasesRes, suppliersRes, productsRes] = await Promise.all([
-        getPurchases(),
-        getSuppliers({ pageSize: 100 }),
-        getProducts({ isActive: true, pageSize: 100 }),
-      ]);
+      const batchedRes = await getPurchasesPageData();
 
-      if (!purchasesRes.success) {
-        throw new Error(purchasesRes.error || "Failed to load purchases.");
+      if (!batchedRes.success || !batchedRes.data) {
+        throw new Error(batchedRes.error || "Failed to load purchases.");
       }
 
-      if (!suppliersRes.success) {
-        addToast({
-          type: "error",
-          title: "Supplier Connection Issue",
-          message: suppliersRes.error || "Could not load suppliers.",
-        });
-      }
-      if (!productsRes.success) {
-        addToast({
-          type: "error",
-          title: "Product Connection Issue",
-          message: productsRes.error || "Could not load products.",
-        });
-      }
-
-      const freshPurchases = purchasesRes.data || [];
-      const freshSuppliers = suppliersRes.success && suppliersRes.data?.items ? suppliersRes.data.items : cachedPurchasesState?.suppliers || [];
-      const freshProducts = productsRes.success && productsRes.data?.items ? productsRes.data.items : cachedPurchasesState?.products || [];
+      const freshPurchases = batchedRes.data.purchases || [];
+      const freshSuppliers = (batchedRes.data.suppliers || []) as unknown as SupplierRecord[];
+      const freshProducts = (batchedRes.data.products || []) as unknown as ProductRecord[];
 
       setPurchases(freshPurchases);
       setSuppliers(freshSuppliers);
@@ -224,7 +203,7 @@ export default function PurchasesPage() {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [addToast]);
+  }, []);
 
   React.useEffect(() => {
     loadData(false);

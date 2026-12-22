@@ -59,7 +59,8 @@ export async function getPurchases(params?: {
           product:products(name)
         )
       `)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .limit(150);
 
     if (params?.supplierId) {
       query = query.eq("supplier_id", params.supplierId);
@@ -555,6 +556,71 @@ export async function getSupplierPayments(params?: {
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Failed to retrieve supplier payments.";
     return { success: false, error: message };
+  }
+}
+
+/**
+ * Single batched Server Action for the Purchase Orders page.
+ * Avoids Next.js sequential Server Action POST queueing (3 round trips -> 1 fast round trip).
+ */
+export async function getPurchasesPageData(): Promise<ActionResponse<{
+  purchases: PurchaseRecord[];
+  suppliers: Array<{ id: string; name: string; contact_person: string; phone: string; current_payable: number; jars_in_custody: number; is_active: boolean }>;
+  products: Array<{ id: string; sku: string; name: string; category: string; cost_price: number; default_sale_price: number; gst_rate: number; is_reusable_jar: boolean; is_active: boolean }>;
+}>> {
+  try {
+    const supabase = await createClient();
+
+    const [purchasesRes, suppliersRes, productsRes] = await Promise.all([
+      getPurchases(),
+      supabase
+        .from("suppliers")
+        .select("id, name, contact_person, phone, current_payable, jars_in_custody, is_active")
+        .order("created_at", { ascending: false })
+        .limit(100),
+      supabase
+        .from("products")
+        .select("id, sku, name, category, cost_price, default_sale_price, gst_rate, is_reusable_jar, is_active")
+        .eq("is_active", true)
+        .order("name", { ascending: true })
+        .limit(100),
+    ]);
+
+    if (!purchasesRes.success) {
+      return { success: false, error: purchasesRes.error || "Failed to load purchases." };
+    }
+
+    return {
+      success: true,
+      data: {
+        purchases: purchasesRes.data || [],
+        suppliers: (suppliersRes.data || []).map((s) => ({
+          id: s.id,
+          name: s.name,
+          contact_person: s.contact_person || "",
+          phone: s.phone || "",
+          current_payable: Number(s.current_payable || 0),
+          jars_in_custody: Number(s.jars_in_custody || 0),
+          is_active: Boolean(s.is_active),
+        })),
+        products: (productsRes.data || []).map((p) => ({
+          id: p.id,
+          sku: p.sku || "",
+          name: p.name,
+          category: p.category || "REFILLABLE_WATER",
+          cost_price: Number(p.cost_price || 0),
+          default_sale_price: Number(p.default_sale_price || 0),
+          gst_rate: Number(p.gst_rate || 0),
+          is_reusable_jar: Boolean(p.is_reusable_jar),
+          is_active: Boolean(p.is_active),
+        })),
+      },
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Failed to load purchase page data.",
+    };
   }
 }
 
