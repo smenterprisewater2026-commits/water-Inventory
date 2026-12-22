@@ -115,6 +115,9 @@ export default function PurchasesPage() {
   const [expectedDeliveryDate, setExpectedDeliveryDate] = React.useState("");
   const [poNotes, setPoNotes] = React.useState("");
   const [createItemRows, setCreateItemRows] = React.useState<PurchaseItemFormRow[]>([]);
+  const [markPaidNow, setMarkPaidNow] = React.useState(false);
+  const [paidNowMethod, setPaidNowMethod] = React.useState<"CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE">("CASH");
+  const [paidNowRef, setPaidNowRef] = React.useState("");
   const [isSubmittingPO, setIsSubmittingPO] = React.useState(false);
   const [poErrors, setPoErrors] = React.useState<{
     supplier?: string;
@@ -230,6 +233,9 @@ export default function PurchasesPage() {
     setExpectedDeliveryDate("");
     setPoNotes("");
     setAutoReceiveStock(true);
+    setMarkPaidNow(false);
+    setPaidNowMethod("CASH");
+    setPaidNowRef("");
     setPoErrors({});
 
     // Initialize with first product or reusable jar
@@ -445,10 +451,38 @@ export default function PurchasesPage() {
         throw new Error(res.error || "Failed to create purchase order.");
       }
 
+      let paidRecorded = false;
+      if (markPaidNow && res.data.total_amount > 0) {
+        const payRes = await recordSupplierPayment({
+          supplier_id: selectedSupplierId,
+          purchase_id: res.data.id,
+          amount: Number(res.data.total_amount),
+          payment_method: paidNowMethod,
+          payment_date: purchaseDate,
+          reference_number: paidNowRef.trim() || undefined,
+          notes: `Paid at purchase order creation (${res.data.po_number})`,
+        });
+        if (payRes.success) {
+          paidRecorded = true;
+        } else {
+          addToast({
+            type: "warning",
+            title: "PO Created, Payment Pending",
+            message: payRes.error || "PO was created, please record payment from the Pay button.",
+          });
+        }
+      }
+
       addToast({
         type: "success",
-        title: autoReceiveStock ? "Stock Added to Inventory (গুদামে স্টক জমা হয়েছে)" : "Purchase Order Created",
-        message: autoReceiveStock
+        title: paidRecorded
+          ? "PO Created & Paid in Full"
+          : autoReceiveStock
+          ? "Stock Added to Inventory (গুদামে স্টক জমা হয়েছে)"
+          : "Purchase Order Created",
+        message: paidRecorded
+          ? `PO #${res.data.po_number} paid (${formatCurrency(res.data.total_amount)} via ${paidNowMethod}). Zero due added to supplier!`
+          : autoReceiveStock
           ? `PO #${res.data.po_number} placed & ${createSummary.totalUnits} items directly added to warehouse stock!`
           : `PO #${res.data.po_number} successfully placed in ORDERED status.`,
       });
@@ -1466,6 +1500,55 @@ export default function PurchasesPage() {
                 </span>
               </div>
             </label>
+
+            {/* Mark Paid Now Toggle */}
+            <div className="rounded-xl bg-sky-50 dark:bg-sky-950/30 border-2 border-sky-300/80 dark:border-sky-700/60 p-3 space-y-2.5">
+              <label className="flex items-start gap-2.5 cursor-pointer text-xs font-black text-sky-900 dark:text-sky-200">
+                <input
+                  type="checkbox"
+                  checked={markPaidNow}
+                  onChange={(e) => setMarkPaidNow(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded text-sky-600 focus:ring-sky-500 cursor-pointer"
+                />
+                <div className="flex flex-col">
+                  <span>Paid Now (টাকা এখনই পরিশোধ করা হয়েছে)</span>
+                  <span className="text-[11px] font-medium text-sky-800/80 dark:text-sky-300/80 mt-0.5">
+                    Check this to record {formatCurrency(createSummary.totalAmount)} as paid immediately — it will NOT show as due for this supplier.
+                  </span>
+                </div>
+              </label>
+
+              {markPaidNow && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-black uppercase text-blue-900 dark:text-sky-200 block">
+                      Payment Method
+                    </label>
+                    <select
+                      value={paidNowMethod}
+                      onChange={(e) => setPaidNowMethod(e.target.value as "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE")}
+                      className="w-full h-10 rounded-xl border-2 border-sky-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs font-bold"
+                    >
+                      <option value="CASH">Cash</option>
+                      <option value="UPI">UPI</option>
+                      <option value="BANK_TRANSFER">Bank Transfer</option>
+                      <option value="CHEQUE">Cheque</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-black uppercase text-blue-900 dark:text-sky-200 block">
+                      Reference / UTR (Optional)
+                    </label>
+                    <Input
+                      value={paidNowRef}
+                      onChange={(e) => setPaidNowRef(e.target.value)}
+                      placeholder="e.g. UPI-12345"
+                      className="h-10 text-xs"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
 
             {/* Modal Actions */}
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">

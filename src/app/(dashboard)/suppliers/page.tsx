@@ -30,7 +30,12 @@ import {
   SupplierInput,
   UpdateSupplierInput,
 } from "@/modules/suppliers/supplier.schema";
-import { getPurchases, getSupplierPayments } from "@/modules/purchases/purchase.service";
+import {
+  getPurchases,
+  getSupplierPayments,
+  recordSupplierPayment,
+} from "@/modules/purchases/purchase.service";
+import { Wallet } from "lucide-react";
 import { PurchaseRecord, SupplierPaymentRecord } from "@/modules/purchases/purchase.schema";
 import { formatCurrency } from "@/lib/utils";
 
@@ -112,6 +117,66 @@ export default function SuppliersPage() {
   const [historyPurchases, setHistoryPurchases] = React.useState<PurchaseRecord[]>([]);
   const [historyPayments, setHistoryPayments] = React.useState<SupplierPaymentRecord[]>([]);
   const [isLoadingHistory, setIsLoadingHistory] = React.useState(false);
+
+  // Pay Supplier Modal
+  const [paySupplier, setPaySupplier] = React.useState<SupplierRecord | null>(null);
+  const [payPurchase, setPayPurchase] = React.useState<PurchaseRecord | null>(null);
+  const [payAmount, setPayAmount] = React.useState("");
+  const [payMethod, setPayMethod] = React.useState<"CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE">("CASH");
+  const [payRef, setPayRef] = React.useState("");
+  const [payNotes, setPayNotes] = React.useState("");
+  const [isPayingSupplier, setIsPayingSupplier] = React.useState(false);
+
+  useSubmitLoadingSync(isPayingSupplier, "Recording Supplier Payment...", "সাপ্লায়ার পেমেন্ট সংরক্ষণ হচ্ছে...");
+
+  const openPaySupplierModal = (s: SupplierRecord, po?: PurchaseRecord) => {
+    setPaySupplier(s);
+    setPayPurchase(po || null);
+    setPayAmount(String(po ? po.balance_due : s.current_payable || 0));
+    setPayMethod("CASH");
+    setPayRef("");
+    setPayNotes(po ? `Payment for ${po.po_number}` : `Due settlement for ${s.name}`);
+  };
+
+  const handleConfirmPaySupplier = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!paySupplier) return;
+    const amt = Number(payAmount) || 0;
+    if (amt <= 0) {
+      addToast({ type: "error", title: "Invalid Amount", message: "Please enter a payment amount greater than zero." });
+      return;
+    }
+    setIsPayingSupplier(true);
+    try {
+      const res = await recordSupplierPayment({
+        supplier_id: paySupplier.id,
+        purchase_id: payPurchase?.id,
+        amount: amt,
+        payment_method: payMethod,
+        payment_date: new Date().toISOString().split("T")[0],
+        reference_number: payRef.trim() || undefined,
+        notes: payNotes.trim() || undefined,
+      });
+      if (!res.success) {
+        addToast({ type: "error", title: "Payment Failed", message: res.error || "Could not record payment." });
+        return;
+      }
+      addToast({
+        type: "success",
+        title: "Supplier Payment Recorded",
+        message: `Paid ${formatCurrency(amt)} to ${paySupplier.name}. Payable due updated everywhere!`,
+      });
+      const historyTarget = selectedSupplierForHistory;
+      setPaySupplier(null);
+      setPayPurchase(null);
+      await loadData(true);
+      if (historyTarget) {
+        void handleOpenHistory(historyTarget);
+      }
+    } finally {
+      setIsPayingSupplier(false);
+    }
+  };
 
   const loadData = React.useCallback(async (isManualRefresh = false) => {
     if (isManualRefresh) setIsRefreshing(true);
@@ -579,6 +644,17 @@ export default function SuppliersPage() {
 
               {/* Row 4: Orders-Matched Action Bar */}
               <div className="flex items-center gap-1.5 pt-1">
+                {hasDue && (
+                  <Button
+                    size="sm"
+                    onClick={() => openPaySupplierModal(s)}
+                    className="h-9 px-3 text-xs bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white font-black rounded-xl cursor-pointer active:scale-95 transition-all gap-1 shadow-xs"
+                  >
+                    <Wallet className="h-3.5 w-3.5" />
+                    Pay Due
+                  </Button>
+                )}
+
                 <Link href={`/purchases?new=true&supplierId=${s.id}`} className="flex-1">
                   <Button
                     size="sm"
@@ -596,7 +672,7 @@ export default function SuppliersPage() {
                   className="h-9 px-3 text-xs font-bold rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-sky-50 text-sky-700 dark:text-sky-300 cursor-pointer gap-1"
                 >
                   <History className="h-3.5 w-3.5" />
-                  History
+                  Audit
                 </Button>
 
                 <Button
@@ -918,30 +994,38 @@ export default function SuppliersPage() {
             <LoadingState message="Loading supplier financial ledger..." />
           ) : (
             <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-1">
-              {/* Financial Snapshot */}
-              <div className="grid grid-cols-2 gap-3 p-3.5 rounded-2xl bg-muted/30 border border-border">
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-muted-foreground block">
-                    Outstanding Payable
+              {/* Complete Financial Audit Snapshot */}
+              <div className="grid grid-cols-3 gap-2">
+                <div className="rounded-xl border border-sky-200 dark:border-sky-800/60 bg-sky-50/70 dark:bg-sky-950/30 p-2.5 text-center">
+                  <span className="text-[9px] uppercase font-black text-sky-700 dark:text-sky-300 block">
+                    Total Bought
                   </span>
-                  <span className="text-lg font-black text-rose-600 dark:text-rose-400">
-                    {formatCurrency(selectedSupplierForHistory?.current_payable || 0)}
+                  <span className="text-sm font-black text-sky-700 dark:text-sky-300">
+                    {formatCurrency(historyPurchases.reduce((sum, p) => sum + Number(p.total_amount || 0), 0))}
                   </span>
                 </div>
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-muted-foreground block">
-                    Jars with Vendor
+                <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30 p-2.5 text-center">
+                  <span className="text-[9px] uppercase font-black text-emerald-700 dark:text-emerald-300 block">
+                    Total Paid
                   </span>
-                  <span className="text-lg font-black text-foreground">
-                    {selectedSupplierForHistory?.jars_in_custody || 0} Jars
+                  <span className="text-sm font-black text-emerald-700 dark:text-emerald-300">
+                    {formatCurrency(historyPayments.reduce((sum, pay) => sum + Number(pay.amount || 0), 0))}
+                  </span>
+                </div>
+                <div className="rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50/70 dark:bg-rose-950/30 p-2.5 text-center">
+                  <span className="text-[9px] uppercase font-black text-rose-700 dark:text-rose-300 block">
+                    Remaining Due
+                  </span>
+                  <span className="text-sm font-black text-rose-600 dark:text-rose-400">
+                    {formatCurrency(selectedSupplierForHistory?.current_payable || 0)}
                   </span>
                 </div>
               </div>
 
-              {/* Purchase Orders List */}
+              {/* Purchase Orders Audit with Items & Inline Pay */}
               <div className="space-y-2">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  Purchase Orders ({historyPurchases.length})
+                <h4 className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                  Purchase Orders Audit ({historyPurchases.length})
                 </h4>
                 {historyPurchases.length === 0 ? (
                   <p className="text-xs text-muted-foreground italic">No purchase orders found.</p>
@@ -950,31 +1034,61 @@ export default function SuppliersPage() {
                     {historyPurchases.map((p) => (
                       <div
                         key={p.id}
-                        className="p-3 rounded-xl border border-border bg-card flex items-center justify-between text-xs"
+                        className="p-3 rounded-xl border border-border bg-white dark:bg-slate-900 space-y-2 text-xs shadow-xs"
                       >
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono font-bold text-foreground">{p.po_number}</span>
-                            <Badge variant={p.status === "RECEIVED" ? "success" : "outline"} className="text-[9px]">
-                              {p.status}
-                            </Badge>
-                          </div>
-                          <span className="text-[11px] text-muted-foreground block mt-0.5">
-                            {p.purchase_date} • {p.items.length} items
-                          </span>
-                        </div>
-                        <div className="text-right">
-                          <span className="font-black text-foreground block">
-                            {formatCurrency(p.total_amount)}
-                          </span>
-                          {p.balance_due > 0 ? (
-                            <span className="text-[10px] text-rose-600 font-bold block">
-                              Due: {formatCurrency(p.balance_due)}
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-mono font-black text-foreground">{p.po_number}</span>
+                              <Badge variant={p.status === "RECEIVED" ? "success" : "outline"} className="text-[9px]">
+                                {p.status}
+                              </Badge>
+                            </div>
+                            <span className="text-[11px] text-muted-foreground block mt-0.5">
+                              {p.purchase_date}
                             </span>
-                          ) : (
-                            <span className="text-[10px] text-emerald-600 font-bold block">Paid</span>
-                          )}
+                          </div>
+                          <div className="text-right">
+                            <span className="font-black text-foreground block">
+                              {formatCurrency(p.total_amount)}
+                            </span>
+                            {p.balance_due > 0 ? (
+                              <span className="text-[10px] text-rose-600 font-black block">
+                                Due: {formatCurrency(p.balance_due)}
+                              </span>
+                            ) : (
+                              <span className="text-[10px] text-emerald-600 font-black block">Paid</span>
+                            )}
+                          </div>
                         </div>
+
+                        {/* Items bought */}
+                        <div className="flex flex-wrap gap-1">
+                          {(p.items || []).map((it, idx) => (
+                            <span
+                              key={idx}
+                              className="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-700 dark:text-slate-300"
+                            >
+                              {it.product_name || "Item"} × {it.quantity_ordered}
+                            </span>
+                          ))}
+                        </div>
+
+                        {p.balance_due > 0 && selectedSupplierForHistory && (
+                          <div className="flex items-center justify-between pt-1 border-t border-border/60">
+                            <span className="text-[10px] font-semibold text-muted-foreground">
+                              Paid: {formatCurrency(p.amount_paid || 0)}
+                            </span>
+                            <Button
+                              size="sm"
+                              onClick={() => openPaySupplierModal(selectedSupplierForHistory, p)}
+                              className="h-7 px-3 text-[11px] font-black rounded-lg bg-gradient-to-r from-sky-500 to-blue-600 text-white cursor-pointer gap-1"
+                            >
+                              <Wallet className="h-3 w-3" />
+                              Pay {formatCurrency(p.balance_due)}
+                            </Button>
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -1030,6 +1144,65 @@ export default function SuppliersPage() {
             </Button>
           </div>
         </div>
+      </Dialog>
+
+      {/* Pay Supplier Due Dialog */}
+      <Dialog
+        isOpen={Boolean(paySupplier)}
+        onClose={() => !isPayingSupplier && setPaySupplier(null)}
+        title={paySupplier ? `Pay ${paySupplier.name}` : "Pay Supplier"}
+        description={
+          payPurchase
+            ? `Settling PO #${payPurchase.po_number} (Due: ${formatCurrency(payPurchase.balance_due)})`
+            : "Settle outstanding supplier payable & update audit ledger"
+        }
+      >
+        <form onSubmit={handleConfirmPaySupplier} className="space-y-3">
+          <Input
+            label="Amount to Pay (₹)"
+            type="number"
+            step="0.01"
+            min="0.01"
+            value={payAmount}
+            onChange={(e) => setPayAmount(e.target.value)}
+            required
+          />
+          <div className="space-y-1">
+            <label className="block text-[11px] font-black uppercase tracking-wider text-blue-900 dark:text-sky-200">
+              Payment Method
+            </label>
+            <select
+              value={payMethod}
+              onChange={(e) => setPayMethod(e.target.value as "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE")}
+              className="w-full h-11 rounded-xl border-2 border-sky-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-sm font-bold"
+            >
+              <option value="CASH">Cash</option>
+              <option value="UPI">UPI</option>
+              <option value="BANK_TRANSFER">Bank Transfer</option>
+              <option value="CHEQUE">Cheque</option>
+            </select>
+          </div>
+          <Input
+            label="Reference / UTR # (Optional)"
+            value={payRef}
+            onChange={(e) => setPayRef(e.target.value)}
+            placeholder="e.g. UPI-928374"
+          />
+          <Input
+            label="Notes (Optional)"
+            value={payNotes}
+            onChange={(e) => setPayNotes(e.target.value)}
+            placeholder="Any payment remarks"
+          />
+          <Button
+            type="submit"
+            disabled={isPayingSupplier}
+            className="w-full h-11 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-black gap-1.5 cursor-pointer"
+          >
+            <Wallet className="h-4 w-4" />
+            Confirm Payment
+          </Button>
+        </form>
       </Dialog>
     </div>
   );
