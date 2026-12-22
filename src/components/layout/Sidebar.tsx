@@ -16,6 +16,43 @@ export interface SidebarProps {
   className?: string;
 }
 
+const GROUP_STYLES: Record<
+  string,
+  { dot: string; label: string; iconBg: string; iconText: string }
+> = {
+  OVERVIEW: {
+    dot: "bg-sky-500",
+    label: "text-sky-700 dark:text-sky-400",
+    iconBg: "bg-sky-100 dark:bg-sky-500/20",
+    iconText: "text-sky-600 dark:text-sky-300",
+  },
+  OPERATIONS: {
+    dot: "bg-blue-600",
+    label: "text-blue-700 dark:text-blue-400",
+    iconBg: "bg-blue-100 dark:bg-blue-500/20",
+    iconText: "text-blue-600 dark:text-blue-300",
+  },
+  WORKFORCE: {
+    dot: "bg-emerald-500",
+    label: "text-emerald-700 dark:text-emerald-400",
+    iconBg: "bg-emerald-100 dark:bg-emerald-500/20",
+    iconText: "text-emerald-600 dark:text-emerald-300",
+  },
+  "FINANCE & EXPENSES": {
+    dot: "bg-indigo-600",
+    label: "text-indigo-700 dark:text-indigo-400",
+    iconBg: "bg-indigo-100 dark:bg-indigo-500/20",
+    iconText: "text-indigo-600 dark:text-indigo-300",
+  },
+};
+
+const DEFAULT_GROUP_STYLE = {
+  dot: "bg-sky-500",
+  label: "text-sky-700 dark:text-sky-400",
+  iconBg: "bg-sky-100 dark:bg-sky-500/20",
+  iconText: "text-sky-600 dark:text-sky-300",
+};
+
 export function Sidebar({
   isCollapsed,
   onToggleCollapse,
@@ -24,9 +61,6 @@ export function Sidebar({
   const pathname = usePathname();
   const { logoUrl, user, permissions, isLoading } = useAppSession();
 
-  // Hide modules the signed-in user cannot use. While the session is still
-  // unknown (first paint / transient load failure) show the full shell so the
-  // sidebar never flashes empty; the middleware and RLS remain the real guards.
   const sessionKnown = !!user.id;
   const canSeeItem = React.useCallback(
     (item: NavItem) => {
@@ -42,16 +76,16 @@ export function Sidebar({
   return (
     <aside
       className={cn(
-        "relative flex flex-col border-r border-slate-800 bg-slate-900 text-slate-100 transition-all duration-200 z-30 select-none shadow-xl",
-        isCollapsed ? "w-16" : "w-64",
+        "relative flex flex-col border-r border-sky-200/80 dark:border-slate-700/80 bg-gradient-to-b from-white via-sky-50/40 to-white dark:from-slate-900 dark:via-slate-900 dark:to-slate-900 text-slate-900 dark:text-slate-100 transition-all duration-200 z-30 select-none shadow-sm",
+        isCollapsed ? "w-[72px]" : "w-64",
         className
       )}
     >
-      {/* Brand Header */}
-      <div className="flex h-16 items-center justify-between px-4 border-b border-slate-800/80">
-        <Link href="/dashboard" className="flex items-center gap-3 overflow-hidden">
+      {/* Vibrant Orders-Matched Brand Header */}
+      <div className="flex h-16 items-center px-3.5 bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 text-white shadow-sm shrink-0">
+        <Link href="/dashboard" className="flex items-center gap-2.5 overflow-hidden w-full">
           {logoUrl ? (
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-800 border border-slate-700 p-1 shadow-xs overflow-hidden">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white p-1 shadow-xs overflow-hidden">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={logoUrl}
@@ -60,16 +94,16 @@ export function Sidebar({
               />
             </div>
           ) : (
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-sky-500 via-sky-400 to-cyan-300 text-slate-950 shadow-md shadow-sky-500/30">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/20 text-white border border-white/30 shadow-xs">
               <Droplets className="h-5 w-5" />
             </div>
           )}
           {!isCollapsed && (
             <div className="flex flex-col truncate">
-              <span className="font-extrabold text-sm tracking-tight text-white truncate">
-                AquaTrack <span className="text-sky-400 font-bold">ERP</span>
+              <span className="font-black text-sm tracking-tight text-white truncate">
+                AquaTrack <span className="text-sky-100 font-bold">ERP</span>
               </span>
-              <span className="text-[10px] text-sky-300/70 uppercase tracking-widest font-semibold truncate">
+              <span className="text-[10px] text-sky-100/90 uppercase tracking-widest font-bold truncate">
                 Distribution Hub
               </span>
             </div>
@@ -77,106 +111,132 @@ export function Sidebar({
         </Link>
       </div>
 
-      {/* Collapse Toggle Button */}
+      {/* Crisp Collapse Toggle Button */}
       <button
+        type="button"
         onClick={onToggleCollapse}
         aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-        className="absolute -right-3 top-20 z-40 hidden md:flex h-6 w-6 items-center justify-center rounded-full border border-slate-700 bg-slate-800 text-slate-300 shadow-md hover:bg-slate-700 hover:text-white transition-colors cursor-pointer"
+        className="absolute -right-3 top-[52px] z-40 hidden md:flex h-6 w-6 items-center justify-center rounded-full border border-sky-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-blue-600 dark:text-sky-300 shadow-md hover:bg-sky-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
       >
         {isCollapsed ? (
-          <ChevronRight className="h-3.5 w-3.5" />
+          <ChevronRight className="h-3.5 w-3.5 stroke-[2.5]" />
         ) : (
-          <ChevronLeft className="h-3.5 w-3.5" />
+          <ChevronLeft className="h-3.5 w-3.5 stroke-[2.5]" />
         )}
       </button>
 
       {/* Navigation Groups */}
-      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6 scrollbar-thin">
+      <div className="flex-1 overflow-y-auto px-2.5 py-4 space-y-5 scrollbar-none">
         {NAVIGATION_GROUPS.map((group) => {
           const visibleItems = group.items.filter((item) => showAll || canSeeItem(item));
           if (visibleItems.length === 0) return null;
+          const style = GROUP_STYLES[group.label] || DEFAULT_GROUP_STYLE;
 
           return (
-          <div key={group.label} className="space-y-1">
-            {!isCollapsed && (
-              <h4 className="px-3 text-[11px] font-extrabold uppercase tracking-wider text-sky-400/90 mb-2">
-                {group.label}
-              </h4>
-            )}
+            <div key={group.label} className="space-y-1.5">
+              {!isCollapsed && (
+                <div className="flex items-center gap-1.5 px-2.5 mb-1">
+                  <span className={cn("h-1.5 w-1.5 rounded-full", style.dot)} />
+                  <h4
+                    className={cn(
+                      "text-[10px] font-black uppercase tracking-wider",
+                      style.label
+                    )}
+                  >
+                    {group.label}
+                  </h4>
+                </div>
+              )}
 
-            <div className="space-y-0.5">
-              {visibleItems.map((item) => {
-                const Icon = item.icon;
-                const isActive = pathname === item.href;
-                const isClickable = item.isImplemented;
+              <div className="space-y-1">
+                {visibleItems.map((item) => {
+                  const Icon = item.icon;
+                  const isActive =
+                    pathname === item.href ||
+                    (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`));
+                  const isClickable = item.isImplemented;
 
-                if (!isClickable) {
+                  if (!isClickable) {
+                    return (
+                      <div
+                        key={item.title}
+                        title={`${item.title} (Coming soon)`}
+                        className={cn(
+                          "flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-400 cursor-not-allowed select-none",
+                          isCollapsed && "justify-center px-0"
+                        )}
+                      >
+                        <Icon className="h-4 w-4 shrink-0 opacity-60" />
+                        {!isCollapsed && (
+                          <div className="flex items-center justify-between flex-1 truncate">
+                            <span className="truncate">{item.title}</span>
+                            <Lock className="h-3 w-3 opacity-60 ml-2 shrink-0" />
+                          </div>
+                        )}
+                      </div>
+                    );
+                  }
+
                   return (
-                    <div
+                    <Link
                       key={item.title}
-                      title={`${item.title} (Available in Phase ${item.moduleNumber > 10 ? '4-9' : '4'})`}
+                      href={item.href}
+                      title={isCollapsed ? item.title : undefined}
                       className={cn(
-                        "flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-medium text-slate-500 cursor-not-allowed select-none group",
+                        "flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs transition-all select-none cursor-pointer active:scale-[0.98]",
+                        isActive
+                          ? "bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/25 font-black"
+                          : "text-slate-700 dark:text-slate-200 hover:bg-sky-100/70 dark:hover:bg-slate-800 font-bold",
                         isCollapsed && "justify-center px-0"
                       )}
                     >
-                      <Icon className="h-4 w-4 shrink-0 text-slate-600" />
+                      <div
+                        className={cn(
+                          "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors",
+                          isActive
+                            ? "bg-white/20 text-white"
+                            : cn(style.iconBg, style.iconText)
+                        )}
+                      >
+                        <Icon className="h-4 w-4" />
+                      </div>
                       {!isCollapsed && (
-                        <div className="flex items-center justify-between flex-1 truncate">
-                          <span className="truncate">{item.title}</span>
-                          <Lock className="h-3 w-3 text-slate-600 ml-2 shrink-0" />
-                        </div>
+                        <span className="truncate leading-snug">{item.title}</span>
                       )}
-                    </div>
+                    </Link>
                   );
-                }
-
-                return (
-                  <Link
-                    key={item.title}
-                    href={item.href}
-                    title={isCollapsed ? item.title : undefined}
-                    className={cn(
-                      "flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-medium transition-all select-none cursor-pointer",
-                      isActive
-                        ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-md shadow-sky-500/25 font-bold"
-                        : "text-slate-300 hover:bg-slate-800/80 hover:text-white",
-                      isCollapsed && "justify-center px-0"
-                    )}
-                  >
-                    <Icon
-                      className={cn(
-                        "h-4 w-4 shrink-0",
-                        isActive ? "text-white" : "text-slate-400"
-                      )}
-                    />
-                    {!isCollapsed && (
-                      <span className="truncate">{item.title}</span>
-                    )}
-                  </Link>
-                );
-              })}
+                })}
+              </div>
             </div>
-          </div>
           );
         })}
       </div>
 
-      {/* Footer Info, Reset Database & Theme Toggle */}
-      <div className="p-2.5 border-t border-slate-800/80 bg-slate-950/60 space-y-2">
-        <ResetDatabaseButton collapsed={isCollapsed} />
-        <div className="flex items-center justify-between">
+      {/* Clean Footer: Reset Database & Theme Toggle */}
+      <div className="p-2.5 border-t border-sky-200/80 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900 space-y-2 shrink-0">
+        <ResetDatabaseButton
+          collapsed={isCollapsed}
+          className="border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-950/50 font-black"
+        />
+        <div className="flex items-center justify-between gap-2 px-1">
           {!isCollapsed ? (
             <>
-              <div className="flex flex-col">
-                <span className="text-[11px] font-bold text-slate-300">AquaTrack ERP</span>
-                <span className="text-[9px] text-emerald-400 font-semibold">● v1.0 Live</span>
+              <div className="flex flex-col min-w-0">
+                <span className="text-[11px] font-black text-slate-800 dark:text-slate-100 truncate">
+                  AquaTrack ERP
+                </span>
+                <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-bold">
+                  ● v1.0 Live
+                </span>
               </div>
-              <ThemeToggle variant="pill" className="h-7 px-2 text-[11px] bg-slate-900 border-slate-700 text-slate-200" />
+              <ThemeToggle
+                variant="pill"
+                className="h-7 px-2 text-[11px] bg-sky-50 dark:bg-slate-800 border-sky-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-bold"
+              />
             </>
           ) : (
             <div className="w-full flex justify-center">
-              <ThemeToggle className="h-8 w-8 bg-slate-900 border-slate-700 text-slate-200" />
+              <ThemeToggle className="h-8 w-8 bg-sky-50 dark:bg-slate-800 border-sky-200 dark:border-slate-700 text-slate-800 dark:text-slate-200" />
             </div>
           )}
         </div>
