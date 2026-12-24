@@ -121,7 +121,7 @@ export default function PosPage() {
           name: p.name,
           category: p.category,
           price: Number(p.default_sale_price),
-          gstRate: Number(p.gst_rate),
+          gstRate: 0,
           stock: stockMap.get(p.id) || 0,
           isReusableJar: p.is_reusable_jar,
         }));

@@ -178,7 +178,7 @@ export async function createPurchase(
         product_id: item.product_id,
         quantity_ordered: item.quantity_ordered,
         unit_cost: item.unit_cost,
-        gst_rate: item.gst_rate ?? item.tax_rate ?? 0,
+        gst_rate: 0,
       })),
       p_notes: validated.notes || null,
       p_po_number: validated.po_number || null,
@@ -196,12 +196,11 @@ export async function createPurchase(
       if (isMissingRpc && typeof supabase.from === "function") {
         console.warn("RPC rpc_create_purchase_order not found, falling back to direct table insertion:", rpcError.message);
         let calcSubtotal = 0;
-        let calcTaxTotal = 0;
+        const calcTaxTotal = 0;
         validated.items.forEach((item) => {
           calcSubtotal += item.unit_cost * item.quantity_ordered;
-          calcTaxTotal += item.tax_amount;
         });
-        const calcTotal = calcSubtotal + calcTaxTotal;
+        const calcTotal = calcSubtotal;
         const genPoNum = validated.po_number || `PO-${validated.purchase_date.replace(/-/g, "")}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
 
         const { data: directPo, error: directPoErr } = await supabase
@@ -230,18 +229,18 @@ export async function createPurchase(
 
           // Insert purchase_items
           for (const item of validated.items) {
-            const itemLineTotal = (item.unit_cost * item.quantity_ordered) + item.tax_amount;
+            const itemLineTotal = item.unit_cost * item.quantity_ordered;
             await supabase.from("purchase_items").insert({
               purchase_id: directPo.id,
               product_id: item.product_id,
               quantity_ordered: item.quantity_ordered,
               quantity_received: 0,
               unit_cost: item.unit_cost,
-              tax_rate: item.gst_rate ?? item.tax_rate ?? 0,
-              tax_amount: item.tax_amount,
+              tax_rate: 0,
+              tax_amount: 0,
               total_cost: itemLineTotal,
               total_amount: itemLineTotal,
-              gst_rate: item.gst_rate ?? item.tax_rate ?? 0,
+              gst_rate: 0,
             });
           }
         } else {
@@ -253,12 +252,11 @@ export async function createPurchase(
     }
 
     let subtotal = 0;
-    let taxTotal = 0;
+    const taxTotal = 0;
     validated.items.forEach((item) => {
       subtotal += item.unit_cost * item.quantity_ordered;
-      taxTotal += item.tax_amount;
     });
-    const totalAmount = Number(rpcResult?.total_amount ?? (subtotal + taxTotal));
+    const totalAmount = Number(rpcResult?.total_amount ?? subtotal);
 
     let finalStatus: PurchaseRecord["status"] = (rpcResult?.status || validated.status) as PurchaseRecord["status"];
     let finalReceivedAt: string | null = null;

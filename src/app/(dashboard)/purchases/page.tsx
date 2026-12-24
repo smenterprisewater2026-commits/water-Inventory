@@ -246,7 +246,7 @@ export default function PurchasesPage() {
           product_id: defaultProduct.id,
           quantity_ordered: 50,
           unit_cost: Number(defaultProduct.cost_price || defaultProduct.default_sale_price || 100),
-          gst_rate: Number(defaultProduct.gst_rate || 0),
+          gst_rate: 0,
         },
       ]);
     } else {
@@ -276,7 +276,7 @@ export default function PurchasesPage() {
         product_id: nextProd.id,
         quantity_ordered: 10,
         unit_cost: Number(nextProd.cost_price || nextProd.default_sale_price || 100),
-        gst_rate: Number(nextProd.gst_rate || 0),
+        gst_rate: 0,
       },
     ]);
   };
@@ -318,7 +318,7 @@ export default function PurchasesPage() {
           ...r,
           product_id: prod.id,
           unit_cost: Number(prod.cost_price || prod.default_sale_price || 100),
-          gst_rate: Number(prod.gst_rate || 0),
+          gst_rate: 0,
         };
       })
     );
@@ -332,7 +332,7 @@ export default function PurchasesPage() {
 
     createItemRows.forEach((row) => {
       const lineSubtotal = row.quantity_ordered * row.unit_cost;
-      const lineTax = (lineSubtotal * row.gst_rate) / 100;
+      const lineTax = 0;
       subtotal += lineSubtotal;
       taxTotal += lineTax;
       totalUnits += row.quantity_ordered;
@@ -416,8 +416,7 @@ export default function PurchasesPage() {
       const itemsPayload = createItemRows.map((row) => {
         const prod = products.find((p) => p.id === row.product_id);
         const lineSubtotal = row.quantity_ordered * row.unit_cost;
-        const lineTax = Math.round(((lineSubtotal * row.gst_rate) / 100) * 100) / 100;
-        const lineTotal = Math.round((lineSubtotal + lineTax) * 100) / 100;
+        const lineTotal = Math.round(lineSubtotal * 100) / 100;
 
         return {
           product_id: row.product_id,
@@ -425,9 +424,9 @@ export default function PurchasesPage() {
           quantity_ordered: row.quantity_ordered,
           quantity_received: 0,
           unit_cost: row.unit_cost,
-          gst_rate: row.gst_rate,
-          tax_rate: row.gst_rate,
-          tax_amount: lineTax,
+          gst_rate: 0,
+          tax_rate: 0,
+          tax_amount: 0,
           total_cost: lineTotal,
           total_amount: lineTotal,
         };
@@ -1358,8 +1357,7 @@ export default function PurchasesPage() {
               <div className="space-y-2.5">
                 {createItemRows.map((row, idx) => {
                   const lineSubtotal = row.quantity_ordered * row.unit_cost;
-                  const lineTax = (lineSubtotal * row.gst_rate) / 100;
-                  const lineTotal = lineSubtotal + lineTax;
+                  const lineTotal = lineSubtotal;
                   const selectedProd = products.find((p) => p.id === row.product_id);
 
                   const cardThemes = [
@@ -1562,14 +1560,6 @@ export default function PurchasesPage() {
                 <span>Total Units Ordered:</span>
                 <span className="font-black text-white">{createSummary.totalUnits} units</span>
               </div>
-              {createSummary.taxTotal > 0 && (
-                <div className="flex items-center justify-between text-xs text-sky-100 font-semibold">
-                  <span>GST / Tax:</span>
-                  <span className="font-black text-white">
-                    {formatCurrency(createSummary.taxTotal)}
-                  </span>
-                </div>
-              )}
               <div className="flex items-center justify-between pt-1.5 border-t border-white/25">
                 <span className="text-xs sm:text-sm font-black uppercase tracking-wide">
                   Grand Total (Payable)
@@ -1994,7 +1984,6 @@ export default function PurchasesPage() {
                         <th className="p-2 font-semibold text-center">Ordered</th>
                         <th className="p-2 font-semibold text-center">Received</th>
                         <th className="p-2 font-semibold text-right">Unit Cost</th>
-                        <th className="p-2 font-semibold text-right">GST Rate</th>
                         <th className="p-2 font-semibold text-right">Line Total</th>
                       </tr>
                     </thead>
@@ -2013,9 +2002,6 @@ export default function PurchasesPage() {
                           <td className="p-2 text-right text-muted-foreground">
                             {formatCurrency(i.unit_cost)}
                           </td>
-                          <td className="p-2 text-right text-muted-foreground">
-                            {i.gst_rate || i.tax_rate || 0}%
-                          </td>
                           <td className="p-2 text-right font-extrabold text-foreground">
                             {formatCurrency(i.total_cost || i.total_amount || 0)}
                           </td>
@@ -2032,12 +2018,6 @@ export default function PurchasesPage() {
                   <span>Subtotal:</span>
                   <span className="font-semibold text-foreground">
                     {formatCurrency(activePurchaseDetails.subtotal)}
-                  </span>
-                </div>
-                <div className="flex justify-between text-muted-foreground">
-                  <span>GST / Tax:</span>
-                  <span className="font-semibold text-foreground">
-                    {formatCurrency(activePurchaseDetails.tax_total)}
                   </span>
                 </div>
                 <div className="flex justify-between text-muted-foreground">

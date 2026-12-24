@@ -907,16 +907,6 @@ export default function SuppliersPage() {
               />
             </div>
 
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-foreground">GSTIN (Optional)</label>
-              <Input
-                placeholder="29AAAAA0000A1Z5"
-                value={gstin}
-                onChange={(e) => setGstin(e.target.value)}
-                className="text-xs font-mono"
-              />
-            </div>
-
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
               <Button
                 type="button"
@@ -1027,15 +1017,6 @@ export default function SuppliersPage() {
                 value={editAddress}
                 onChange={(e) => setEditAddress(e.target.value)}
                 className="text-xs"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-foreground">GSTIN</label>
-              <Input
-                value={editGstin}
-                onChange={(e) => setEditGstin(e.target.value)}
-                className="text-xs font-mono"
               />
             </div>
 

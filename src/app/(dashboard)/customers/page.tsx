@@ -1300,11 +1300,6 @@ export default function CustomersPage() {
                         <p className="text-xs text-sky-100 font-semibold mt-1 flex items-center gap-1.5">
                           <Building className="h-3.5 w-3.5" />
                           {selectedCustomer.business_name}
-                          {selectedCustomer.gstin && (
-                            <span className="text-[10px] opacity-85">
-                              (GSTIN: {selectedCustomer.gstin})
-                            </span>
-                          )}
                         </p>
                       )}
                     </div>
@@ -2254,12 +2249,12 @@ export default function CustomersPage() {
                       ) : (
                         <ChevronDown className="h-4 w-4" />
                       )}
-                      {showAddAdvanced ? "Hide Extra Details" : "+ More Options (GST, Jar & Credit Limits, Email)"}
+                      {showAddAdvanced ? "Hide Extra Details" : "+ More Options (Jar & Credit Limits, Email)"}
                     </button>
 
                     {showAddAdvanced && (
                       <div className="mt-2.5 p-3 rounded-xl bg-muted/30 border border-border space-y-3 animate-in fade-in-50 duration-200">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 gap-3">
                           <div className="space-y-1">
                             <label className="text-xs font-semibold text-foreground">
                               Email Address (Optional)
@@ -2272,20 +2267,6 @@ export default function CustomersPage() {
                               className="text-xs"
                             />
                           </div>
-
-                          {addCustomerType === "B2B" && (
-                            <div className="space-y-1">
-                              <label className="text-xs font-semibold text-foreground">
-                                GSTIN (Optional)
-                              </label>
-                              <Input
-                                placeholder="e.g. 29AABCU9603R1ZX"
-                                value={addGstin}
-                                onChange={(e) => setAddGstin(e.target.value)}
-                                className="text-xs"
-                              />
-                            </div>
-                          )}
                         </div>
 
                         <div className="space-y-1">
@@ -2411,17 +2392,6 @@ export default function CustomersPage() {
                             if (e.target.value.trim()) setEditFormErrors((p) => ({ ...p, businessName: undefined }));
                           }}
                           error={editFormErrors.businessName}
-                          className="text-xs"
-                        />
-                      </div>
-
-                      <div className="space-y-1">
-                        <label className="text-xs font-semibold text-foreground">
-                          GSTIN (Optional)
-                        </label>
-                        <Input
-                          value={editGstin}
-                          onChange={(e) => setEditGstin(e.target.value)}
                           className="text-xs"
                         />
                       </div>

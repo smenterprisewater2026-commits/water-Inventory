@@ -335,7 +335,7 @@ export default function FinancialReportsPage() {
                   {formatCurrency(report.sales_revenue_net)}
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  Accrual sales (Excl. {formatCurrency(report.output_gst_collected)} GST)
+                  Accrual sales revenue
                 </p>
               </CardContent>
             </Card>
@@ -410,10 +410,6 @@ export default function FinancialReportsPage() {
                     <div className="flex justify-between font-bold text-foreground">
                       <span>Gross Invoiced Sales:</span>
                       <span>{formatCurrency(report.total_invoiced_gross)}</span>
-                    </div>
-                    <div className="flex justify-between text-muted-foreground pl-3">
-                      <span>Less: Output GST Collected (Tax Liability):</span>
-                      <span>-{formatCurrency(report.output_gst_collected)}</span>
                     </div>
                     <div className="flex justify-between font-extrabold text-foreground pl-3 border-t border-border/40 pt-1">
                       <span>Net Sales Revenue:</span>

@@ -205,7 +205,7 @@ export default function BusinessSettingsPage() {
     addToast({
       type: "success",
       title: "Settings Saved",
-      message: "Business profile and tax configuration updated.",
+      message: "Business profile updated.",
     });
   };
 
@@ -281,19 +281,7 @@ export default function BusinessSettingsPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-foreground">
-                      GSTIN (Tax ID)
-                    </label>
-                    <Input
-                      value={taxId}
-                      onChange={(e) => setTaxId(e.target.value)}
-                      disabled={!isEditing}
-                      className="text-xs font-mono uppercase"
-                    />
-                  </div>
-
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1">
                     <label className="text-xs font-semibold text-foreground">
                       Phone Number *
