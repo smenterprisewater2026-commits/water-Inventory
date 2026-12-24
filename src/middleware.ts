@@ -193,6 +193,11 @@ export async function middleware(request: NextRequest) {
       return NextResponse.redirect(new URL("/staff-portal", request.url));
     }
 
+    // Owner must never land on the Staff Portal
+    if (pathname.startsWith("/staff-portal") && jwt.app_metadata?.role === "owner") {
+      return NextResponse.redirect(new URL("/dashboard", request.url));
+    }
+
     // Role-based route enforcement
     const isOwnerRoute = OWNER_ONLY_ROUTES.some(
       (route) => pathname === route || pathname.startsWith(route + "/")

@@ -99,6 +99,7 @@ function LoginForm() {
     try {
       clearStaleSessionCaches();
       const supabase = createClient();
+      await supabase.auth.signOut({ scope: "local" }).catch(() => {});
       const { data, error } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password,
@@ -136,9 +137,16 @@ function LoginForm() {
         message: `Welcome back, ${fullName}!`,
       });
 
-      const destination = userRole === "staff" ? "/staff-portal" : (redirectPath || "/dashboard");
-      // Full navigation guarantees freshly written auth cookies reach middleware immediately.
-      window.location.assign(destination);
+      const safeRedirect =
+        redirectPath &&
+        redirectPath.startsWith("/") &&
+        !redirectPath.startsWith("/staff-portal") &&
+        !redirectPath.startsWith("/login")
+          ? redirectPath
+          : "/dashboard";
+      const destination = userRole === "staff" ? "/staff-portal" : safeRedirect;
+      // Full replace navigation guarantees freshly written auth cookies reach middleware immediately.
+      window.location.replace(destination);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "An unexpected login error occurred.";
       setErrorMessage(msg);
