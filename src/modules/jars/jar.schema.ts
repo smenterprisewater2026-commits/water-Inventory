@@ -156,6 +156,13 @@ export interface DirectInventoryJarSummary {
     address: string;
     total_jars: number;
   }>;
+  allCustomers?: Array<{
+    id: string;
+    customer_name: string;
+    phone: string;
+    address: string;
+    total_jars: number;
+  }>;
   auditTrail: Array<JarAuditTrailEntry>;
 }
 

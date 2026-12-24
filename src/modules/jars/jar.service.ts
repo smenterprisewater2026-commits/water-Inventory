@@ -1,6 +1,6 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getVerifiedUserId } from "@/lib/auth/verify-user";
 import { ActionResponse } from "@/types/api.types";
 import {
@@ -114,6 +114,13 @@ export async function getDirectInventoryJarSummary(): Promise<ActionResponse<Dir
       address: string;
       total_jars: number;
     }> = [];
+    const allCustomers: Array<{
+      id: string;
+      customer_name: string;
+      phone: string;
+      address: string;
+      total_jars: number;
+    }> = [];
 
     (customersData || []).forEach((c) => {
       const full = Number(c.total_full_jars_holding || 0);
@@ -121,18 +128,22 @@ export async function getDirectInventoryJarSummary(): Promise<ActionResponse<Dir
       const holding = full + empty;
       customerHolding += holding;
 
+      const entry = {
+        id: c.id,
+        customer_name: c.business_name || c.contact_name || "Customer",
+        phone: c.phone || "",
+        address: c.address || "",
+        total_jars: holding,
+      };
+      allCustomers.push(entry);
+
       if (holding > 0) {
-        customersHoldingJars.push({
-          id: c.id,
-          customer_name: c.business_name || c.contact_name || "Customer",
-          phone: c.phone || "",
-          address: c.address || "",
-          total_jars: holding,
-        });
+        customersHoldingJars.push(entry);
       }
     });
 
     customersHoldingJars.sort((a, b) => b.total_jars - a.total_jars);
+    allCustomers.sort((a, b) => a.customer_name.localeCompare(b.customer_name));
 
     // 5. Fetch comprehensive Jar Audit Trail (Which jar goes to whom, returned, or adjusted)
     const auditTrail: Array<JarAuditTrailEntry> = [];
@@ -308,6 +319,7 @@ export async function getDirectInventoryJarSummary(): Promise<ActionResponse<Dir
         warehouseName,
         jarProducts,
         customersHoldingJars,
+        allCustomers,
         auditTrail: auditTrail.slice(0, 35),
       },
     };
@@ -1103,6 +1115,169 @@ export async function returnStaffJarsToStock(input: {
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Failed to return jars to stock.";
     return { success: false, error: message };
+  }
+}
+
+/**
+ * Manually add, remove, or set a customer's 20L jar holding count
+ * (e.g. recording previous/opening jars already at a customer's house).
+ * Does NOT deduct from store inventory stock.
+ */
+export async function adjustCustomerJars(input: {
+  customer_id: string;
+  mode: "ADD" | "SUBTRACT" | "SET";
+  quantity: number;
+  notes?: string;
+}): Promise<ActionResponse<{ previous_jars: number; new_jars: number; delta: number }>> {
+  try {
+    const supabase = await createClient();
+    const userId = await getVerifiedUserId(supabase);
+    if (!userId) {
+      return { success: false, error: "Authentication required." };
+    }
+
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role, can_manage_customers, can_manage_orders")
+      .eq("id", userId)
+      .maybeSingle();
+
+    const isAllowed =
+      profile?.role === "owner" ||
+      Boolean(profile?.can_manage_customers) ||
+      Boolean(profile?.can_manage_orders);
+
+    if (!isAllowed) {
+      return { success: false, error: "Permission denied. Only authorized staff or owner can adjust customer jars." };
+    }
+
+    if (!input.customer_id) {
+      return { success: false, error: "Customer is required." };
+    }
+
+    const qty = Math.round(Number(input.quantity));
+    if (Number.isNaN(qty) || qty < 0) {
+      return { success: false, error: "Quantity must be a non-negative whole number." };
+    }
+    if ((input.mode === "ADD" || input.mode === "SUBTRACT") && qty <= 0) {
+      return { success: false, error: "Quantity must be greater than zero." };
+    }
+
+    const admin = createAdminClient();
+    const { data: cust, error: custErr } = await admin
+      .from("customers")
+      .select("id, contact_name, business_name, location_id, total_full_jars_holding, total_empty_jars_holding")
+      .eq("id", input.customer_id)
+      .single();
+
+    if (custErr || !cust) {
+      return { success: false, error: custErr?.message || "Customer not found." };
+    }
+
+    const prevFull = Number(cust.total_full_jars_holding || 0);
+    const prevEmpty = Number(cust.total_empty_jars_holding || 0);
+    const previousTotal = prevFull + prevEmpty;
+
+    let newFull = prevFull;
+    let newEmpty = prevEmpty;
+
+    if (input.mode === "ADD") {
+      newEmpty = prevEmpty + qty;
+    } else if (input.mode === "SUBTRACT") {
+      if (qty > previousTotal) {
+        return {
+          success: false,
+          error: `Cannot remove ${qty} jars. Customer only has ${previousTotal} jars.`,
+        };
+      }
+      if (prevEmpty >= qty) {
+        newEmpty = prevEmpty - qty;
+      } else {
+        const rem = qty - prevEmpty;
+        newEmpty = 0;
+        newFull = Math.max(0, prevFull - rem);
+      }
+    } else {
+      // SET exact total
+      if (qty >= prevFull) {
+        newEmpty = qty - prevFull;
+      } else {
+        newFull = qty;
+        newEmpty = 0;
+      }
+    }
+
+    const newTotal = newFull + newEmpty;
+    const delta = newTotal - previousTotal;
+
+    const { error: updateErr } = await admin
+      .from("customers")
+      .update({
+        total_full_jars_holding: newFull,
+        total_empty_jars_holding: newEmpty,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", cust.id);
+
+    if (updateErr) {
+      return { success: false, error: updateErr.message };
+    }
+
+    // Best-effort movement audit record
+    try {
+      if (delta !== 0 && cust.location_id) {
+        const { data: wh } = await admin
+          .from("warehouses")
+          .select("location_id")
+          .order("is_default", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        const { data: jarProd } = await admin
+          .from("products")
+          .select("id")
+          .eq("is_active", true)
+          .or("is_reusable_jar.eq.true,sku.ilike.%JAR%,name.ilike.%20L%jar%")
+          .limit(1)
+          .maybeSingle();
+
+        if (wh?.location_id && jarProd?.id) {
+          const customerName = cust.business_name || cust.contact_name || "Customer";
+          const noteText = input.notes?.trim()
+            ? `${customerName}: ${input.notes.trim()} (${previousTotal} → ${newTotal} jars)`
+            : `Manual jar adjustment for ${customerName} (${previousTotal} → ${newTotal} jars)`;
+
+          await admin.from("jar_custody_movements").insert({
+            product_id: jarProd.id,
+            source_location_id: delta > 0 ? wh.location_id : cust.location_id,
+            destination_location_id: delta > 0 ? cust.location_id : wh.location_id,
+            condition_from: "EMPTY_CLEAN",
+            condition_to: "EMPTY_CLEAN",
+            quantity: Math.abs(delta),
+            movement_type: "INTERNAL_ADJUSTMENT",
+            reference_type: "MANUAL_ADJUSTMENT",
+            notes: noteText,
+            created_by: userId,
+          });
+        }
+      }
+    } catch {
+      // Do not fail adjustment if audit insert is unavailable
+    }
+
+    return {
+      success: true,
+      data: {
+        previous_jars: previousTotal,
+        new_jars: newTotal,
+        delta,
+      },
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Failed to update customer jar count.",
+    };
   }
 }
 

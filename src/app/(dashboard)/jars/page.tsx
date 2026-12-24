@@ -21,6 +21,7 @@ import {
   Store,
   History,
   Clock,
+  Pencil,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -29,7 +30,7 @@ import { Pagination } from "@/components/ui/Pagination";
 import { useToast } from "@/components/ui/Toast";
 import { useSubmitLoadingSync } from "@/components/providers/SubmitOverlayProvider";
 import { lockBodyScroll, unlockBodyScroll } from "@/lib/scroll-lock";
-import { getDirectInventoryJarSummary } from "@/modules/jars/jar.service";
+import { getDirectInventoryJarSummary, adjustCustomerJars } from "@/modules/jars/jar.service";
 import { adjustStock } from "@/modules/inventory/inventory.service";
 import { returnCustomerJars } from "@/modules/customers/customer.service";
 import { DirectInventoryJarSummary } from "@/modules/jars/jar.schema";
@@ -73,8 +74,8 @@ export default function JarTrackingInventoryPage() {
   const [loading, setLoading] = React.useState(!initialCache);
   const [refreshing, setRefreshing] = React.useState(false);
 
-  // Mobile-first Tab & Pagination state
-  const [activeTab, setActiveTab] = React.useState<JarTab>("STORE");
+  // Mobile-first Tab & Pagination state (Customers is first/default!)
+  const [activeTab, setActiveTab] = React.useState<JarTab>("CUSTOMERS");
   const [searchQuery, setSearchQuery] = React.useState("");
   const [customersPage, setCustomersPage] = React.useState(1);
   const [auditFilter, setAuditFilter] = React.useState<"ALL" | "DELIVERY" | "COLLECTION" | "ADJUSTMENT">("ALL");
@@ -101,6 +102,14 @@ export default function JarTrackingInventoryPage() {
   const [returnNotes, setReturnNotes] = React.useState<string>("");
   const [isSubmittingReturn, setIsSubmittingReturn] = React.useState(false);
 
+  // Manual Customer Previous/Existing Jars Modal
+  const [isCustAdjustOpen, setIsCustAdjustOpen] = React.useState(false);
+  const [custAdjustId, setCustAdjustId] = React.useState<string>("");
+  const [custAdjustMode, setCustAdjustMode] = React.useState<"ADD" | "SUBTRACT" | "SET">("ADD");
+  const [custAdjustQty, setCustAdjustQty] = React.useState<number>(1);
+  const [custAdjustNotes, setCustAdjustNotes] = React.useState<string>("");
+  const [isSubmittingCustAdjust, setIsSubmittingCustAdjust] = React.useState(false);
+
   useSubmitLoadingSync(
     isSubmitting,
     "Updating Jar Stock...",
@@ -111,9 +120,14 @@ export default function JarTrackingInventoryPage() {
     "Recording Jar Return...",
     "জার দোকানে জমা হচ্ছে..."
   );
+  useSubmitLoadingSync(
+    isSubmittingCustAdjust,
+    "Updating Customer Jars...",
+    "কাস্টমারের জারের হিসাব আপডেট হচ্ছে..."
+  );
 
   // Reference-counted body scroll lock for bottom-sheet modals
-  const anyModalOpen = isAdjustOpen || isReturnOpen;
+  const anyModalOpen = isAdjustOpen || isReturnOpen || isCustAdjustOpen;
   React.useEffect(() => {
     if (!anyModalOpen) return;
     lockBodyScroll();
@@ -273,6 +287,61 @@ export default function JarTrackingInventoryPage() {
     setIsReturnOpen(true);
   };
 
+  // All customers list (includes customers with 0 jars so owner can add previous jars)
+  const allCustomersList = React.useMemo(
+    () => summary?.allCustomers || summary?.customersHoldingJars || [],
+    [summary?.allCustomers, summary?.customersHoldingJars]
+  );
+
+  // Open Manual Customer Jar Adjust Modal
+  const openCustAdjustModal = (c?: { id: string; total_jars: number }) => {
+    const defaultId = c?.id || allCustomersList[0]?.id || "";
+    setCustAdjustId(defaultId);
+    setCustAdjustMode("ADD");
+    setCustAdjustQty(c ? 1 : 1);
+    setCustAdjustNotes("Previous jars holding");
+    setIsCustAdjustOpen(true);
+  };
+
+  const selectedCustForAdjust = allCustomersList.find((x) => x.id === custAdjustId);
+
+  const handleConfirmCustAdjust = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!custAdjustId) {
+      addToast({ type: "error", title: "Select Customer", message: "Please select a customer first." });
+      return;
+    }
+
+    setIsSubmittingCustAdjust(true);
+    try {
+      const res = await adjustCustomerJars({
+        customer_id: custAdjustId,
+        mode: custAdjustMode,
+        quantity: custAdjustQty,
+        notes: custAdjustNotes.trim() || undefined,
+      });
+
+      if (!res.success || !res.data) {
+        addToast({
+          type: "error",
+          title: "Update Failed",
+          message: res.error || "Could not update customer jar count.",
+        });
+        return;
+      }
+
+      addToast({
+        type: "success",
+        title: "Customer Jars Updated (জারের হিসাব আপডেট হয়েছে)",
+        message: `${selectedCustForAdjust?.customer_name || "Customer"}: ${res.data.previous_jars} → ${res.data.new_jars} jars (Store stock unchanged).`,
+      });
+      setIsCustAdjustOpen(false);
+      loadData(true);
+    } finally {
+      setIsSubmittingCustAdjust(false);
+    }
+  };
+
   // Submit Quick Customer Jar Return
   const handleConfirmReturn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -416,31 +485,8 @@ export default function JarTrackingInventoryPage() {
         </div>
       </div>
 
-      {/* 2. SINGLE-ROW 3-COLUMN MINI-KPI STRIP (Tap any card to switch view) */}
+      {/* 2. SINGLE-ROW 3-COLUMN MINI-KPI STRIP (Customers First!) */}
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
-        <button
-          type="button"
-          onClick={() => setActiveTab("STORE")}
-          className={`text-left rounded-2xl border bg-white dark:bg-[#1a2335] p-2.5 sm:p-3.5 shadow-sm transition-all cursor-pointer active:scale-[0.98] ${
-            activeTab === "STORE"
-              ? "border-sky-500 ring-2 ring-sky-500/20"
-              : "border-sky-200 dark:border-slate-700/80 hover:border-sky-400"
-          }`}
-        >
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] sm:text-xs font-black uppercase tracking-wide text-sky-700 dark:text-sky-300 truncate">
-              In Store
-            </span>
-            <Store className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-sky-600 dark:text-sky-400 shrink-0" />
-          </div>
-          <div className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white leading-tight mt-1 tabular-nums">
-            {storeStock.toLocaleString()}
-          </div>
-          <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate">
-            দোকানে মজুদ
-          </div>
-        </button>
-
         <button
           type="button"
           onClick={() => setActiveTab("CUSTOMERS")}
@@ -461,6 +507,29 @@ export default function JarTrackingInventoryPage() {
           </div>
           <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate">
             গ্রাহকদের কাছে
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("STORE")}
+          className={`text-left rounded-2xl border bg-white dark:bg-[#1a2335] p-2.5 sm:p-3.5 shadow-sm transition-all cursor-pointer active:scale-[0.98] ${
+            activeTab === "STORE"
+              ? "border-sky-500 ring-2 ring-sky-500/20"
+              : "border-sky-200 dark:border-slate-700/80 hover:border-sky-400"
+          }`}
+        >
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] sm:text-xs font-black uppercase tracking-wide text-sky-700 dark:text-sky-300 truncate">
+              In Store
+            </span>
+            <Store className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-sky-600 dark:text-sky-400 shrink-0" />
+          </div>
+          <div className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white leading-tight mt-1 tabular-nums">
+            {storeStock.toLocaleString()}
+          </div>
+          <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate">
+            দোকানে মজুদ
           </div>
         </button>
 
@@ -488,22 +557,22 @@ export default function JarTrackingInventoryPage() {
         </button>
       </div>
 
-      {/* 3. CLEAN PILL TAB SWITCHER (Eliminates Endless Vertical Scrolling) */}
+      {/* 3. CLEAN PILL TAB SWITCHER (Customers -> Store Stock -> History) */}
       <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-slate-100 dark:bg-[#111827] border border-slate-200 dark:border-slate-700/80">
         {[
-          {
-            id: "STORE" as const,
-            label: "Store Stock",
-            count: jarProducts.length,
-            icon: Package,
-            activeClass: "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-sm",
-          },
           {
             id: "CUSTOMERS" as const,
             label: "Customers",
             count: summary?.customersHoldingJars?.length ?? 0,
             icon: Users,
             activeClass: "bg-emerald-600 text-white shadow-sm",
+          },
+          {
+            id: "STORE" as const,
+            label: "Store Stock",
+            count: jarProducts.length,
+            icon: Package,
+            activeClass: "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-sm",
           },
           {
             id: "HISTORY" as const,
@@ -691,28 +760,40 @@ export default function JarTrackingInventoryPage() {
       {/* 4B. TAB: CUSTOMERS HOLDING JARS */}
       {activeTab === "CUSTOMERS" && (
         <div className="space-y-3">
-          {/* Compact Search Bar */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#1a2335] p-2.5 shadow-sm flex items-center gap-2">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-              <Input
-                placeholder="Search customer, phone, area (নাম বা ফোন)..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 h-10 text-sm rounded-xl bg-slate-50 dark:bg-[#111827] border-slate-200 dark:border-slate-700"
-              />
+          {/* Compact Search Bar + Add Previous Jars Button */}
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#1a2335] p-2.5 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <div className="flex items-center gap-2 flex-1">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <Input
+                  placeholder="Search customer, phone, area (নাম বা ফোন)..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-9 h-10 text-sm rounded-xl bg-slate-50 dark:bg-[#111827] border-slate-200 dark:border-slate-700"
+                />
+              </div>
+              {searchQuery && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setSearchQuery("")}
+                  className="h-10 px-3 text-xs font-bold rounded-xl shrink-0"
+                >
+                  Clear
+                </Button>
+              )}
             </div>
-            {searchQuery && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => setSearchQuery("")}
-                className="h-10 px-3 text-xs font-bold rounded-xl shrink-0"
-              >
-                Clear
-              </Button>
-            )}
+
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => openCustAdjustModal()}
+              className="h-10 px-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-black text-xs shadow-sm gap-1.5 shrink-0 cursor-pointer active:scale-95 transition-all"
+            >
+              <Plus className="h-3.5 w-3.5 stroke-[3]" />
+              Add Prev. Jars
+            </Button>
           </div>
 
           {/* Customer Cards Grid */}
@@ -781,23 +862,33 @@ export default function JarTrackingInventoryPage() {
                       </div>
 
                       {/* Touch-Friendly 1-Tap Action Row */}
-                      <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 dark:border-slate-700/60">
+                      <div className="grid grid-cols-4 gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-700/60">
                         <Button
                           size="sm"
                           onClick={() => openReturnModal(c)}
-                          className="h-9 text-xs font-black bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl cursor-pointer active:scale-95 transition-all gap-1"
+                          className="h-9 px-2 text-xs font-black bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl cursor-pointer active:scale-95 transition-all gap-1"
                         >
-                          <Droplets className="h-3.5 w-3.5" />
-                          Return
+                          <Droplets className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">Return</span>
+                        </Button>
+
+                        <Button
+                          size="sm"
+                          onClick={() => openCustAdjustModal(c)}
+                          className="h-9 px-2 text-xs font-black bg-amber-500 hover:bg-amber-600 text-white rounded-xl cursor-pointer active:scale-95 transition-all gap-1"
+                          title="Add or adjust previous jars for this customer"
+                        >
+                          <Pencil className="h-3 w-3 shrink-0" />
+                          <span className="truncate">Add</span>
                         </Button>
 
                         <Link href={`/orders?customerId=${c.id}&create=true`} className="block">
                           <Button
                             size="sm"
-                            className="w-full h-9 text-xs font-bold bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white rounded-xl cursor-pointer active:scale-95 transition-all gap-1"
+                            className="w-full h-9 px-2 text-xs font-bold bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white rounded-xl cursor-pointer active:scale-95 transition-all gap-1"
                           >
-                            <Plus className="h-3.5 w-3.5" />
-                            Order
+                            <Plus className="h-3.5 w-3.5 shrink-0" />
+                            <span className="truncate">Order</span>
                           </Button>
                         </Link>
 
@@ -805,10 +896,10 @@ export default function JarTrackingInventoryPage() {
                           <Button
                             size="sm"
                             variant="outline"
-                            className="w-full h-9 text-xs font-bold rounded-xl cursor-pointer gap-1 border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200"
+                            className="w-full h-9 px-2 text-xs font-bold rounded-xl cursor-pointer gap-1 border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200"
                           >
-                            <BookOpen className="h-3.5 w-3.5" />
-                            Khata
+                            <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                            <span className="truncate">Khata</span>
                           </Button>
                         </Link>
                       </div>
@@ -1383,6 +1474,198 @@ export default function JarTrackingInventoryPage() {
                   className="flex-1 h-11 text-xs font-black bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white rounded-xl shadow-sm cursor-pointer"
                 >
                   {isSubmitting ? "Updating..." : "Save Stock Adjustment"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* 7. MANUAL CUSTOMER PREVIOUS / EXISTING JARS MODAL (Mobile Bottom Sheet) */}
+      {isCustAdjustOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4"
+          onClick={() => !isSubmittingCustAdjust && setIsCustAdjustOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-white dark:bg-[#1a2335] border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="bg-gradient-to-r from-amber-500 to-orange-500 p-4 text-white shrink-0">
+              <div className="w-10 h-1 bg-white/40 rounded-full mx-auto mb-2.5 sm:hidden" />
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="p-2 rounded-xl bg-white/20">
+                    <Users className="h-5 w-5 text-white" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="font-black text-base leading-tight truncate">
+                      Add / Edit Customer Jars
+                    </h3>
+                    <p className="text-[11px] font-semibold text-amber-100">
+                      আগের জার যোগ বা পরিবর্তন করুন (Store stock unchanged)
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsCustAdjustOpen(false)}
+                  className="p-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+
+            <form onSubmit={handleConfirmCustAdjust} className="p-4 sm:p-5 space-y-4 overflow-y-auto">
+              <div>
+                <label className="text-xs font-bold text-slate-800 dark:text-slate-100 mb-1 block">
+                  Select Customer
+                </label>
+                <select
+                  value={custAdjustId}
+                  onChange={(e) => setCustAdjustId(e.target.value)}
+                  className="w-full h-11 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#111827] px-3 text-sm font-bold text-slate-900 dark:text-white focus:ring-2 focus:ring-amber-500"
+                  required
+                >
+                  {allCustomersList.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.customer_name} (Now: {c.total_jars} jars)
+                    </option>
+                  ))}
+                </select>
+                {selectedCustForAdjust && (
+                  <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300 mt-1">
+                    Current jars at house: {selectedCustForAdjust.total_jars} jars
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-800 dark:text-slate-100 mb-1.5 block">
+                  Action (কী করতে চান?)
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCustAdjustMode("ADD")}
+                    className={`py-2.5 px-2 rounded-xl text-xs font-black border transition-all cursor-pointer ${
+                      custAdjustMode === "ADD"
+                        ? "bg-emerald-600 border-emerald-600 text-white"
+                        : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-[#111827]"
+                    }`}
+                  >
+                    + Add (যোগ)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCustAdjustMode("SUBTRACT")}
+                    className={`py-2.5 px-2 rounded-xl text-xs font-black border transition-all cursor-pointer ${
+                      custAdjustMode === "SUBTRACT"
+                        ? "bg-rose-600 border-rose-600 text-white"
+                        : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-[#111827]"
+                    }`}
+                  >
+                    − Remove
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCustAdjustMode("SET")}
+                    className={`py-2.5 px-2 rounded-xl text-xs font-black border transition-all cursor-pointer ${
+                      custAdjustMode === "SET"
+                        ? "bg-amber-500 border-amber-500 text-white"
+                        : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-[#111827]"
+                    }`}
+                  >
+                    = Set Exact
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-800 dark:text-slate-100 mb-1 block">
+                  {custAdjustMode === "SET"
+                    ? "Exact Total Jars at Customer"
+                    : custAdjustMode === "ADD"
+                    ? "Previous / Extra Jars to Add"
+                    : "Jars to Remove"}
+                </label>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCustAdjustQty((q) =>
+                        custAdjustMode === "SET" ? Math.max(0, q - 1) : Math.max(1, q - 1)
+                      )
+                    }
+                    className="h-11 w-11 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-black text-lg flex items-center justify-center cursor-pointer"
+                  >
+                    −
+                  </button>
+                  <Input
+                    type="number"
+                    min={custAdjustMode === "SET" ? 0 : 1}
+                    value={custAdjustQty}
+                    onChange={(e) =>
+                      setCustAdjustQty(
+                        Math.max(
+                          custAdjustMode === "SET" ? 0 : 1,
+                          parseInt(e.target.value, 10) || 0
+                        )
+                      )
+                    }
+                    className="h-11 text-lg font-black text-center"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setCustAdjustQty((q) => q + 1)}
+                    className="h-11 w-11 rounded-2xl bg-amber-500 text-white font-black text-lg flex items-center justify-center cursor-pointer"
+                  >
+                    +
+                  </button>
+                </div>
+                <div className="flex gap-2 mt-2">
+                  {[1, 2, 3, 5, 10].map((num) => (
+                    <button
+                      key={num}
+                      type="button"
+                      onClick={() => setCustAdjustQty(num)}
+                      className="flex-1 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+                    >
+                      {num}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-800 dark:text-slate-100 mb-1 block">
+                  Notes (Optional)
+                </label>
+                <Input
+                  value={custAdjustNotes}
+                  onChange={(e) => setCustAdjustNotes(e.target.value)}
+                  placeholder="e.g. 3 old jars already at customer house"
+                  className="text-sm h-10"
+                />
+              </div>
+
+              <div className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-700">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsCustAdjustOpen(false)}
+                  disabled={isSubmittingCustAdjust}
+                  className="h-11 px-4 rounded-xl text-xs font-bold"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={isSubmittingCustAdjust}
+                  className="flex-1 h-11 text-xs font-black bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white rounded-xl shadow-sm cursor-pointer"
+                >
+                  {isSubmittingCustAdjust ? "Saving..." : "Save Customer Jars"}
                 </Button>
               </div>
             </form>
