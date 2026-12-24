@@ -14,6 +14,7 @@ import {
   Minus,
   Save,
   BookOpen,
+  Banknote,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -30,6 +31,7 @@ import {
   updateDefaultWorkRates,
   updateStaffWorkRates,
   upsertStaffWorkLog,
+  giveStaffAdvance,
   payPieceRateSalary,
 } from "@/modules/worklogs/worklog.service";
 import { formatCurrency } from "@/lib/utils";
@@ -89,9 +91,17 @@ export default function PieceRatePayrollPage() {
   const [logRef, setLogRef] = React.useState(0);
   const [logNotes, setLogNotes] = React.useState("");
 
+  // Give advance modal
+  const [advStaff, setAdvStaff] = React.useState<StaffPayrollRow | null>(null);
+  const [advAmount, setAdvAmount] = React.useState("");
+  const [advMethod, setAdvMethod] = React.useState<"CASH" | "UPI" | "BANK_TRANSFER">("CASH");
+  const [advDate, setAdvDate] = React.useState(todayStr);
+  const [advNotes, setAdvNotes] = React.useState("");
+
   // Pay salary modal
   const [payStaff, setPayStaff] = React.useState<StaffPayrollRow | null>(null);
   const [payAmount, setPayAmount] = React.useState("");
+  const [payDeductAdv, setPayDeductAdv] = React.useState("");
   const [payMethod, setPayMethod] = React.useState<"CASH" | "UPI" | "BANK_TRANSFER">("CASH");
   const [payNotes, setPayNotes] = React.useState("");
 
@@ -206,10 +216,44 @@ export default function PieceRatePayrollPage() {
     }
   };
 
+  const handleGiveAdvance = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!advStaff) return;
+    const amt = Number(advAmount) || 0;
+    if (amt <= 0) {
+      addToast({ type: "error", title: "Invalid Amount", message: "Please enter a valid advance amount." });
+      return;
+    }
+    setIsSaving(true);
+    try {
+      const res = await giveStaffAdvance({
+        staffId: advStaff.staffId,
+        amount: amt,
+        paymentMethod: advMethod,
+        advanceDate: advDate,
+        notes: advNotes.trim() || `Advance given to ${advStaff.fullName}`,
+      });
+      if (!res.success) {
+        addToast({ type: "error", title: "Advance Failed", message: res.error || "Could not record advance." });
+        return;
+      }
+      addToast({
+        type: "success",
+        title: "Advance Recorded",
+        message: `${formatCurrency(amt)} advance given to ${advStaff.fullName}. It will be auto-deducted on payout.`,
+      });
+      setAdvStaff(null);
+      await loadData(startDate, endDate);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const handlePaySalary = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!payStaff) return;
     const amt = Number(payAmount) || 0;
+    const deductAdv = Math.max(0, Number(payDeductAdv) || 0);
     if (amt <= 0) {
       addToast({ type: "error", title: "Invalid Amount", message: "Please enter a valid payment amount." });
       return;
@@ -220,6 +264,7 @@ export default function PieceRatePayrollPage() {
       const res = await payPieceRateSalary({
         staffId: payStaff.staffId,
         amount: amt,
+        deductAdvanceAmount: deductAdv,
         periodLabel,
         paymentMethod: payMethod,
         paymentDate: todayStr,
@@ -232,7 +277,10 @@ export default function PieceRatePayrollPage() {
       addToast({
         type: "success",
         title: "Salary Paid",
-        message: `Paid ${formatCurrency(amt)} to ${payStaff.fullName} (Voucher #${res.data.voucherNumber}).`,
+        message:
+          res.data.advanceDeducted > 0
+            ? `Paid ${formatCurrency(amt)} to ${payStaff.fullName} (Advance ${formatCurrency(res.data.advanceDeducted)} deducted • #${res.data.voucherNumber}).`
+            : `Paid ${formatCurrency(amt)} to ${payStaff.fullName} (Voucher #${res.data.voucherNumber}).`,
       });
       setPayStaff(null);
       await loadData(startDate, endDate);
@@ -406,20 +454,39 @@ export default function PieceRatePayrollPage() {
                   </p>
                 </button>
 
-                {row.totalEarned > 0 && (
+                {(row.totalEarned > 0 || row.pendingAdvance > 0 || row.alreadyPaid > 0) && (
                   <div className="text-right shrink-0">
-                    <div className="text-lg font-black text-slate-900 dark:text-white leading-none">
-                      {formatCurrency(row.totalEarned)}
+                    <div
+                      className={`text-lg font-black leading-none tabular-nums ${
+                        row.balanceToPay < 0
+                          ? "text-amber-600 dark:text-amber-400"
+                          : "text-slate-900 dark:text-white"
+                      }`}
+                    >
+                      {row.balanceToPay < 0
+                        ? `−${formatCurrency(Math.abs(row.balanceToPay))}`
+                        : formatCurrency(row.balanceToPay)}
                     </div>
                     <span
-                      className={`text-[10px] font-black ${
-                        row.balanceToPay > 0
+                      className={`text-[10px] font-black block mt-0.5 ${
+                        row.balanceToPay < 0
+                          ? "text-amber-600 dark:text-amber-400"
+                          : row.balanceToPay > 0
                           ? "text-rose-600 dark:text-rose-400"
                           : "text-emerald-600 dark:text-emerald-400"
                       }`}
                     >
-                      {row.balanceToPay > 0 ? `Due ${formatCurrency(row.balanceToPay)}` : "Paid"}
+                      {row.balanceToPay < 0
+                        ? "Advance Taken"
+                        : row.balanceToPay > 0
+                        ? `Earned ${formatCurrency(row.totalEarned)}`
+                        : "Paid"}
                     </span>
+                    {row.pendingAdvance > 0 && row.balanceToPay >= 0 && (
+                      <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 block">
+                        Adv −{formatCurrency(row.pendingAdvance)}
+                      </span>
+                    )}
                   </div>
                 )}
               </div>
@@ -486,10 +553,24 @@ export default function PieceRatePayrollPage() {
                 <Button
                   size="sm"
                   onClick={() => setKhataStaffId(row.staffId)}
-                  className="h-9 px-3 text-xs font-black rounded-xl bg-gradient-to-r from-indigo-500 to-blue-600 text-white gap-1 cursor-pointer"
+                  className="h-9 px-2.5 text-xs font-black rounded-xl bg-gradient-to-r from-indigo-500 to-blue-600 text-white gap-1 cursor-pointer"
                 >
                   <BookOpen className="h-3.5 w-3.5" />
                   Khata
+                </Button>
+
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setAdvStaff(row);
+                    setAdvAmount("");
+                    setAdvDate(todayStr);
+                    setAdvNotes("");
+                  }}
+                  className="h-9 px-2.5 text-xs font-black rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white gap-1 cursor-pointer"
+                >
+                  <Banknote className="h-3.5 w-3.5" />
+                  Advance
                 </Button>
 
                 <Button
@@ -503,7 +584,7 @@ export default function PieceRatePayrollPage() {
                     setLogRef(existingToday?.refilling_count ?? 0);
                     setLogNotes(existingToday?.notes ?? "");
                   }}
-                  className="h-9 px-3 text-xs font-black rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 text-white gap-1 cursor-pointer"
+                  className="h-9 px-2.5 text-xs font-black rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 text-white gap-1 cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Log Work
@@ -529,9 +610,10 @@ export default function PieceRatePayrollPage() {
                   onClick={() => {
                     setPayStaff(row);
                     setPayAmount(row.balanceToPay > 0 ? String(row.balanceToPay) : "");
+                    setPayDeductAdv(row.pendingAdvance > 0 ? String(Math.min(row.pendingAdvance, Math.max(0, row.totalEarned - row.alreadyPaid))) : "0");
                     setPayNotes("");
                   }}
-                  className="sm:flex-1 h-9 text-xs font-black rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white gap-1 cursor-pointer"
+                  className="col-span-2 sm:flex-1 h-9 text-xs font-black rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white gap-1 cursor-pointer"
                 >
                   <Wallet className="h-3.5 w-3.5" />
                   {row.balanceToPay > 0 ? `Pay ${formatCurrency(row.balanceToPay)}` : "Pay Staff"}
@@ -612,15 +694,56 @@ export default function PieceRatePayrollPage() {
         </form>
       </Dialog>
 
-      {/* Modal 4: Pay Salary */}
+      {/* Modal 4: Pay Salary (Auto-Deducts Open Advance) */}
       <Dialog
         isOpen={Boolean(payStaff)}
         onClose={() => !isSaving && setPayStaff(null)}
         title={payStaff ? `Pay ${payStaff.fullName}` : "Pay Salary"}
-        description="Records payout into Expenses & Sales Report automatically"
+        description="Deducts any open advance automatically & records into Payment Ledger"
       >
         <form onSubmit={handlePaySalary} className="space-y-3">
-          <Input label="Amount to Pay (₹)" type="number" step="0.01" min="1" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} required />
+          {payStaff && payStaff.pendingAdvance > 0 && (
+            <div className="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/30 p-3 text-xs space-y-1">
+              <div className="flex justify-between font-bold text-amber-900 dark:text-amber-200">
+                <span>Earned (before advance):</span>
+                <span>{formatCurrency(Math.max(0, payStaff.totalEarned - payStaff.alreadyPaid))}</span>
+              </div>
+              <div className="flex justify-between font-bold text-rose-700 dark:text-rose-300">
+                <span>Open Advance Taken:</span>
+                <span>−{formatCurrency(payStaff.pendingAdvance)}</span>
+              </div>
+              <div className="flex justify-between font-black text-slate-900 dark:text-white pt-1 border-t border-amber-200 dark:border-amber-800">
+                <span>Net Balance:</span>
+                <span>
+                  {payStaff.balanceToPay < 0
+                    ? `−${formatCurrency(Math.abs(payStaff.balanceToPay))}`
+                    : formatCurrency(payStaff.balanceToPay)}
+                </span>
+              </div>
+            </div>
+          )}
+
+          <Input label="Net Cash/UPI to Pay Now (₹)" type="number" step="0.01" min="1" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} required />
+
+          {payStaff && payStaff.pendingAdvance > 0 && (
+            <Input
+              label={`Advance to Deduct Now (Max ${formatCurrency(payStaff.pendingAdvance)})`}
+              type="number"
+              step="0.01"
+              min="0"
+              max={payStaff.pendingAdvance}
+              value={payDeductAdv}
+              onChange={(e) => {
+                const v = Math.min(payStaff.pendingAdvance, Math.max(0, Number(e.target.value) || 0));
+                setPayDeductAdv(String(v));
+                const gross = Math.max(0, payStaff.totalEarned - payStaff.alreadyPaid);
+                if (gross > 0) {
+                  setPayAmount(String(Math.max(0, Math.round((gross - v) * 100) / 100)));
+                }
+              }}
+            />
+          )}
+
           <div className="space-y-1">
             <label className="block text-[11px] font-black uppercase tracking-wider text-blue-900 dark:text-sky-200">
               Payment Method
@@ -635,14 +758,71 @@ export default function PieceRatePayrollPage() {
               <option value="BANK_TRANSFER">Bank Transfer</option>
             </select>
           </div>
-          <Input label="Notes (Optional)" value={payNotes} onChange={(e) => setPayNotes(e.target.value)} placeholder="e.g. Weekly payout" />
+          <Input label="Notes (Optional)" value={payNotes} onChange={(e) => setPayNotes(e.target.value)} placeholder="e.g. Monthly payout" />
           <Button type="submit" disabled={isSaving} className="w-full h-11 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-black gap-1.5 cursor-pointer">
             <Wallet className="h-4 w-4" /> Confirm Payout
           </Button>
         </form>
       </Dialog>
 
-      {/* Modal 5: Staff Payroll Khata / Ledger */}
+      {/* Modal 5: Give Staff Advance */}
+      <Dialog
+        isOpen={Boolean(advStaff)}
+        onClose={() => !isSaving && setAdvStaff(null)}
+        title={advStaff ? `Give Advance — ${advStaff.fullName}` : "Give Advance"}
+        description="Shows as negative balance (−₹) and auto-deducts from future salary"
+      >
+        <form onSubmit={handleGiveAdvance} className="space-y-3">
+          {advStaff && (
+            <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/30 p-2.5 text-xs flex justify-between font-bold text-amber-900 dark:text-amber-200">
+              <span>Current Open Advance:</span>
+              <span>{formatCurrency(advStaff.pendingAdvance)}</span>
+            </div>
+          )}
+          <Input
+            label="Advance Amount (₹)"
+            type="number"
+            step="0.01"
+            min="1"
+            placeholder="e.g. 500"
+            value={advAmount}
+            onChange={(e) => setAdvAmount(e.target.value)}
+            required
+          />
+          <Input
+            label="Advance Date"
+            type="date"
+            value={advDate}
+            onChange={(e) => setAdvDate(e.target.value)}
+            required
+          />
+          <div className="space-y-1">
+            <label className="block text-[11px] font-black uppercase tracking-wider text-blue-900 dark:text-sky-200">
+              Payment Method
+            </label>
+            <select
+              value={advMethod}
+              onChange={(e) => setAdvMethod(e.target.value as "CASH" | "UPI" | "BANK_TRANSFER")}
+              className="w-full h-11 rounded-xl border-2 border-sky-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-sm font-bold"
+            >
+              <option value="CASH">Cash</option>
+              <option value="UPI">UPI</option>
+              <option value="BANK_TRANSFER">Bank Transfer</option>
+            </select>
+          </div>
+          <Input
+            label="Reason / Notes (Optional)"
+            value={advNotes}
+            onChange={(e) => setAdvNotes(e.target.value)}
+            placeholder="e.g. Personal advance"
+          />
+          <Button type="submit" disabled={isSaving} className="w-full h-11 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-black gap-1.5 cursor-pointer">
+            <Banknote className="h-4 w-4" /> Record Advance
+          </Button>
+        </form>
+      </Dialog>
+
+      {/* Modal 6: Staff Payroll Khata / Ledger */}
       <StaffKhataModal
         staff={khataStaff}
         startDate={startDate}
@@ -664,9 +844,20 @@ export default function PieceRatePayrollPage() {
           setCustomPetty(staffRow.rawPettyDeliveryRate !== null ? String(staffRow.rawPettyDeliveryRate) : "");
           setCustomRef(staffRow.rawRefillingRate !== null ? String(staffRow.rawRefillingRate) : "");
         }}
+        onGiveAdvance={(staffRow) => {
+          setAdvStaff(staffRow);
+          setAdvAmount("");
+          setAdvDate(todayStr);
+          setAdvNotes("");
+        }}
         onPay={(staffRow) => {
           setPayStaff(staffRow);
           setPayAmount(staffRow.balanceToPay > 0 ? String(staffRow.balanceToPay) : "");
+          setPayDeductAdv(
+            staffRow.pendingAdvance > 0
+              ? String(Math.min(staffRow.pendingAdvance, Math.max(0, staffRow.totalEarned - staffRow.alreadyPaid)))
+              : "0"
+          );
           setPayNotes("");
         }}
       />

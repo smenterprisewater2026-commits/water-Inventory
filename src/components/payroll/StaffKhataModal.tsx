@@ -15,13 +15,14 @@ import {
   Receipt,
   ArrowUpRight,
   ArrowDownLeft,
+  Banknote,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { StaffPayrollRow } from "@/modules/worklogs/worklog.service";
 import { lockBodyScroll, unlockBodyScroll } from "@/lib/scroll-lock";
 import { formatCurrency } from "@/lib/utils";
 
-type KhataTab = "LEDGER" | "WORK" | "PAYMENTS";
+type KhataTab = "LEDGER" | "PAYMENTS" | "WORK";
 
 interface StaffKhataModalProps {
   staff: StaffPayrollRow | null;
@@ -30,6 +31,7 @@ interface StaffKhataModalProps {
   onClose: () => void;
   onLogWork: (staff: StaffPayrollRow, date?: string) => void;
   onEditRates: (staff: StaffPayrollRow) => void;
+  onGiveAdvance: (staff: StaffPayrollRow) => void;
   onPay: (staff: StaffPayrollRow) => void;
 }
 
@@ -53,6 +55,7 @@ export function StaffKhataModal({
   onClose,
   onLogWork,
   onEditRates,
+  onGiveAdvance,
   onPay,
 }: StaffKhataModalProps) {
   const [tab, setTab] = React.useState<KhataTab>("LEDGER");
@@ -84,6 +87,19 @@ export function StaffKhataModal({
           runningBalance: number;
         }
       | {
+          kind: "ADVANCE";
+          id: string;
+          date: string;
+          sortKey: string;
+          method: string;
+          amount: number;
+          amountDeducted: number;
+          remainingAmount: number;
+          isSettled: boolean;
+          notes: string | null;
+          runningBalance: number;
+        }
+      | {
           kind: "PAYMENT";
           id: string;
           date: string;
@@ -92,6 +108,7 @@ export function StaffKhataModal({
           method: string;
           period: string;
           amount: number;
+          advanceDeducted: number;
           notes: string | null;
           runningBalance: number;
         };
@@ -124,16 +141,33 @@ export function StaffKhataModal({
       });
     }
 
+    for (const adv of staff.advances || []) {
+      raw.push({
+        kind: "ADVANCE",
+        id: `a-${adv.id}`,
+        date: adv.advance_date,
+        sortKey: `${adv.advance_date}-2-${adv.created_at || ""}`,
+        method: adv.payment_method,
+        amount: adv.amount,
+        amountDeducted: adv.amount_deducted,
+        remainingAmount: adv.remaining_amount,
+        isSettled: adv.is_settled,
+        notes: adv.notes,
+        runningBalance: 0,
+      });
+    }
+
     for (const pay of staff.payments) {
       raw.push({
         kind: "PAYMENT",
         id: `p-${pay.id}`,
         date: pay.payment_date,
-        sortKey: `${pay.payment_date}-2-${pay.created_at || ""}`,
+        sortKey: `${pay.payment_date}-3-${pay.created_at || ""}`,
         voucher: pay.voucher_number,
         method: pay.payment_method,
         period: pay.period_month,
         amount: pay.amount,
+        advanceDeducted: pay.advance_deducted || 0,
         notes: pay.notes,
         runningBalance: 0,
       });
@@ -145,6 +179,9 @@ export function StaffKhataModal({
     for (const item of raw) {
       if (item.kind === "WORK") {
         bal = Math.round((bal + item.amount) * 100) / 100;
+      } else if (item.kind === "ADVANCE") {
+        // Deduct only remaining unsettled part here so settled advances aren't double-counted against payment
+        bal = Math.round((bal - item.remainingAmount) * 100) / 100;
       } else {
         bal = Math.round((bal - item.amount) * 100) / 100;
       }
@@ -158,11 +195,22 @@ export function StaffKhataModal({
   if (!staff) return null;
 
   const workEntries = timeline.filter((e) => e.kind === "WORK");
-  const paymentEntries = timeline.filter((e) => e.kind === "PAYMENT");
+  const paymentAndAdvanceEntries = timeline.filter(
+    (e) => e.kind === "PAYMENT" || e.kind === "ADVANCE"
+  );
   const visibleEntries =
-    tab === "WORK" ? workEntries : tab === "PAYMENTS" ? paymentEntries : timeline;
+    tab === "WORK"
+      ? workEntries
+      : tab === "PAYMENTS"
+      ? paymentAndAdvanceEntries
+      : timeline;
 
-  const periodText = startDate === endDate ? formatPrettyDate(startDate) : `${formatPrettyDate(startDate)} → ${formatPrettyDate(endDate)}`;
+  const periodText =
+    startDate === endDate
+      ? formatPrettyDate(startDate)
+      : `${formatPrettyDate(startDate)} → ${formatPrettyDate(endDate)}`;
+
+  const isNegativeBal = staff.balanceToPay < 0;
 
   return (
     <div
@@ -230,50 +278,67 @@ export function StaffKhataModal({
 
         {/* 2. Scrollable Body */}
         <div className="flex-1 overflow-y-auto p-3.5 sm:p-4 space-y-3">
-          {/* 3-Column Financial Summary Strip */}
-          <div className="grid grid-cols-3 gap-2">
+          {/* 4-Column Financial Summary Strip (Earned / Advance / Paid / Net Balance) */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <div className="rounded-2xl border border-sky-200 dark:border-sky-800/60 bg-white dark:bg-[#1a2335] p-2.5 text-center shadow-xs">
-              <span className="text-[9px] sm:text-[10px] font-black uppercase text-sky-700 dark:text-sky-300 block">
+              <span className="text-[9px] font-black uppercase text-sky-700 dark:text-sky-300 block">
                 Earned (আয়)
               </span>
-              <div className="text-sm sm:text-lg font-black text-sky-700 dark:text-sky-300 mt-0.5 tabular-nums truncate">
+              <div className="text-sm sm:text-base font-black text-sky-700 dark:text-sky-300 mt-0.5 tabular-nums truncate">
                 {formatCurrency(staff.totalEarned)}
               </div>
             </div>
 
+            <div className="rounded-2xl border border-amber-200 dark:border-amber-800/60 bg-white dark:bg-[#1a2335] p-2.5 text-center shadow-xs">
+              <span className="text-[9px] font-black uppercase text-amber-700 dark:text-amber-300 block">
+                Advance (অগ্রিম)
+              </span>
+              <div className="text-sm sm:text-base font-black text-amber-600 dark:text-amber-400 mt-0.5 tabular-nums truncate">
+                {staff.pendingAdvance > 0 ? `−${formatCurrency(staff.pendingAdvance)}` : formatCurrency(0)}
+              </div>
+            </div>
+
             <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800/60 bg-white dark:bg-[#1a2335] p-2.5 text-center shadow-xs">
-              <span className="text-[9px] sm:text-[10px] font-black uppercase text-emerald-700 dark:text-emerald-300 block">
+              <span className="text-[9px] font-black uppercase text-emerald-700 dark:text-emerald-300 block">
                 Paid (জমা)
               </span>
-              <div className="text-sm sm:text-lg font-black text-emerald-600 dark:text-emerald-400 mt-0.5 tabular-nums truncate">
+              <div className="text-sm sm:text-base font-black text-emerald-600 dark:text-emerald-400 mt-0.5 tabular-nums truncate">
                 {formatCurrency(staff.alreadyPaid)}
               </div>
             </div>
 
             <div
               className={`rounded-2xl border p-2.5 text-center shadow-xs ${
-                staff.balanceToPay > 0
+                isNegativeBal
+                  ? "border-amber-400 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-700"
+                  : staff.balanceToPay > 0
                   ? "border-rose-300 bg-rose-50 dark:bg-rose-950/30 dark:border-rose-700/60"
                   : "border-emerald-200 bg-white dark:bg-[#1a2335] dark:border-emerald-800/60"
               }`}
             >
               <span
-                className={`text-[9px] sm:text-[10px] font-black uppercase block ${
-                  staff.balanceToPay > 0
+                className={`text-[9px] font-black uppercase block ${
+                  isNegativeBal
+                    ? "text-amber-800 dark:text-amber-300"
+                    : staff.balanceToPay > 0
                     ? "text-rose-700 dark:text-rose-300"
                     : "text-emerald-700 dark:text-emerald-300"
                 }`}
               >
-                Due (বাকি)
+                {isNegativeBal ? "Adv. Due (−)" : "Net Pay (বাকি)"}
               </span>
               <div
-                className={`text-sm sm:text-lg font-black mt-0.5 tabular-nums truncate ${
-                  staff.balanceToPay > 0
+                className={`text-sm sm:text-base font-black mt-0.5 tabular-nums truncate ${
+                  isNegativeBal
+                    ? "text-amber-700 dark:text-amber-300"
+                    : staff.balanceToPay > 0
                     ? "text-rose-600 dark:text-rose-400"
                     : "text-emerald-600 dark:text-emerald-400"
                 }`}
               >
-                {formatCurrency(staff.balanceToPay)}
+                {isNegativeBal
+                  ? `−${formatCurrency(Math.abs(staff.balanceToPay))}`
+                  : formatCurrency(staff.balanceToPay)}
               </div>
             </div>
           </div>
@@ -281,7 +346,7 @@ export function StaffKhataModal({
           {/* Calculation Breakdown Summary Card */}
           <div className="rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#1a2335] p-3 shadow-xs space-y-2">
             <div className="text-[11px] font-black text-slate-700 dark:text-slate-200 uppercase tracking-wide">
-              How Earnings Were Calculated (আয়ের হিসাব)
+              How Pay Is Calculated (হিসাবের বিবরণ)
             </div>
             <div className="space-y-1.5 text-xs">
               <div className="flex items-center justify-between rounded-xl bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200/70 dark:border-sky-800/50 px-2.5 py-2">
@@ -290,7 +355,7 @@ export function StaffKhataModal({
                   Jar Delivery ({staff.jarDeliveryCount} × {formatCurrency(staff.jarDeliveryRate)})
                 </span>
                 <span className="font-black text-sky-700 dark:text-sky-300 tabular-nums">
-                  {formatCurrency(staff.jarDeliveryEarned)}
+                  +{formatCurrency(staff.jarDeliveryEarned)}
                 </span>
               </div>
 
@@ -300,7 +365,7 @@ export function StaffKhataModal({
                   Petty Delivery ({staff.pettyDeliveryCount} × {formatCurrency(staff.pettyDeliveryRate)})
                 </span>
                 <span className="font-black text-amber-700 dark:text-amber-300 tabular-nums">
-                  {formatCurrency(staff.pettyDeliveryEarned)}
+                  +{formatCurrency(staff.pettyDeliveryEarned)}
                 </span>
               </div>
 
@@ -310,18 +375,30 @@ export function StaffKhataModal({
                   Refilling ({staff.refillingCount} × {formatCurrency(staff.refillingRate)})
                 </span>
                 <span className="font-black text-emerald-700 dark:text-emerald-300 tabular-nums">
-                  {formatCurrency(staff.refillingEarned)}
+                  +{formatCurrency(staff.refillingEarned)}
                 </span>
               </div>
+
+              {staff.pendingAdvance > 0 && (
+                <div className="flex items-center justify-between rounded-xl bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200/70 dark:border-rose-800/50 px-2.5 py-2">
+                  <span className="inline-flex items-center gap-1.5 font-bold text-rose-900 dark:text-rose-200">
+                    <Banknote className="h-3.5 w-3.5 text-rose-600" />
+                    Less: Open Advance (অগ্রিম কাটা)
+                  </span>
+                  <span className="font-black text-rose-600 dark:text-rose-400 tabular-nums">
+                    −{formatCurrency(staff.pendingAdvance)}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Pill Tab Switcher */}
+          {/* 3 Pill Tabs: All Ledger | Payment Ledger | Work Days */}
           <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-slate-200/70 dark:bg-slate-800/80">
             {[
               { id: "LEDGER" as const, label: "All Ledger", count: timeline.length },
+              { id: "PAYMENTS" as const, label: "Payment Ledger", count: paymentAndAdvanceEntries.length },
               { id: "WORK" as const, label: "Work Days", count: workEntries.length },
-              { id: "PAYMENTS" as const, label: "Payments", count: paymentEntries.length },
             ].map((t) => {
               const active = tab === t.id;
               return (
@@ -329,7 +406,7 @@ export function StaffKhataModal({
                   key={t.id}
                   type="button"
                   onClick={() => setTab(t.id)}
-                  className={`py-2 px-2 rounded-xl text-[11px] font-black transition-all cursor-pointer flex items-center justify-center gap-1 ${
+                  className={`py-2 px-1.5 rounded-xl text-[11px] font-black transition-all cursor-pointer flex items-center justify-center gap-1 ${
                     active
                       ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs"
                       : "text-slate-600 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-700/60"
@@ -337,7 +414,7 @@ export function StaffKhataModal({
                 >
                   <span className="truncate">{t.label}</span>
                   <span
-                    className={`px-1.5 py-0.5 rounded-md text-[9px] font-black leading-none ${
+                    className={`px-1.5 py-0.5 rounded-md text-[9px] font-black leading-none shrink-0 ${
                       active
                         ? "bg-white/25 text-white"
                         : "bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200"
@@ -350,12 +427,12 @@ export function StaffKhataModal({
             })}
           </div>
 
-          {/* Date-Wise Ledger Entries */}
+          {/* Ledger Timeline */}
           {visibleEntries.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1a2335] p-8 text-center">
               <Receipt className="h-8 w-8 text-slate-400 mx-auto mb-2" />
               <p className="text-xs font-bold text-slate-600 dark:text-slate-300">
-                No entries recorded in this period.
+                No entries recorded in this view.
               </p>
             </div>
           ) : (
@@ -368,23 +445,21 @@ export function StaffKhataModal({
                       className="rounded-2xl border border-sky-200 dark:border-sky-800/60 border-l-4 border-l-sky-500 bg-white dark:bg-[#1a2335] p-3 shadow-xs space-y-2"
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300 text-[10px] font-black">
-                              <ArrowUpRight className="h-3 w-3" />
-                              Work Earned
-                            </span>
-                            <span className="text-xs font-black text-slate-900 dark:text-white">
-                              {formatPrettyDate(entry.date)}
-                            </span>
-                          </div>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300 text-[10px] font-black">
+                            <ArrowUpRight className="h-3 w-3" />
+                            Work Earned
+                          </span>
+                          <span className="text-xs font-black text-slate-900 dark:text-white">
+                            {formatPrettyDate(entry.date)}
+                          </span>
                         </div>
                         <div className="text-right shrink-0">
                           <div className="text-sm font-black text-sky-700 dark:text-sky-300 tabular-nums">
                             +{formatCurrency(entry.amount)}
                           </div>
                           <div className="text-[9px] font-bold text-slate-400 tabular-nums">
-                            Bal: {formatCurrency(entry.runningBalance)}
+                            Bal: {entry.runningBalance < 0 ? `−${formatCurrency(Math.abs(entry.runningBalance))}` : formatCurrency(entry.runningBalance)}
                           </div>
                         </div>
                       </div>
@@ -426,6 +501,50 @@ export function StaffKhataModal({
                   );
                 }
 
+                if (entry.kind === "ADVANCE") {
+                  return (
+                    <div
+                      key={entry.id}
+                      className="rounded-2xl border border-amber-300 dark:border-amber-700/70 border-l-4 border-l-amber-500 bg-white dark:bg-[#1a2335] p-3 shadow-xs flex items-start justify-between gap-2"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 text-[10px] font-black">
+                            <Banknote className="h-3 w-3" />
+                            Advance Taken
+                          </span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[9px] font-black ${
+                              entry.isSettled
+                                ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
+                                : "bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300"
+                            }`}
+                          >
+                            {entry.isSettled ? "Deducted" : "Open / Pending"}
+                          </span>
+                        </div>
+                        <div className="text-xs font-black text-slate-900 dark:text-white">
+                          {formatPrettyDate(entry.date)} • <span className="text-slate-500 dark:text-slate-400 font-bold">{entry.method}</span>
+                        </div>
+                        {entry.notes && (
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 italic truncate">
+                            &ldquo;{entry.notes}&rdquo;
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="text-right shrink-0">
+                        <div className="text-sm font-black text-amber-600 dark:text-amber-400 tabular-nums">
+                          −{formatCurrency(entry.amount)}
+                        </div>
+                        <div className="text-[9px] font-bold text-slate-400 tabular-nums">
+                          Bal: {entry.runningBalance < 0 ? `−${formatCurrency(Math.abs(entry.runningBalance))}` : formatCurrency(entry.runningBalance)}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }
+
                 return (
                   <div
                     key={entry.id}
@@ -446,6 +565,11 @@ export function StaffKhataModal({
                           {entry.voucher}
                         </span>
                         <span>{entry.method}</span>
+                        {entry.advanceDeducted > 0 && (
+                          <span className="text-amber-700 dark:text-amber-300">
+                            (Adv −{formatCurrency(entry.advanceDeducted)})
+                          </span>
+                        )}
                       </div>
                       {entry.notes && (
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 italic truncate">
@@ -459,7 +583,7 @@ export function StaffKhataModal({
                         −{formatCurrency(entry.amount)}
                       </div>
                       <div className="text-[9px] font-bold text-slate-400 tabular-nums">
-                        Bal: {formatCurrency(entry.runningBalance)}
+                        Bal: {entry.runningBalance < 0 ? `−${formatCurrency(Math.abs(entry.runningBalance))}` : formatCurrency(entry.runningBalance)}
                       </div>
                     </div>
                   </div>
@@ -470,31 +594,39 @@ export function StaffKhataModal({
         </div>
 
         {/* 3. Sticky Quick Action Footer */}
-        <div className="p-3 bg-white dark:bg-[#1a2335] border-t border-slate-200 dark:border-slate-700 grid grid-cols-3 gap-2 shrink-0">
+        <div className="p-3 bg-white dark:bg-[#1a2335] border-t border-slate-200 dark:border-slate-700 grid grid-cols-4 gap-1.5 shrink-0">
           <Button
             size="sm"
             onClick={() => onLogWork(staff)}
-            className="h-10 text-xs font-black rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 text-white gap-1 cursor-pointer"
+            className="h-10 px-2 text-xs font-black rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 text-white gap-1 cursor-pointer"
           >
-            <Plus className="h-3.5 w-3.5" />
-            Log Work
+            <Plus className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Work</span>
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => onGiveAdvance(staff)}
+            className="h-10 px-2 text-xs font-black rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white gap-1 cursor-pointer"
+          >
+            <Banknote className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Adv</span>
           </Button>
           <Button
             size="sm"
             variant="outline"
             onClick={() => onEditRates(staff)}
-            className="h-10 text-xs font-bold rounded-xl gap-1 cursor-pointer"
+            className="h-10 px-2 text-xs font-bold rounded-xl gap-1 cursor-pointer"
           >
-            <Pencil className="h-3.5 w-3.5" />
-            Rates
+            <Pencil className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Rates</span>
           </Button>
           <Button
             size="sm"
             onClick={() => onPay(staff)}
-            className="h-10 text-xs font-black rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white gap-1 cursor-pointer"
+            className="h-10 px-2 text-xs font-black rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white gap-1 cursor-pointer"
           >
-            <Wallet className="h-3.5 w-3.5" />
-            Pay
+            <Wallet className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Pay</span>
           </Button>
         </div>
       </div>

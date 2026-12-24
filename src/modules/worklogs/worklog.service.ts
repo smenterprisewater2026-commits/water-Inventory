@@ -28,7 +28,21 @@ export interface StaffPaymentRow {
   payment_date: string;
   period_month: string;
   amount: number;
+  advance_deducted: number;
   payment_method: string;
+  notes: string | null;
+  created_at: string;
+}
+
+export interface StaffAdvanceRow {
+  id: string;
+  staff_id: string;
+  advance_date: string;
+  amount: number;
+  amount_deducted: number;
+  remaining_amount: number;
+  payment_method: string;
+  is_settled: boolean;
   notes: string | null;
   created_at: string;
 }
@@ -54,9 +68,11 @@ export interface StaffPayrollRow {
   refillingEarned: number;
   totalEarned: number;
   alreadyPaid: number;
-  balanceToPay: number;
+  pendingAdvance: number;
+  balanceToPay: number; // Signed: Earned - Paid - PendingAdvance (negative means staff owes advance)
   logs: StaffWorkLogRow[];
   payments: StaffPaymentRow[];
+  advances: StaffAdvanceRow[];
 }
 
 export interface PayrollOverviewData {
@@ -68,6 +84,7 @@ export interface PayrollOverviewData {
   totalRefillings: number;
   totalEarned: number;
   totalPaid: number;
+  totalPendingAdvance: number;
   totalBalanceToPay: number;
   staffRows: StaffPayrollRow[];
 }
@@ -311,7 +328,7 @@ export async function getPayrollOverview(params: {
     const supabase = await createClient();
     const { startDate, endDate } = params;
 
-    const [settingsRes, staffRes, logsRes, paymentsRes] = await Promise.all([
+    const [settingsRes, staffRes, logsRes, paymentsRes, advancesRes] = await Promise.all([
       supabase
         .from("business_settings")
         .select("default_delivery_rate, default_petty_delivery_rate, default_refilling_rate")
@@ -330,11 +347,17 @@ export async function getPayrollOverview(params: {
       supabase
         .from("salary_payments")
         .select(
-          "id, voucher_number, staff_id, net_paid, amount_paid, payment_method, payment_date, period_month, notes, created_at"
+          "id, voucher_number, staff_id, net_paid, amount_paid, advance_deducted, payment_method, payment_date, period_month, notes, created_at"
         )
         .gte("payment_date", startDate)
         .lte("payment_date", endDate)
         .order("payment_date", { ascending: false }),
+      supabase
+        .from("salary_advances")
+        .select(
+          "id, staff_id, amount, amount_deducted, payment_method, advance_date, is_settled, is_deducted, notes, reason, created_at"
+        )
+        .order("advance_date", { ascending: false }),
     ]);
 
     const defaultRates: WorkRates = {
@@ -350,10 +373,24 @@ export async function getPayrollOverview(params: {
       staff_id: string;
       net_paid?: number;
       amount_paid?: number;
+      advance_deducted?: number;
       payment_method?: string;
       payment_date: string;
       period_month?: string;
       notes?: string | null;
+      created_at?: string;
+    }>;
+    const rawAdvances = (advancesRes.data || []) as Array<{
+      id: string;
+      staff_id: string;
+      amount: number;
+      amount_deducted?: number;
+      payment_method?: string;
+      advance_date: string;
+      is_settled?: boolean;
+      is_deducted?: boolean;
+      notes?: string | null;
+      reason?: string | null;
       created_at?: string;
     }>;
 
@@ -370,10 +407,38 @@ export async function getPayrollOverview(params: {
             payment_date: pay.payment_date,
             period_month: pay.period_month || pay.payment_date,
             amount: Number(pay.net_paid || pay.amount_paid || 0),
+            advance_deducted: Number(pay.advance_deducted || 0),
             payment_method: pay.payment_method || "CASH",
             notes: pay.notes || null,
             created_at: pay.created_at || pay.payment_date,
           }));
+
+        // Include ALL unsettled advances (even from prior dates) plus settled advances within period
+        const myAdvances: StaffAdvanceRow[] = rawAdvances
+          .filter((a) => {
+            if (a.staff_id !== p.id) return false;
+            const settled = Boolean(a.is_settled || a.is_deducted);
+            if (!settled) return true;
+            return a.advance_date >= startDate && a.advance_date <= endDate;
+          })
+          .map((a) => {
+            const amt = Number(a.amount || 0);
+            const ded = Number(a.amount_deducted || 0);
+            const settled = Boolean(a.is_settled || a.is_deducted || ded >= amt);
+            return {
+              id: a.id,
+              staff_id: a.staff_id,
+              advance_date: a.advance_date,
+              amount: amt,
+              amount_deducted: ded,
+              remaining_amount: settled ? 0 : Math.max(0, Math.round((amt - ded) * 100) / 100),
+              payment_method: a.payment_method || "CASH",
+              is_settled: settled,
+              notes: a.notes || a.reason || null,
+              created_at: a.created_at || a.advance_date,
+            };
+          });
+
         const jarDeliveryCount = myLogs.reduce((s, l) => s + Number(l.delivery_count || 0), 0);
         const pettyDeliveryCount = myLogs.reduce((s, l) => s + Number(l.petty_delivery_count || 0), 0);
         const refillingCount = myLogs.reduce((s, l) => s + Number(l.refilling_count || 0), 0);
@@ -396,8 +461,13 @@ export async function getPayrollOverview(params: {
           Math.round((jarDeliveryEarned + pettyDeliveryEarned + refillingEarned) * 100) / 100;
 
         const alreadyPaid = myPayments.reduce((s, pay) => s + pay.amount, 0);
+        const pendingAdvance = Math.round(
+          myAdvances.reduce((s, a) => s + a.remaining_amount, 0) * 100
+        ) / 100;
 
-        const balanceToPay = Math.max(0, Math.round((totalEarned - alreadyPaid) * 100) / 100);
+        // Signed balance: can go negative when staff took advance > earnings
+        const balanceToPay =
+          Math.round((totalEarned - alreadyPaid - pendingAdvance) * 100) / 100;
 
         return {
           staffId: p.id,
@@ -423,9 +493,11 @@ export async function getPayrollOverview(params: {
           refillingEarned,
           totalEarned,
           alreadyPaid,
+          pendingAdvance,
           balanceToPay,
           logs: myLogs,
           payments: myPayments,
+          advances: myAdvances,
         };
       });
 
@@ -440,7 +512,10 @@ export async function getPayrollOverview(params: {
         totalRefillings: staffRows.reduce((s, r) => s + r.refillingCount, 0),
         totalEarned: Math.round(staffRows.reduce((s, r) => s + r.totalEarned, 0) * 100) / 100,
         totalPaid: Math.round(staffRows.reduce((s, r) => s + r.alreadyPaid, 0) * 100) / 100,
-        totalBalanceToPay: Math.round(staffRows.reduce((s, r) => s + r.balanceToPay, 0) * 100) / 100,
+        totalPendingAdvance:
+          Math.round(staffRows.reduce((s, r) => s + r.pendingAdvance, 0) * 100) / 100,
+        totalBalanceToPay:
+          Math.round(staffRows.reduce((s, r) => s + r.balanceToPay, 0) * 100) / 100,
         staffRows,
       },
     };
@@ -452,14 +527,59 @@ export async function getPayrollOverview(params: {
   }
 }
 
+export async function giveStaffAdvance(input: {
+  staffId: string;
+  amount: number;
+  paymentMethod: "CASH" | "UPI" | "BANK_TRANSFER";
+  advanceDate: string;
+  notes?: string;
+}): Promise<ActionResponse<{ id: string }>> {
+  try {
+    const supabase = await createClient();
+    const userId = await getVerifiedUserId(supabase);
+    if (!userId) return { success: false, error: "Authentication required." };
+
+    const amount = Math.round((Number(input.amount) || 0) * 100) / 100;
+    if (amount <= 0) {
+      return { success: false, error: "Advance amount must be greater than zero." };
+    }
+
+    const { data, error } = await supabase
+      .from("salary_advances")
+      .insert({
+        staff_id: input.staffId,
+        amount,
+        payment_method: input.paymentMethod,
+        advance_date: input.advanceDate,
+        notes: input.notes?.trim() || "Salary advance",
+        reason: input.notes?.trim() || "Salary advance",
+        is_deducted: false,
+        is_settled: false,
+        amount_deducted: 0,
+        created_by: userId,
+      })
+      .select("id")
+      .single();
+
+    if (error) return { success: false, error: error.message };
+    return { success: true, data: { id: data.id } };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Failed to record advance.",
+    };
+  }
+}
+
 export async function payPieceRateSalary(input: {
   staffId: string;
   amount: number;
+  deductAdvanceAmount?: number;
   periodLabel: string;
   paymentMethod: "CASH" | "UPI" | "BANK_TRANSFER";
   paymentDate: string;
   notes?: string;
-}): Promise<ActionResponse<{ voucherNumber: string }>> {
+}): Promise<ActionResponse<{ voucherNumber: string; advanceDeducted: number }>> {
   try {
     const supabase = await createClient();
     const userId = await getVerifiedUserId(supabase);
@@ -470,26 +590,79 @@ export async function payPieceRateSalary(input: {
       return { success: false, error: "Payment amount must be greater than zero." };
     }
 
+    const advanceToDeduct = Math.max(
+      0,
+      Math.round((Number(input.deductAdvanceAmount) || 0) * 100) / 100
+    );
+    const grossSalary = Math.round((amount + advanceToDeduct) * 100) / 100;
+
     const voucher = `PAY-${input.paymentDate.replace(/-/g, "")}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
 
-    const { error } = await supabase.from("salary_payments").insert({
-      voucher_number: voucher,
-      staff_id: input.staffId,
-      period_month: input.periodLabel,
-      base_salary: amount,
-      advance_deducted: 0,
-      other_deductions: 0,
-      net_payable: amount,
-      amount_paid: amount,
-      net_paid: amount,
-      payment_method: input.paymentMethod,
-      payment_date: input.paymentDate,
-      notes: input.notes || `Piece-rate payout (${input.periodLabel})`,
-      created_by: userId,
-    });
+    const { data: insertedPay, error } = await supabase
+      .from("salary_payments")
+      .insert({
+        voucher_number: voucher,
+        staff_id: input.staffId,
+        period_month: input.periodLabel,
+        base_salary: grossSalary,
+        advance_deducted: advanceToDeduct,
+        other_deductions: 0,
+        net_payable: amount,
+        amount_paid: amount,
+        net_paid: amount,
+        payment_method: input.paymentMethod,
+        payment_date: input.paymentDate,
+        notes:
+          input.notes ||
+          (advanceToDeduct > 0
+            ? `Piece-rate payout (${input.periodLabel}) • Advance ₹${advanceToDeduct} deducted`
+            : `Piece-rate payout (${input.periodLabel})`),
+        created_by: userId,
+      })
+      .select("id")
+      .single();
 
     if (error) return { success: false, error: error.message };
-    return { success: true, data: { voucherNumber: voucher } };
+
+    // FIFO-settle open salary_advances if any advance was deducted
+    if (advanceToDeduct > 0 && insertedPay?.id) {
+      const { data: openAdvances } = await supabase
+        .from("salary_advances")
+        .select("id, amount, amount_deducted")
+        .eq("staff_id", input.staffId)
+        .eq("is_settled", false)
+        .order("advance_date", { ascending: true });
+
+      let remaining = advanceToDeduct;
+      for (const adv of openAdvances || []) {
+        if (remaining <= 0) break;
+        const advAmt = Number(adv.amount || 0);
+        const alreadyDed = Number(adv.amount_deducted || 0);
+        const openAmt = Math.max(0, Math.round((advAmt - alreadyDed) * 100) / 100);
+        if (openAmt <= 0) continue;
+
+        const apply = Math.min(remaining, openAmt);
+        const newDed = Math.round((alreadyDed + apply) * 100) / 100;
+        const fullySettled = newDed >= advAmt;
+
+        await supabase
+          .from("salary_advances")
+          .update({
+            amount_deducted: newDed,
+            is_deducted: fullySettled,
+            is_settled: fullySettled,
+            deducted_in_payment_id: insertedPay.id,
+          })
+          .eq("id", adv.id);
+
+        remaining = Math.round((remaining - apply) * 100) / 100;
+      }
+    }
+
+    return {
+      success: true,
+      data: { voucherNumber: voucher, advanceDeducted: advanceToDeduct },
+    };
   } catch (err: unknown) {
     return {
       success: false,
