@@ -1328,71 +1328,151 @@ export default function PurchasesPage() {
               </div>
             </div>
 
-            {/* Line Items Section */}
-            <div className="space-y-2 pt-2 border-t border-border">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h4 className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
-                    <Package className="h-4 w-4 text-primary" />
-                    Purchase Line Items ({createItemRows.length})
+            {/* Line Items Section (Mobile-First Color-Coded Cards) */}
+            <div className="space-y-3 pt-3 border-t border-sky-200/80 dark:border-slate-700">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <h4 className="text-xs sm:text-sm font-black text-slate-900 dark:text-white uppercase tracking-wide flex items-center gap-1.5">
+                    <span className="h-6 w-6 rounded-lg bg-gradient-to-br from-sky-500 to-blue-600 text-white flex items-center justify-center shrink-0">
+                      <Package className="h-3.5 w-3.5" />
+                    </span>
+                    <span>Products ({createItemRows.length})</span>
                   </h4>
-                  <p className="text-[11px] text-muted-foreground">
-                    Specify wholesale products, water refills, jars, or accessories to procure.
+                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+                    Tap any card below to change product, qty or rate.
                   </p>
                 </div>
 
                 <Button
                   type="button"
                   size="sm"
-                  variant="outline"
                   onClick={handleAddCreateRow}
-                  className="h-7 text-xs gap-1 border-dashed"
+                  className="h-9 px-3.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white font-black text-xs shadow-sm gap-1 shrink-0 whitespace-nowrap cursor-pointer active:scale-95 transition-all"
                 >
-                  <Plus className="h-3.5 w-3.5" />
+                  <Plus className="h-3.5 w-3.5 stroke-[3]" />
                   Add Product
                 </Button>
               </div>
 
-              {/* Items Table */}
-              <div className="border border-border rounded-lg overflow-hidden">
-                <table className="w-full text-xs text-left">
-                  <thead className="bg-muted/50 text-muted-foreground border-b border-border">
-                    <tr>
-                      <th className="py-2 px-3 font-semibold w-5/12">Product</th>
-                      <th className="py-2 px-3 font-semibold text-center w-2/12">Quantity</th>
-                      <th className="py-2 px-3 font-semibold text-right w-2/12">Unit Cost (₹)</th>
-                      <th className="py-2 px-3 font-semibold text-right w-2/12">Line Total</th>
-                      <th className="py-2 px-2 text-center w-1/12"></th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/60">
-                    {createItemRows.map((row, idx) => {
-                      const lineSubtotal = row.quantity_ordered * row.unit_cost;
-                      const lineTax = (lineSubtotal * row.gst_rate) / 100;
-                      const lineTotal = lineSubtotal + lineTax;
+              {/* Colorful Stacked Product Cards — Zero Truncation */}
+              <div className="space-y-2.5">
+                {createItemRows.map((row, idx) => {
+                  const lineSubtotal = row.quantity_ordered * row.unit_cost;
+                  const lineTax = (lineSubtotal * row.gst_rate) / 100;
+                  const lineTotal = lineSubtotal + lineTax;
+                  const selectedProd = products.find((p) => p.id === row.product_id);
 
-                      return (
-                        <tr key={idx} className="hover:bg-muted/10">
-                          <td className="p-2">
-                            <select
-                              value={row.product_id}
-                              onChange={(e) => handleCreateRowProductChange(idx, e.target.value)}
-                              className="w-full rounded-md border border-border bg-background p-1.5 text-xs text-foreground"
+                  const cardThemes = [
+                    {
+                      wrap: "border-sky-300 dark:border-sky-700/70 bg-gradient-to-br from-sky-50/90 via-white to-blue-50/60 dark:from-sky-950/35 dark:via-[#1a2335] dark:to-blue-950/25 border-l-sky-500",
+                      badge: "bg-sky-600 text-white",
+                      totalBox: "bg-sky-600 text-white",
+                      selectBorder: "border-sky-300 dark:border-sky-700 focus:ring-sky-500",
+                    },
+                    {
+                      wrap: "border-indigo-300 dark:border-indigo-700/70 bg-gradient-to-br from-indigo-50/90 via-white to-violet-50/60 dark:from-indigo-950/35 dark:via-[#1a2335] dark:to-violet-950/25 border-l-indigo-500",
+                      badge: "bg-indigo-600 text-white",
+                      totalBox: "bg-indigo-600 text-white",
+                      selectBorder: "border-indigo-300 dark:border-indigo-700 focus:ring-indigo-500",
+                    },
+                    {
+                      wrap: "border-emerald-300 dark:border-emerald-700/70 bg-gradient-to-br from-emerald-50/90 via-white to-teal-50/60 dark:from-emerald-950/35 dark:via-[#1a2335] dark:to-teal-950/25 border-l-emerald-500",
+                      badge: "bg-emerald-600 text-white",
+                      totalBox: "bg-emerald-600 text-white",
+                      selectBorder: "border-emerald-300 dark:border-emerald-700 focus:ring-emerald-500",
+                    },
+                    {
+                      wrap: "border-amber-300 dark:border-amber-700/70 bg-gradient-to-br from-amber-50/90 via-white to-orange-50/60 dark:from-amber-950/35 dark:via-[#1a2335] dark:to-orange-950/25 border-l-amber-500",
+                      badge: "bg-amber-600 text-white",
+                      totalBox: "bg-amber-600 text-white",
+                      selectBorder: "border-amber-300 dark:border-amber-700 focus:ring-amber-500",
+                    },
+                  ];
+                  const theme = cardThemes[idx % cardThemes.length];
+
+                  return (
+                    <div
+                      key={idx}
+                      className={`rounded-2xl border border-l-4 p-3 shadow-xs space-y-2.5 transition-all ${theme.wrap}`}
+                    >
+                      {/* Row 1: Full-width Product Picker + Remove */}
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span
+                              className={`inline-flex items-center justify-center h-5 min-w-[24px] px-1.5 rounded-md text-[10px] font-black shrink-0 ${theme.badge}`}
                             >
-                              {products.map((p) => {
-                                const isPickedElsewhere = createItemRows.some(
-                                  (r, rIdx) => rIdx !== idx && r.product_id === p.id
-                                );
-                                return (
-                                  <option key={p.id} value={p.id} disabled={isPickedElsewhere}>
-                                    {p.name} ({p.sku}) {p.is_reusable_jar ? "— [20L Jar Asset]" : ""}
-                                  </option>
-                                );
-                              })}
-                            </select>
-                          </td>
+                              #{idx + 1}
+                            </span>
+                            {selectedProd?.sku && (
+                              <span className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-mono font-bold text-slate-600 dark:text-slate-300 truncate">
+                                {selectedProd.sku}
+                              </span>
+                            )}
+                            {selectedProd?.is_reusable_jar && (
+                              <span className="px-2 py-0.5 rounded-md bg-cyan-100 dark:bg-cyan-900/40 text-cyan-800 dark:text-cyan-300 text-[10px] font-black shrink-0">
+                                20L Jar
+                              </span>
+                            )}
+                          </div>
 
-                          <td className="p-2 text-center">
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveCreateRow(idx)}
+                            disabled={createItemRows.length <= 1}
+                            className={`h-8 w-8 rounded-xl flex items-center justify-center border transition-colors shrink-0 ${
+                              createItemRows.length <= 1
+                                ? "border-slate-200 dark:border-slate-700 text-slate-300 dark:text-slate-600 cursor-not-allowed"
+                                : "border-rose-200 dark:border-rose-800/60 bg-white dark:bg-slate-800 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                            }`}
+                            title="Remove item"
+                            aria-label="Remove item"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+
+                        <select
+                          value={row.product_id}
+                          onChange={(e) => handleCreateRowProductChange(idx, e.target.value)}
+                          className={`w-full h-11 rounded-xl border-2 bg-white dark:bg-[#111827] px-3 text-sm font-black text-slate-900 dark:text-white shadow-xs focus:outline-none focus:ring-2 ${theme.selectBorder}`}
+                        >
+                          {products.map((p) => {
+                            const isPickedElsewhere = createItemRows.some(
+                              (r, rIdx) => rIdx !== idx && r.product_id === p.id
+                            );
+                            return (
+                              <option key={p.id} value={p.id} disabled={isPickedElsewhere}>
+                                {p.name} {p.is_reusable_jar ? "• [20L Jar]" : ""} ({p.sku})
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </div>
+
+                      {/* Row 2: Quantity Stepper + Unit Cost + Highlighted Line Total */}
+                      <div className="grid grid-cols-12 gap-2 items-end">
+                        {/* Quantity */}
+                        <div className="col-span-5 space-y-1">
+                          <label className="text-[10px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300 block">
+                            Quantity (সংখ্যা)
+                          </label>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setCreateItemRows((prev) =>
+                                  prev.map((r, i) =>
+                                    i === idx
+                                      ? { ...r, quantity_ordered: Math.max(1, r.quantity_ordered - 1) }
+                                      : r
+                                  )
+                                )
+                              }
+                              className="h-10 w-9 rounded-xl bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-black text-base flex items-center justify-center shrink-0 cursor-pointer active:scale-95"
+                            >
+                              −
+                            </button>
                             <Input
                               type="number"
                               min={1}
@@ -1404,12 +1484,36 @@ export default function PurchasesPage() {
                                   prev.map((r, i) => (i === idx ? { ...r, quantity_ordered: val } : r))
                                 );
                               }}
-                              className="h-8 text-xs text-center w-20 mx-auto"
+                              className="h-10 px-1 text-sm font-black text-center flex-1 min-w-0"
                               required
                             />
-                          </td>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setCreateItemRows((prev) =>
+                                  prev.map((r, i) =>
+                                    i === idx
+                                      ? { ...r, quantity_ordered: r.quantity_ordered + 1 }
+                                      : r
+                                  )
+                                )
+                              }
+                              className="h-10 w-9 rounded-xl bg-sky-500 text-white font-black text-base flex items-center justify-center shrink-0 cursor-pointer active:scale-95"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
 
-                          <td className="p-2 text-right">
+                        {/* Unit Cost */}
+                        <div className="col-span-4 space-y-1">
+                          <label className="text-[10px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300 block">
+                            Rate (₹)
+                          </label>
+                          <div className="relative">
+                            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-black text-slate-500">
+                              ₹
+                            </span>
                             <Input
                               type="number"
                               min={0}
@@ -1421,67 +1525,51 @@ export default function PurchasesPage() {
                                   prev.map((r, i) => (i === idx ? { ...r, unit_cost: val } : r))
                                 );
                               }}
-                              className="h-8 text-xs text-right w-24 ml-auto"
+                              className="h-10 pl-6 pr-2 text-sm font-black text-right"
                               required
                             />
-                            <span className="text-[10px] text-muted-foreground block mt-0.5">
-                              GST: {row.gst_rate}%
-                            </span>
-                          </td>
+                          </div>
+                        </div>
 
-                          <td className="p-2 text-right">
-                            <span className="font-bold text-foreground block">
-                              {formatCurrency(lineTotal)}
-                            </span>
-                            <span className="text-[10px] text-muted-foreground block">
-                              Net: {formatCurrency(lineSubtotal)}
-                            </span>
-                          </td>
-
-                          <td className="p-2 text-center">
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveCreateRow(idx)}
-                              disabled={createItemRows.length <= 1}
-                              className={`p-1 rounded-md transition-colors ${
-                                createItemRows.length <= 1
-                                  ? "text-muted-foreground/30 cursor-not-allowed"
-                                  : "text-muted-foreground hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20"
-                              }`}
-                              title="Remove item"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                        {/* Line Total Pill */}
+                        <div className="col-span-3 space-y-1">
+                          <label className="text-[10px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300 block text-right">
+                            Total
+                          </label>
+                          <div
+                            className={`h-10 rounded-xl px-1.5 flex items-center justify-center font-black text-xs sm:text-sm tabular-nums shadow-xs ${theme.totalBox}`}
+                          >
+                            <span className="truncate">{formatCurrency(lineTotal)}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
-            {/* Financial Totals Card */}
-            <div className="rounded-lg bg-muted/40 border border-border p-3 space-y-1.5">
-              <div className="flex justify-between text-xs text-muted-foreground">
+            {/* Financial Totals Card (Orders-Matched Sky -> Blue -> Indigo) */}
+            <div className="rounded-2xl bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 text-white p-3.5 shadow-md space-y-1.5">
+              <div className="flex items-center justify-between text-xs text-sky-100 font-semibold">
                 <span>Total Units Ordered:</span>
-                <span className="font-bold text-foreground">{createSummary.totalUnits} units</span>
+                <span className="font-black text-white">{createSummary.totalUnits} units</span>
               </div>
-              <div className="flex justify-between text-xs text-muted-foreground">
-                <span>Subtotal (Net):</span>
-                <span className="font-medium text-foreground">
-                  {formatCurrency(createSummary.subtotal)}
+              {createSummary.taxTotal > 0 && (
+                <div className="flex items-center justify-between text-xs text-sky-100 font-semibold">
+                  <span>GST / Tax:</span>
+                  <span className="font-black text-white">
+                    {formatCurrency(createSummary.taxTotal)}
+                  </span>
+                </div>
+              )}
+              <div className="flex items-center justify-between pt-1.5 border-t border-white/25">
+                <span className="text-xs sm:text-sm font-black uppercase tracking-wide">
+                  Grand Total (Payable)
                 </span>
-              </div>
-              <div className="flex justify-between text-xs text-muted-foreground">
-                <span>GST / Input Tax Credit:</span>
-                <span className="font-medium text-foreground">
-                  {formatCurrency(createSummary.taxTotal)}
+                <span className="text-lg sm:text-xl font-black tabular-nums">
+                  {formatCurrency(createSummary.totalAmount)}
                 </span>
-              </div>
-              <div className="flex justify-between text-sm font-extrabold text-foreground pt-1.5 border-t border-border/80">
-                <span>Grand Total (Payable Liability):</span>
-                <span className="text-primary">{formatCurrency(createSummary.totalAmount)}</span>
               </div>
             </div>
 
