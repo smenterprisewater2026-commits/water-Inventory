@@ -1364,28 +1364,36 @@ export default function PurchasesPage() {
 
                   const cardThemes = [
                     {
-                      wrap: "border-sky-300 dark:border-sky-700/70 bg-gradient-to-br from-sky-50/90 via-white to-blue-50/60 dark:from-sky-950/35 dark:via-[#1a2335] dark:to-blue-950/25 border-l-sky-500",
-                      badge: "bg-sky-600 text-white",
-                      totalBox: "bg-sky-600 text-white",
-                      selectBorder: "border-sky-300 dark:border-sky-700 focus:ring-sky-500",
+                      wrap: "border-2 border-sky-400 dark:border-sky-600 bg-sky-100/80 dark:bg-sky-950/45",
+                      header: "bg-gradient-to-r from-sky-500 to-blue-600 text-white",
+                      plusBtn: "bg-sky-600 hover:bg-sky-700 text-white",
+                      label: "text-sky-900 dark:text-sky-200",
+                      totalBox: "bg-gradient-to-r from-sky-600 to-blue-700 text-white",
+                      selectBorder: "border-sky-400 dark:border-sky-600 focus:ring-sky-500",
                     },
                     {
-                      wrap: "border-indigo-300 dark:border-indigo-700/70 bg-gradient-to-br from-indigo-50/90 via-white to-violet-50/60 dark:from-indigo-950/35 dark:via-[#1a2335] dark:to-violet-950/25 border-l-indigo-500",
-                      badge: "bg-indigo-600 text-white",
-                      totalBox: "bg-indigo-600 text-white",
-                      selectBorder: "border-indigo-300 dark:border-indigo-700 focus:ring-indigo-500",
+                      wrap: "border-2 border-indigo-400 dark:border-indigo-600 bg-indigo-100/80 dark:bg-indigo-950/45",
+                      header: "bg-gradient-to-r from-indigo-500 to-purple-600 text-white",
+                      plusBtn: "bg-indigo-600 hover:bg-indigo-700 text-white",
+                      label: "text-indigo-900 dark:text-indigo-200",
+                      totalBox: "bg-gradient-to-r from-indigo-600 to-purple-700 text-white",
+                      selectBorder: "border-indigo-400 dark:border-indigo-600 focus:ring-indigo-500",
                     },
                     {
-                      wrap: "border-emerald-300 dark:border-emerald-700/70 bg-gradient-to-br from-emerald-50/90 via-white to-teal-50/60 dark:from-emerald-950/35 dark:via-[#1a2335] dark:to-teal-950/25 border-l-emerald-500",
-                      badge: "bg-emerald-600 text-white",
-                      totalBox: "bg-emerald-600 text-white",
-                      selectBorder: "border-emerald-300 dark:border-emerald-700 focus:ring-emerald-500",
+                      wrap: "border-2 border-emerald-400 dark:border-emerald-600 bg-emerald-100/80 dark:bg-emerald-950/45",
+                      header: "bg-gradient-to-r from-emerald-500 to-teal-600 text-white",
+                      plusBtn: "bg-emerald-600 hover:bg-emerald-700 text-white",
+                      label: "text-emerald-900 dark:text-emerald-200",
+                      totalBox: "bg-gradient-to-r from-emerald-600 to-teal-700 text-white",
+                      selectBorder: "border-emerald-400 dark:border-emerald-600 focus:ring-emerald-500",
                     },
                     {
-                      wrap: "border-amber-300 dark:border-amber-700/70 bg-gradient-to-br from-amber-50/90 via-white to-orange-50/60 dark:from-amber-950/35 dark:via-[#1a2335] dark:to-orange-950/25 border-l-amber-500",
-                      badge: "bg-amber-600 text-white",
-                      totalBox: "bg-amber-600 text-white",
-                      selectBorder: "border-amber-300 dark:border-amber-700 focus:ring-amber-500",
+                      wrap: "border-2 border-amber-400 dark:border-amber-600 bg-amber-100/80 dark:bg-amber-950/45",
+                      header: "bg-gradient-to-r from-amber-500 to-orange-500 text-white",
+                      plusBtn: "bg-amber-600 hover:bg-amber-700 text-white",
+                      label: "text-amber-900 dark:text-amber-200",
+                      totalBox: "bg-gradient-to-r from-amber-600 to-orange-600 text-white",
+                      selectBorder: "border-amber-400 dark:border-amber-600 focus:ring-amber-500",
                     },
                   ];
                   const theme = cardThemes[idx % cardThemes.length];
@@ -1393,45 +1401,44 @@ export default function PurchasesPage() {
                   return (
                     <div
                       key={idx}
-                      className={`rounded-2xl border border-l-4 p-3 shadow-xs space-y-2.5 transition-all ${theme.wrap}`}
+                      className={`rounded-2xl overflow-hidden shadow-md transition-all ${theme.wrap}`}
                     >
-                      {/* Row 1: Full-width Product Picker + Remove */}
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <span
-                              className={`inline-flex items-center justify-center h-5 min-w-[24px] px-1.5 rounded-md text-[10px] font-black shrink-0 ${theme.badge}`}
-                            >
-                              #{idx + 1}
+                      {/* Vibrant Color-Coded Card Header Bar */}
+                      <div className={`px-3 py-2 flex items-center justify-between gap-2 ${theme.header}`}>
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="inline-flex items-center justify-center h-5 min-w-[26px] px-1.5 rounded-md bg-white/25 text-white text-[10px] font-black shrink-0">
+                            #{idx + 1}
+                          </span>
+                          {selectedProd?.sku && (
+                            <span className="px-2 py-0.5 rounded-md bg-white/20 text-white text-[10px] font-mono font-bold truncate">
+                              {selectedProd.sku}
                             </span>
-                            {selectedProd?.sku && (
-                              <span className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-mono font-bold text-slate-600 dark:text-slate-300 truncate">
-                                {selectedProd.sku}
-                              </span>
-                            )}
-                            {selectedProd?.is_reusable_jar && (
-                              <span className="px-2 py-0.5 rounded-md bg-cyan-100 dark:bg-cyan-900/40 text-cyan-800 dark:text-cyan-300 text-[10px] font-black shrink-0">
-                                20L Jar
-                              </span>
-                            )}
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveCreateRow(idx)}
-                            disabled={createItemRows.length <= 1}
-                            className={`h-8 w-8 rounded-xl flex items-center justify-center border transition-colors shrink-0 ${
-                              createItemRows.length <= 1
-                                ? "border-slate-200 dark:border-slate-700 text-slate-300 dark:text-slate-600 cursor-not-allowed"
-                                : "border-rose-200 dark:border-rose-800/60 bg-white dark:bg-slate-800 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
-                            }`}
-                            title="Remove item"
-                            aria-label="Remove item"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                          )}
+                          {selectedProd?.is_reusable_jar && (
+                            <span className="px-2 py-0.5 rounded-md bg-white text-sky-700 text-[10px] font-black shrink-0">
+                              20L Jar
+                            </span>
+                          )}
                         </div>
 
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveCreateRow(idx)}
+                          disabled={createItemRows.length <= 1}
+                          className={`h-7 w-7 rounded-lg flex items-center justify-center transition-colors shrink-0 ${
+                            createItemRows.length <= 1
+                              ? "bg-white/10 text-white/40 cursor-not-allowed"
+                              : "bg-white/20 hover:bg-rose-500 text-white cursor-pointer"
+                          }`}
+                          title="Remove item"
+                          aria-label="Remove item"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      {/* Card Body */}
+                      <div className="p-3 space-y-2.5">
                         <select
                           value={row.product_id}
                           onChange={(e) => handleCreateRowProductChange(idx, e.target.value)}
@@ -1448,98 +1455,98 @@ export default function PurchasesPage() {
                             );
                           })}
                         </select>
-                      </div>
 
-                      {/* Row 2: Quantity Stepper + Unit Cost + Highlighted Line Total */}
-                      <div className="grid grid-cols-12 gap-2 items-end">
-                        {/* Quantity */}
-                        <div className="col-span-5 space-y-1">
-                          <label className="text-[10px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300 block">
-                            Quantity (সংখ্যা)
-                          </label>
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setCreateItemRows((prev) =>
-                                  prev.map((r, i) =>
-                                    i === idx
-                                      ? { ...r, quantity_ordered: Math.max(1, r.quantity_ordered - 1) }
-                                      : r
+                        {/* Row 2: Quantity Stepper + Unit Cost + Highlighted Line Total */}
+                        <div className="grid grid-cols-12 gap-2 items-end">
+                          {/* Quantity */}
+                          <div className="col-span-5 space-y-1">
+                            <label className={`text-[10px] font-black uppercase tracking-wider block ${theme.label}`}>
+                              Quantity (সংখ্যা)
+                            </label>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setCreateItemRows((prev) =>
+                                    prev.map((r, i) =>
+                                      i === idx
+                                        ? { ...r, quantity_ordered: Math.max(1, r.quantity_ordered - 1) }
+                                        : r
+                                    )
                                   )
-                                )
-                              }
-                              className="h-10 w-9 rounded-xl bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-black text-base flex items-center justify-center shrink-0 cursor-pointer active:scale-95"
-                            >
-                              −
-                            </button>
-                            <Input
-                              type="number"
-                              min={1}
-                              step={1}
-                              value={row.quantity_ordered}
-                              onChange={(e) => {
-                                const val = Math.max(1, parseInt(e.target.value, 10) || 1);
-                                setCreateItemRows((prev) =>
-                                  prev.map((r, i) => (i === idx ? { ...r, quantity_ordered: val } : r))
-                                );
-                              }}
-                              className="h-10 px-1 text-sm font-black text-center flex-1 min-w-0"
-                              required
-                            />
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setCreateItemRows((prev) =>
-                                  prev.map((r, i) =>
-                                    i === idx
-                                      ? { ...r, quantity_ordered: r.quantity_ordered + 1 }
-                                      : r
+                                }
+                                className="h-10 w-9 rounded-xl bg-white dark:bg-slate-800 border-2 border-slate-300 dark:border-slate-600 text-slate-900 dark:text-white font-black text-base flex items-center justify-center shrink-0 cursor-pointer active:scale-95"
+                              >
+                                −
+                              </button>
+                              <Input
+                                type="number"
+                                min={1}
+                                step={1}
+                                value={row.quantity_ordered}
+                                onChange={(e) => {
+                                  const val = Math.max(1, parseInt(e.target.value, 10) || 1);
+                                  setCreateItemRows((prev) =>
+                                    prev.map((r, i) => (i === idx ? { ...r, quantity_ordered: val } : r))
+                                  );
+                                }}
+                                className="h-10 px-1 text-sm font-black text-center flex-1 min-w-0 bg-white dark:bg-[#111827]"
+                                required
+                              />
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setCreateItemRows((prev) =>
+                                    prev.map((r, i) =>
+                                      i === idx
+                                        ? { ...r, quantity_ordered: r.quantity_ordered + 1 }
+                                        : r
+                                    )
                                   )
-                                )
-                              }
-                              className="h-10 w-9 rounded-xl bg-sky-500 text-white font-black text-base flex items-center justify-center shrink-0 cursor-pointer active:scale-95"
+                                }
+                                className={`h-10 w-9 rounded-xl font-black text-base flex items-center justify-center shrink-0 cursor-pointer active:scale-95 ${theme.plusBtn}`}
+                              >
+                                +
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Unit Cost */}
+                          <div className="col-span-4 space-y-1">
+                            <label className={`text-[10px] font-black uppercase tracking-wider block ${theme.label}`}>
+                              Rate (₹)
+                            </label>
+                            <div className="relative">
+                              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-black text-slate-500">
+                                ₹
+                              </span>
+                              <Input
+                                type="number"
+                                min={0}
+                                step="0.01"
+                                value={row.unit_cost}
+                                onChange={(e) => {
+                                  const val = Math.max(0, parseFloat(e.target.value) || 0);
+                                  setCreateItemRows((prev) =>
+                                    prev.map((r, i) => (i === idx ? { ...r, unit_cost: val } : r))
+                                  );
+                                }}
+                                className="h-10 pl-6 pr-2 text-sm font-black text-right bg-white dark:bg-[#111827]"
+                                required
+                              />
+                            </div>
+                          </div>
+
+                          {/* Line Total Pill */}
+                          <div className="col-span-3 space-y-1">
+                            <label className={`text-[10px] font-black uppercase tracking-wider block text-right ${theme.label}`}>
+                              Total
+                            </label>
+                            <div
+                              className={`h-10 rounded-xl px-1.5 flex items-center justify-center font-black text-xs sm:text-sm tabular-nums shadow-sm ${theme.totalBox}`}
                             >
-                              +
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Unit Cost */}
-                        <div className="col-span-4 space-y-1">
-                          <label className="text-[10px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300 block">
-                            Rate (₹)
-                          </label>
-                          <div className="relative">
-                            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-black text-slate-500">
-                              ₹
-                            </span>
-                            <Input
-                              type="number"
-                              min={0}
-                              step="0.01"
-                              value={row.unit_cost}
-                              onChange={(e) => {
-                                const val = Math.max(0, parseFloat(e.target.value) || 0);
-                                setCreateItemRows((prev) =>
-                                  prev.map((r, i) => (i === idx ? { ...r, unit_cost: val } : r))
-                                );
-                              }}
-                              className="h-10 pl-6 pr-2 text-sm font-black text-right"
-                              required
-                            />
-                          </div>
-                        </div>
-
-                        {/* Line Total Pill */}
-                        <div className="col-span-3 space-y-1">
-                          <label className="text-[10px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300 block text-right">
-                            Total
-                          </label>
-                          <div
-                            className={`h-10 rounded-xl px-1.5 flex items-center justify-center font-black text-xs sm:text-sm tabular-nums shadow-xs ${theme.totalBox}`}
-                          >
-                            <span className="truncate">{formatCurrency(lineTotal)}</span>
+                              <span className="truncate">{formatCurrency(lineTotal)}</span>
+                            </div>
                           </div>
                         </div>
                       </div>
