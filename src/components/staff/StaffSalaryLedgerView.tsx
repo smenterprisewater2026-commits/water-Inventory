@@ -14,6 +14,7 @@ import {
   BookOpen,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { LoadingState } from "@/components/ui/LoadingState";
 import {
   getMyPayrollLedger,
   StaffPayrollRow,
@@ -212,6 +213,15 @@ export function StaffSalaryLedgerView() {
     tab === "WORK" ? workEntries : tab === "PAYMENTS" ? paymentEntries : timeline;
 
   const isNegative = (ledger?.balanceToPay ?? 0) < 0;
+
+  if (loading && !ledger) {
+    return (
+      <LoadingState
+        fullPage
+        message="Loading your Salary Khata (বেতন খাতা লোড হচ্ছে)..."
+      />
+    );
+  }
 
   return (
     <div className="space-y-3">
