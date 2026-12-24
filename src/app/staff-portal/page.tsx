@@ -40,6 +40,7 @@ import { StaffDailyWorkLogCard } from "@/components/worklogs/StaffDailyWorkLogCa
 import { OrderRecord } from "@/modules/orders/order.schema";
 import { StaffRecord } from "@/modules/staff/staff.schema";
 import { formatCurrency } from "@/lib/utils";
+import { formatISTTime, getISTDateString } from "@/lib/ist";
 import { signOutAndReplaceLogin } from "@/lib/auth/logout";
 
 export default function StaffPortalPage() {
@@ -48,7 +49,7 @@ export default function StaffPortalPage() {
 
   const [staffProfile, setStaffProfile] = React.useState<StaffRecord | null>(null);
   const [selectedDate, setSelectedDate] = React.useState<string>(() =>
-    new Date().toISOString().split("T")[0]
+    getISTDateString()
   );
   const [orders, setOrders] = React.useState<OrderRecord[]>([]);
   const [customersList, setCustomersList] = React.useState<StaffCustomerCardItem[]>([]);
@@ -742,11 +743,7 @@ export default function StaffPortalPage() {
                                 {(order.delivered_at || order.updated_at) && (
                                   <span className="ml-1 font-mono">
                                     •{" "}
-                                    {new Date(order.delivered_at || order.updated_at).toLocaleTimeString("en-IN", {
-                                      hour: "2-digit",
-                                      minute: "2-digit",
-                                      hour12: true,
-                                    })}
+                                    {formatISTTime(order.delivered_at || order.updated_at)}
                                   </span>
                                 )}
                               </Badge>

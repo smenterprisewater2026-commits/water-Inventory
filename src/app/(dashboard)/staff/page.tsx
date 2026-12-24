@@ -46,6 +46,7 @@ import { getOrders, executeDeliveryStop, assignOrderStaff } from "@/modules/orde
 import { returnStaffJarsToStock } from "@/modules/jars/jar.service";
 import { OrderRecord } from "@/modules/orders/order.schema";
 import { formatCurrency } from "@/lib/utils";
+import { formatISTTime, getISTDateString } from "@/lib/ist";
 
 const STAFF_STORAGE_KEY = "aquatrack_staff_cache_v2";
 const STAFF_CACHE_TTL_MS = 60 * 1000; // 60 seconds TTL for zero-latency instant transitions
@@ -744,9 +745,9 @@ export default function StaffManagementPage() {
             <Calendar className="h-4 w-4 text-sky-600 shrink-0 ml-1" />
             <button
               type="button"
-              onClick={() => setSelectedDate(new Date().toISOString().split("T")[0])}
+              onClick={() => setSelectedDate(getISTDateString())}
               className={`shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-black transition-all cursor-pointer active:scale-95 ${
-                selectedDate === new Date().toISOString().split("T")[0]
+                selectedDate === getISTDateString()
                   ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs"
                   : "bg-muted text-foreground"
               }`}
@@ -1169,11 +1170,7 @@ export default function StaffManagementPage() {
                                         ডেলিভারি দেওয়া হয়েছে
                                         {(order.delivered_at || order.updated_at) && (
                                           <span className="ml-1 px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-mono">
-                                            {new Date(order.delivered_at || order.updated_at).toLocaleTimeString("en-IN", {
-                                              hour: "2-digit",
-                                              minute: "2-digit",
-                                              hour12: true,
-                                            })}
+                                            {formatISTTime(order.delivered_at || order.updated_at)}
                                           </span>
                                         )}
                                       </span>

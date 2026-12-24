@@ -35,11 +35,12 @@ import {
   payPieceRateSalary,
 } from "@/modules/worklogs/worklog.service";
 import { formatCurrency } from "@/lib/utils";
+import { getISTDateString } from "@/lib/ist";
 
 type DatePreset = "TODAY" | "YESTERDAY" | "7D" | "MONTH" | "CUSTOM";
 
 function toIso(d: Date): string {
-  return d.toISOString().split("T")[0];
+  return getISTDateString(d);
 }
 
 function getRange(preset: DatePreset) {

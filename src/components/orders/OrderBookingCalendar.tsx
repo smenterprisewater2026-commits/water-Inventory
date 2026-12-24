@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/Button";
 import { OrderRecord } from "@/modules/orders/order.schema";
 import { formatCurrency } from "@/lib/utils";
 import { parseWalkInOrder } from "@/lib/walkin";
+import { formatISTTime } from "@/lib/ist";
 
 interface OrderBookingCalendarProps {
   orders: OrderRecord[];
@@ -482,11 +483,7 @@ export function OrderBookingCalendar({
                         {isDelivered && (order.delivered_at || order.updated_at) && (
                           <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold bg-emerald-600 text-white">
                             <Clock className="h-2.5 w-2.5" />
-                            {new Date(order.delivered_at || order.updated_at).toLocaleTimeString("en-IN", {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                              hour12: true,
-                            })}
+                            {formatISTTime(order.delivered_at || order.updated_at)}
                           </span>
                         )}
                       </div>

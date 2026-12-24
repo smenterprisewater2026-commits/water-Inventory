@@ -20,11 +20,12 @@ import {
   StaffPayrollRow,
 } from "@/modules/worklogs/worklog.service";
 import { formatCurrency } from "@/lib/utils";
+import { getISTDateString } from "@/lib/ist";
 
 type LedgerTab = "LEDGER" | "PAYMENTS" | "WORK";
 
 function toIso(d: Date): string {
-  return d.toISOString().split("T")[0];
+  return getISTDateString(d);
 }
 
 function formatPrettyDate(isoDate: string): string {

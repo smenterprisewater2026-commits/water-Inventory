@@ -19,6 +19,7 @@ import {
 } from "@/modules/staff/staff-portal.service";
 import { lockBodyScroll, unlockBodyScroll } from "@/lib/scroll-lock";
 import { formatCurrency } from "@/lib/utils";
+import { formatISTTime } from "@/lib/ist";
 
 interface StaffCustomerKhataModalProps {
   customerId: string | null;
@@ -236,11 +237,7 @@ export function StaffCustomerKhataModal({
                                 {isDone && ord.delivered_at && (
                                   <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold bg-emerald-600 text-white">
                                     <Clock className="h-2.5 w-2.5" />
-                                    {new Date(ord.delivered_at).toLocaleTimeString("en-IN", {
-                                      hour: "2-digit",
-                                      minute: "2-digit",
-                                      hour12: true,
-                                    })}
+                                    {formatISTTime(ord.delivered_at)}
                                   </span>
                                 )}
                               </div>

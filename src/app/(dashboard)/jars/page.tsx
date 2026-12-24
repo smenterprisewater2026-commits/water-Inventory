@@ -31,6 +31,7 @@ import { useToast } from "@/components/ui/Toast";
 import { useSubmitLoadingSync } from "@/components/providers/SubmitOverlayProvider";
 import { lockBodyScroll, unlockBodyScroll } from "@/lib/scroll-lock";
 import { getDirectInventoryJarSummary, adjustCustomerJars } from "@/modules/jars/jar.service";
+import { formatISTDateTime } from "@/lib/ist";
 import { adjustStock } from "@/modules/inventory/inventory.service";
 import { returnCustomerJars } from "@/modules/customers/customer.service";
 import { DirectInventoryJarSummary } from "@/modules/jars/jar.schema";
@@ -1050,12 +1051,7 @@ export default function JarTrackingInventoryPage() {
                         <div className="flex items-center gap-2.5 flex-wrap text-[11px] text-slate-500 dark:text-slate-400 font-medium">
                           <span className="inline-flex items-center gap-1">
                             <Clock className="h-3 w-3" />
-                            {new Date(item.timestamp).toLocaleString("en-IN", {
-                              day: "numeric",
-                              month: "short",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
+                            {formatISTDateTime(item.timestamp)}
                           </span>
 
                           {item.staffName && (
