@@ -16,6 +16,9 @@ import {
   Clock,
   CreditCard,
   Boxes,
+  Users,
+  BookOpen,
+  Search,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -25,6 +28,12 @@ import { Dialog } from "@/components/ui/Dialog";
 import { useToast } from "@/components/ui/Toast";
 import { getStaffAssignedDeliveries, executeDeliveryStop } from "@/modules/orders/order.service";
 import { getCurrentUserProfile } from "@/modules/staff/staff.service";
+import {
+  getStaffCustomerSummaries,
+  collectCustomerDueAsStaff,
+  StaffCustomerCardItem,
+} from "@/modules/staff/staff-portal.service";
+import { StaffCustomerKhataModal } from "@/components/staff/StaffCustomerKhataModal";
 import { returnStaffJarsToStock } from "@/modules/jars/jar.service";
 import { StaffDailyWorkLogCard } from "@/components/worklogs/StaffDailyWorkLogCard";
 import { OrderRecord } from "@/modules/orders/order.schema";
@@ -41,8 +50,16 @@ export default function StaffPortalPage() {
     new Date().toISOString().split("T")[0]
   );
   const [orders, setOrders] = React.useState<OrderRecord[]>([]);
+  const [customersList, setCustomersList] = React.useState<StaffCustomerCardItem[]>([]);
+  const [customerSearch, setCustomerSearch] = React.useState("");
+  const [khataCustomerId, setKhataCustomerId] = React.useState<string | null>(null);
+  const [dueModalCustomer, setDueModalCustomer] = React.useState<StaffCustomerCardItem | null>(null);
+  const [dueAmount, setDueAmount] = React.useState<string>("");
+  const [dueMethod, setDueMethod] = React.useState<"CASH" | "UPI">("CASH");
+  const [dueNotes, setDueNotes] = React.useState("");
+  const [isCollectingDue, setIsCollectingDue] = React.useState(false);
   const [isLoading, setIsLoading] = React.useState<boolean>(true);
-  const [activeSection, setActiveSection] = React.useState<"deliveries" | "salary">("deliveries");
+  const [activeSection, setActiveSection] = React.useState<"deliveries" | "customers" | "salary">("deliveries");
 
   // Delivery Modal State
   const [orderToDeliver, setOrderToDeliver] = React.useState<OrderRecord | null>(null);
@@ -100,13 +117,14 @@ export default function StaffPortalPage() {
     }
   };
 
-  // Load staff profile and daily deliveries
+  // Load staff profile, daily deliveries, and read-only customer balances
   const loadData = React.useCallback(async (targetDate: string) => {
     setIsLoading(true);
     try {
-      const [profRes, ordRes] = await Promise.all([
+      const [profRes, ordRes, custRes] = await Promise.all([
         getCurrentUserProfile(),
         getStaffAssignedDeliveries(targetDate),
+        getStaffCustomerSummaries(),
       ]);
 
       if (profRes.success && profRes.data) {
@@ -115,12 +133,65 @@ export default function StaffPortalPage() {
       if (ordRes.success && ordRes.data) {
         setOrders(ordRes.data);
       }
+      if (custRes.success && custRes.data) {
+        setCustomersList(custRes.data);
+      }
     } catch {
       // Fallback
     } finally {
       setIsLoading(false);
     }
   }, []);
+
+  const customerMap = React.useMemo(() => {
+    const map = new Map<string, StaffCustomerCardItem>();
+    for (const c of customersList) map.set(c.id, c);
+    return map;
+  }, [customersList]);
+
+  const filteredCustomers = React.useMemo(() => {
+    const q = customerSearch.trim().toLowerCase();
+    if (!q) return customersList;
+    return customersList.filter(
+      (c) =>
+        c.contact_name.toLowerCase().includes(q) ||
+        (c.business_name || "").toLowerCase().includes(q) ||
+        c.phone.includes(q) ||
+        c.address.toLowerCase().includes(q)
+    );
+  }, [customersList, customerSearch]);
+
+  const handleConfirmDueCollection = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!dueModalCustomer) return;
+    const amt = Number(dueAmount) || 0;
+    if (amt <= 0) {
+      addToast({ type: "error", title: "Invalid Amount", message: "Enter an amount greater than zero." });
+      return;
+    }
+    setIsCollectingDue(true);
+    try {
+      const res = await collectCustomerDueAsStaff({
+        customerId: dueModalCustomer.id,
+        amount: amt,
+        paymentMethod: dueMethod,
+        notes: dueNotes.trim() || undefined,
+      });
+      if (!res.success || !res.data) {
+        addToast({ type: "error", title: "Collection Failed", message: res.error || "Could not record payment." });
+        return;
+      }
+      addToast({
+        type: "success",
+        title: "Due Collected! / বাকি আদায় সম্পন্ন",
+        message: `Collected ${formatCurrency(amt)}. New due: ${formatCurrency(res.data.newBalance)}.`,
+      });
+      setDueModalCustomer(null);
+      await loadData(selectedDate);
+    } finally {
+      setIsCollectingDue(false);
+    }
+  };
 
   React.useEffect(() => {
     loadData(selectedDate);
@@ -181,18 +252,37 @@ export default function StaffPortalPage() {
 
     setIsDelivering(true);
     try {
+      const totalCollected = paymentMethod === "CREDIT" ? 0 : Math.max(0, Number(amountCollected) || 0);
+      const orderBill = Math.max(0, Number(orderToDeliver.total_amount) || 0);
+      const forOrder = Math.min(totalCollected, orderBill);
+      const extraForPrevDue = Math.max(0, Math.round((totalCollected - forOrder) * 100) / 100);
+
       const res = await executeDeliveryStop({
         order_id: orderToDeliver.id,
         actual_quantity_delivered: jarsDelivered,
         empty_jars_collected: jarsCollected,
         damaged_jars_collected: 0,
-        amount_collected: paymentMethod === "CREDIT" ? 0 : amountCollected,
+        amount_collected: forOrder,
         payment_method: paymentMethod,
         delivery_notes: deliveryNotes.trim() || undefined,
       });
 
       if (!res.success) {
         throw new Error(res.error || "Failed to record delivery.");
+      }
+
+      // If customer paid extra toward previous due, record that cleanly against customer balance
+      let extraMsg = "";
+      if (extraForPrevDue > 0 && paymentMethod !== "CREDIT" && orderToDeliver.customer_id) {
+        const extraRes = await collectCustomerDueAsStaff({
+          customerId: orderToDeliver.customer_id,
+          amount: extraForPrevDue,
+          paymentMethod: paymentMethod === "UPI" ? "UPI" : "CASH",
+          notes: `Extra due collected with order #${orderToDeliver.order_number}`,
+        });
+        if (extraRes.success && extraRes.data) {
+          extraMsg = ` + ${formatCurrency(extraForPrevDue)} toward previous due (New Due: ${formatCurrency(extraRes.data.newBalance)}).`;
+        }
       }
 
       // Optimistic update
@@ -204,8 +294,8 @@ export default function StaffPortalPage() {
                 status: "DELIVERED",
                 actual_quantity_delivered: deliverQty,
                 empty_jars_collected: emptyCollected,
-                amount_paid: paymentMethod === "CREDIT" ? o.amount_paid : amountCollected,
-                payment_status: paymentMethod === "CREDIT" ? "PENDING" : amountCollected >= o.total_amount ? "PAID" : "PARTIALLY_PAID",
+                amount_paid: paymentMethod === "CREDIT" ? o.amount_paid : forOrder,
+                payment_status: paymentMethod === "CREDIT" ? "PENDING" : forOrder >= o.total_amount ? "PAID" : "PARTIALLY_PAID",
                 delivered_at: new Date().toISOString(),
               }
             : o
@@ -215,7 +305,7 @@ export default function StaffPortalPage() {
       addToast({
         type: "success",
         title: "Delivery Done! / ডেলিভারি সম্পন্ন",
-        message: `Order #${orderToDeliver.order_number} marked delivered successfully.`,
+        message: `Order #${orderToDeliver.order_number} delivered.${extraMsg}`,
       });
 
       setOrderToDeliver(null);
@@ -387,31 +477,43 @@ export default function StaffPortalPage() {
           </div>
         </div>
 
-        {/* Section Tabs: Deliveries vs Salary */}
-        <div className="grid grid-cols-2 p-1 rounded-2xl bg-muted border border-border">
+        {/* Section Tabs: Deliveries | Customers (Read-Only Khata) | Salary */}
+        <div className="grid grid-cols-3 p-1 rounded-2xl bg-muted border border-border gap-1">
           <button
             type="button"
             onClick={() => setActiveSection("deliveries")}
-            className={`py-2 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+            className={`py-2 px-2 rounded-xl text-[11px] sm:text-xs font-black flex items-center justify-center gap-1 transition-all cursor-pointer ${
               activeSection === "deliveries"
-                ? "bg-card text-foreground shadow-xs border border-border"
+                ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            <Truck className="h-4 w-4 text-emerald-500" />
-            <span>My Deliveries (আমার ডেলিভারি — {orders.length})</span>
+            <Truck className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Deliveries ({orders.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveSection("customers")}
+            className={`py-2 px-2 rounded-xl text-[11px] sm:text-xs font-black flex items-center justify-center gap-1 transition-all cursor-pointer ${
+              activeSection === "customers"
+                ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Users className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Customers ({customersList.length})</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveSection("salary")}
-            className={`py-2 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+            className={`py-2 px-2 rounded-xl text-[11px] sm:text-xs font-black flex items-center justify-center gap-1 transition-all cursor-pointer ${
               activeSection === "salary"
-                ? "bg-card text-foreground shadow-xs border border-border"
+                ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            <CreditCard className="h-4 w-4 text-sky-500" />
-            <span>Salary & Payout (আমার বেতন)</span>
+            <CreditCard className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Salary</span>
           </button>
         </div>
 
@@ -512,6 +614,11 @@ export default function StaffPortalPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       {pendingOrders.map((order, idx) => {
                         const orderJars = order.items?.reduce((s, it) => s + (it.quantity || 0), 0) || 1;
+                        const custInfo = customerMap.get(order.customer_id);
+                        const custTotalBal = Number(custInfo?.current_balance || 0);
+                        // Since RPC creates unpaid invoice on order creation, subtract this order's bill if already included
+                        const prevDue = Math.max(0, Math.round((custTotalBal - (order.payment_status === "PAID" ? 0 : order.total_amount)) * 100) / 100);
+                        const totalDueNow = Math.round((prevDue + order.total_amount) * 100) / 100;
 
                         return (
                           <div
@@ -527,9 +634,19 @@ export default function StaffPortalPage() {
                                   {order.customer_name}
                                 </h4>
                               </div>
-                              <Badge variant="warning" className="text-[10px] font-black shrink-0">
-                                Pending
-                              </Badge>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => setKhataCustomerId(order.customer_id)}
+                                  className="px-2 py-0.5 rounded-lg bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300 text-[10px] font-black cursor-pointer inline-flex items-center gap-1"
+                                >
+                                  <BookOpen className="h-3 w-3" />
+                                  Khata
+                                </button>
+                                <Badge variant="warning" className="text-[10px] font-black">
+                                  Pending
+                                </Badge>
+                              </div>
                             </div>
 
                             <div className="space-y-1 text-xs">
@@ -547,15 +664,33 @@ export default function StaffPortalPage() {
                               )}
                             </div>
 
-                            {/* Order Items & Amount Pills */}
-                            <div className="flex items-center justify-between p-2.5 rounded-xl bg-muted/50 border border-border text-xs">
-                              <div className="flex items-center gap-2">
-                                <span className="font-black text-sky-600 dark:text-sky-400 flex items-center gap-1">
-                                  💧 {orderJars} Jars
+                            {/* Bill + Previous Due + Total Due 3-Column Strip */}
+                            <div className="grid grid-cols-3 gap-1.5 text-center">
+                              <div className={`rounded-xl border p-2 ${prevDue > 0 ? "border-rose-300 bg-rose-50 dark:bg-rose-950/30 dark:border-rose-700/60" : "border-border bg-muted/40"}`}>
+                                <span className="text-[9px] font-black uppercase text-rose-700 dark:text-rose-300 block">
+                                  Prev Due
+                                </span>
+                                <span className={`text-xs font-black tabular-nums ${prevDue > 0 ? "text-rose-600 dark:text-rose-400" : "text-muted-foreground"}`}>
+                                  {formatCurrency(prevDue)}
                                 </span>
                               </div>
-                              <div className="font-black text-foreground">
-                                Bill: {formatCurrency(order.total_amount)}
+
+                              <div className="rounded-xl border border-sky-200 dark:border-sky-800/60 bg-sky-50/70 dark:bg-sky-950/30 p-2">
+                                <span className="text-[9px] font-black uppercase text-sky-700 dark:text-sky-300 block">
+                                  Bill ({orderJars})
+                                </span>
+                                <span className="text-xs font-black text-sky-700 dark:text-sky-300 tabular-nums">
+                                  {formatCurrency(order.total_amount)}
+                                </span>
+                              </div>
+
+                              <div className="rounded-xl border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/30 p-2">
+                                <span className="text-[9px] font-black uppercase text-amber-800 dark:text-amber-300 block">
+                                  Total Due
+                                </span>
+                                <span className="text-xs font-black text-amber-700 dark:text-amber-300 tabular-nums">
+                                  {formatCurrency(totalDueNow)}
+                                </span>
                               </div>
                             </div>
 
@@ -565,7 +700,7 @@ export default function StaffPortalPage() {
                               onClick={() => openDeliveryModal(order)}
                               className="w-full h-10 rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-500 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs sm:text-sm shadow-md shadow-emerald-500/20 active:scale-95 transition-all cursor-pointer"
                             >
-                              🚀 Mark Delivered (ডেলিভারি সম্পন্ন করুন)
+                              🚀 Mark Delivered &amp; Collect
                             </Button>
                           </div>
                         );
@@ -631,6 +766,118 @@ export default function StaffPortalPage() {
               </div>
             )}
           </>
+        ) : activeSection === "customers" ? (
+          /* ============================================================ */
+          /* SECTION: READ-ONLY CUSTOMERS & KHATA (View Only for Staff)   */
+          /* ============================================================ */
+          <div className="space-y-3">
+            <div className="rounded-2xl border border-border bg-card p-2.5 shadow-xs flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search customer, phone, area..."
+                  value={customerSearch}
+                  onChange={(e) => setCustomerSearch(e.target.value)}
+                  className="pl-9 h-10 text-sm rounded-xl"
+                />
+              </div>
+              {customerSearch && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setCustomerSearch("")}
+                  className="h-10 px-3 text-xs font-bold rounded-xl"
+                >
+                  Clear
+                </Button>
+              )}
+            </div>
+
+            {filteredCustomers.length === 0 ? (
+              <div className="p-10 text-center rounded-2xl bg-card border border-dashed border-border text-xs text-muted-foreground">
+                No matching customers found.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {filteredCustomers.map((c) => {
+                  const hasDue = c.current_balance > 0;
+                  return (
+                    <div
+                      key={c.id}
+                      className={`rounded-2xl border border-l-4 ${
+                        hasDue ? "border-l-rose-500 border-rose-200 dark:border-rose-800/60" : "border-l-emerald-500 border-border"
+                      } bg-card p-3.5 shadow-xs space-y-2.5`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h4 className="font-black text-sm text-foreground truncate">
+                            {c.business_name || c.contact_name}
+                          </h4>
+                          {c.phone && (
+                            <a href={`tel:${c.phone}`} className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline mt-0.5">
+                              <Phone className="h-3 w-3" />
+                              {c.phone}
+                            </a>
+                          )}
+                          {c.address && (
+                            <p className="text-[11px] text-muted-foreground truncate mt-0.5">
+                              {c.address}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 text-center">
+                        <div className="rounded-xl border border-sky-200 dark:border-sky-800/60 bg-sky-50/70 dark:bg-sky-950/30 p-2">
+                          <span className="text-[9px] font-black uppercase text-sky-700 dark:text-sky-300 block">
+                            Jars at House
+                          </span>
+                          <span className="text-sm font-black text-sky-700 dark:text-sky-300 tabular-nums">
+                            {c.total_jars_holding}
+                          </span>
+                        </div>
+                        <div className={`rounded-xl border p-2 ${hasDue ? "border-rose-300 bg-rose-50 dark:bg-rose-950/30 dark:border-rose-700/60" : "border-emerald-200 bg-emerald-50/60 dark:bg-emerald-950/20 dark:border-emerald-800/60"}`}>
+                          <span className={`text-[9px] font-black uppercase block ${hasDue ? "text-rose-700 dark:text-rose-300" : "text-emerald-700 dark:text-emerald-300"}`}>
+                            Pending Due
+                          </span>
+                          <span className={`text-sm font-black tabular-nums ${hasDue ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"}`}>
+                            {formatCurrency(c.current_balance)}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <Button
+                          size="sm"
+                          onClick={() => setKhataCustomerId(c.id)}
+                          className="flex-1 h-9 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 text-white text-xs font-black gap-1.5 cursor-pointer"
+                        >
+                          <BookOpen className="h-3.5 w-3.5" />
+                          View Khata
+                        </Button>
+                        {hasDue && (
+                          <Button
+                            size="sm"
+                            onClick={() => {
+                              setDueModalCustomer(c);
+                              setDueAmount(String(c.current_balance));
+                              setDueMethod("CASH");
+                              setDueNotes("");
+                            }}
+                            className="h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black gap-1 cursor-pointer"
+                          >
+                            <DollarSign className="h-3.5 w-3.5" />
+                            Collect Due
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         ) : (
           /* ============================================================ */
           /* SECTION 2: MY SALARY & COMPENSATION CARD                     */
@@ -906,30 +1153,80 @@ export default function StaffPortalPage() {
                   ))}
                 </div>
 
-                {paymentMethod !== "CREDIT" && (
-                  <div className="space-y-1.5 pt-1">
-                    <div className="flex items-center gap-2">
-                      <div className="relative flex-1">
-                        <span className="absolute left-3 top-2 text-xs font-bold text-muted-foreground">₹</span>
+                {paymentMethod !== "CREDIT" && (() => {
+                  const custInfo = customerMap.get(orderToDeliver.customer_id);
+                  const custTotalBal = Number(custInfo?.current_balance || 0);
+                  const prevDue = Math.max(0, Math.round((custTotalBal - (orderToDeliver.payment_status === "PAID" ? 0 : orderToDeliver.total_amount)) * 100) / 100);
+                  const totalDueNow = Math.round((prevDue + orderToDeliver.total_amount) * 100) / 100;
+                  const newDueAfterPay = Math.max(0, Math.round((totalDueNow - (Number(amountCollected) || 0)) * 100) / 100);
+
+                  return (
+                    <div className="space-y-2 pt-1">
+                      {prevDue > 0 && (
+                        <div className="rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/30 p-2.5 text-xs space-y-1">
+                          <div className="flex justify-between font-bold text-rose-800 dark:text-rose-200">
+                            <span>Previous Due (আগের বাকি):</span>
+                            <span>{formatCurrency(prevDue)}</span>
+                          </div>
+                          <div className="flex justify-between font-bold text-sky-800 dark:text-sky-200">
+                            <span>Today&apos;s Bill:</span>
+                            <span>{formatCurrency(orderToDeliver.total_amount)}</span>
+                          </div>
+                          <div className="flex justify-between font-black text-foreground pt-1 border-t border-rose-200 dark:border-rose-800">
+                            <span>Total Payable:</span>
+                            <span>{formatCurrency(totalDueNow)}</span>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="relative">
+                        <span className="absolute left-3 top-2.5 text-xs font-bold text-muted-foreground">₹</span>
                         <Input
                           type="number"
                           min={0}
+                          step="0.01"
                           value={amountCollected}
                           onChange={(e) => setAmountCollected(parseFloat(e.target.value) || 0)}
-                          placeholder={`Amount (₹${orderToDeliver.total_amount})`}
-                          className="text-sm font-black pl-7"
+                          placeholder={`Amount collected`}
+                          className="text-sm font-black pl-7 h-10"
                         />
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setAmountCollected(orderToDeliver.total_amount)}
-                        className="px-3 py-2 rounded-xl text-xs font-bold bg-muted hover:bg-muted/80 text-foreground border border-border cursor-pointer active:scale-95"
-                      >
-                        Exact ₹{orderToDeliver.total_amount}
-                      </button>
+
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => setAmountCollected(orderToDeliver.total_amount)}
+                          className="px-2.5 py-1 rounded-xl text-[11px] font-black bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300 border border-sky-200 dark:border-sky-800 cursor-pointer"
+                        >
+                          Bill {formatCurrency(orderToDeliver.total_amount)}
+                        </button>
+                        {prevDue > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setAmountCollected(totalDueNow)}
+                            className="px-2.5 py-1 rounded-xl text-[11px] font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 cursor-pointer"
+                          >
+                            All Due {formatCurrency(totalDueNow)}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setAmountCollected(0)}
+                          className="px-2.5 py-1 rounded-xl text-[11px] font-black bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800 cursor-pointer"
+                        >
+                          ₹0 (Due)
+                        </button>
+                      </div>
+
+                      <div className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                        Remaining Due After Payment:{" "}
+                        <span className={newDueAfterPay > 0 ? "text-rose-600 dark:text-rose-400 font-black" : "text-emerald-600 dark:text-emerald-400 font-black"}>
+                          {formatCurrency(newDueAfterPay)}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
               </div>
 
               {/* Delivery Notes */}
@@ -1064,6 +1361,66 @@ export default function StaffPortalPage() {
             </Button>
           </div>
         </form>
+      </Dialog>
+      {/* READ-ONLY CUSTOMER KHATA MODAL (View Only for Staff) */}
+      <StaffCustomerKhataModal
+        customerId={khataCustomerId}
+        onClose={() => setKhataCustomerId(null)}
+      />
+
+      {/* STANDALONE DUE COLLECTION MODAL */}
+      <Dialog
+        isOpen={Boolean(dueModalCustomer)}
+        onClose={() => !isCollectingDue && setDueModalCustomer(null)}
+        title={dueModalCustomer ? `Collect Due — ${dueModalCustomer.business_name || dueModalCustomer.contact_name}` : "Collect Due"}
+        description="Reduces customer pending balance immediately"
+      >
+        {dueModalCustomer && (
+          <form onSubmit={handleConfirmDueCollection} className="space-y-3">
+            <div className="rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/30 p-3 flex justify-between text-xs font-black text-rose-800 dark:text-rose-200">
+              <span>Current Pending Due:</span>
+              <span>{formatCurrency(dueModalCustomer.current_balance)}</span>
+            </div>
+            <Input
+              label="Amount Collected (₹)"
+              type="number"
+              step="0.01"
+              min="1"
+              value={dueAmount}
+              onChange={(e) => setDueAmount(e.target.value)}
+              required
+            />
+            <div className="grid grid-cols-2 gap-2">
+              {(["CASH", "UPI"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setDueMethod(m)}
+                  className={`py-2.5 rounded-xl text-xs font-black border cursor-pointer ${
+                    dueMethod === m
+                      ? "bg-emerald-600 text-white border-emerald-600"
+                      : "bg-card text-foreground border-border"
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+            <Input
+              label="Notes (Optional)"
+              value={dueNotes}
+              onChange={(e) => setDueNotes(e.target.value)}
+              placeholder="e.g. Old due payment received"
+            />
+            <Button
+              type="submit"
+              disabled={isCollectingDue}
+              className="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black cursor-pointer"
+            >
+              {isCollectingDue ? "Saving..." : "Confirm Collection"}
+            </Button>
+          </form>
+        )}
       </Dialog>
     </div>
   );
