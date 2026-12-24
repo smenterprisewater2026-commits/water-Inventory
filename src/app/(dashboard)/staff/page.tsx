@@ -14,8 +14,6 @@ import {
   UserPlus,
   Mail,
   Calendar,
-  Droplets,
-  RotateCcw,
   DollarSign,
   MapPin,
   ChevronDown,
