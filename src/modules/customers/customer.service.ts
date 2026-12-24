@@ -35,7 +35,7 @@ export async function getCustomers(params?: {
     let query = supabase
       .from("customers")
       .select("*", { count: "exact" })
-      .neq("phone", WALKIN_PHONE);
+      .or(`phone.is.null,phone.neq.${WALKIN_PHONE}`);
 
     if (params?.customerType) {
       query = query.eq("customer_type", params.customerType);

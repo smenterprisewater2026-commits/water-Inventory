@@ -57,7 +57,7 @@ export async function getStaffCustomerSummaries(): Promise<ActionResponse<StaffC
         "id, contact_name, business_name, phone, address, customer_type, current_balance, total_full_jars_holding, total_empty_jars_holding"
       )
       .eq("is_active", true)
-      .neq("phone", WALKIN_PHONE)
+      .or(`phone.is.null,phone.neq.${WALKIN_PHONE}`)
       .order("contact_name", { ascending: true });
 
     if (error) return { success: false, error: error.message };
