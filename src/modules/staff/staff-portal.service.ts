@@ -303,3 +303,137 @@ export async function collectCustomerDueAsStaff(input: {
     };
   }
 }
+
+/**
+ * Allows delivery staff to collect empty/returned 20L jars from a customer
+ * directly from the Customers tab. Updates customer custody and adds jars
+ * back to the default warehouse store inventory.
+ */
+export async function collectCustomerJarsAsStaff(input: {
+  customerId: string;
+  quantity: number;
+  notes?: string;
+}): Promise<ActionResponse<{ remainingJars: number; returnedQuantity: number }>> {
+  try {
+    const supabase = await createClient();
+    const userId = await getVerifiedUserId(supabase);
+    if (!userId) return { success: false, error: "Authentication required." };
+
+    const qty = Math.round(Number(input.quantity) || 0);
+    if (qty <= 0) {
+      return { success: false, error: "Quantity must be at least 1 jar." };
+    }
+
+    const admin = createAdminClient();
+    const { data: cust, error: custErr } = await admin
+      .from("customers")
+      .select("id, contact_name, business_name, location_id, total_empty_jars_holding, total_full_jars_holding")
+      .eq("id", input.customerId)
+      .single();
+
+    if (custErr || !cust) {
+      return { success: false, error: custErr?.message || "Customer not found." };
+    }
+
+    const empty = Number(cust.total_empty_jars_holding || 0);
+    const full = Number(cust.total_full_jars_holding || 0);
+    const totalHolding = empty + full;
+
+    if (qty > totalHolding) {
+      return {
+        success: false,
+        error: `Customer only holds ${totalHolding} jars. Cannot collect ${qty} jars.`,
+      };
+    }
+
+    let newEmpty = empty;
+    let newFull = full;
+    if (newEmpty >= qty) {
+      newEmpty -= qty;
+    } else {
+      const rem = qty - newEmpty;
+      newEmpty = 0;
+      newFull = Math.max(0, newFull - rem);
+    }
+
+    const remainingJars = newEmpty + newFull;
+
+    const { error: updateErr } = await admin
+      .from("customers")
+      .update({
+        total_empty_jars_holding: newEmpty,
+        total_full_jars_holding: newFull,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", cust.id);
+
+    if (updateErr) return { success: false, error: updateErr.message };
+
+    // Best-effort: increment store warehouse inventory & record jar custody movement
+    try {
+      const { data: wh } = await admin
+        .from("warehouses")
+        .select("id, location_id")
+        .order("is_default", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      const { data: jarProd } = await admin
+        .from("products")
+        .select("id")
+        .eq("is_active", true)
+        .or("is_reusable_jar.eq.true,sku.ilike.%JAR%,name.ilike.%20L%jar%")
+        .limit(1)
+        .maybeSingle();
+
+      if (wh?.id && jarProd?.id) {
+        const { data: bal } = await admin
+          .from("inventory_balances")
+          .select("id, quantity_on_hand")
+          .eq("warehouse_id", wh.id)
+          .eq("product_id", jarProd.id)
+          .maybeSingle();
+
+        if (bal?.id) {
+          await admin
+            .from("inventory_balances")
+            .update({
+              quantity_on_hand: Number(bal.quantity_on_hand || 0) + qty,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", bal.id);
+        }
+      }
+
+      if (wh?.location_id && cust.location_id && jarProd?.id) {
+        const cName = cust.business_name || cust.contact_name || "Customer";
+        await admin.from("jar_custody_movements").insert({
+          product_id: jarProd.id,
+          source_location_id: cust.location_id,
+          destination_location_id: wh.location_id,
+          condition_from: "EMPTY_DIRTY",
+          condition_to: "EMPTY_CLEAN",
+          quantity: qty,
+          movement_type: "CUSTOMER_EMPTY_RETURN",
+          reference_type: "MANUAL_ADJUSTMENT",
+          notes: input.notes?.trim()
+            ? `${cName}: ${input.notes.trim()}`
+            : `Collected by delivery staff from ${cName}`,
+          created_by: userId,
+        });
+      }
+    } catch {
+      // Customer custody already updated accurately
+    }
+
+    return {
+      success: true,
+      data: { remainingJars, returnedQuantity: qty },
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Failed to collect jars.",
+    };
+  }
+}

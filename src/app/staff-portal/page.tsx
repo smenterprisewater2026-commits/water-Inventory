@@ -30,6 +30,7 @@ import { getCurrentUserProfile } from "@/modules/staff/staff.service";
 import {
   getStaffCustomerSummaries,
   collectCustomerDueAsStaff,
+  collectCustomerJarsAsStaff,
   StaffCustomerCardItem,
 } from "@/modules/staff/staff-portal.service";
 import { StaffCustomerKhataModal } from "@/components/staff/StaffCustomerKhataModal";
@@ -58,6 +59,12 @@ export default function StaffPortalPage() {
   const [dueMethod, setDueMethod] = React.useState<"CASH" | "UPI">("CASH");
   const [dueNotes, setDueNotes] = React.useState("");
   const [isCollectingDue, setIsCollectingDue] = React.useState(false);
+
+  // Collect Jar from Customer Modal (Customers tab)
+  const [jarModalCustomer, setJarModalCustomer] = React.useState<StaffCustomerCardItem | null>(null);
+  const [jarCollectQty, setJarCollectQty] = React.useState<number>(1);
+  const [jarCollectNotes, setJarCollectNotes] = React.useState("");
+  const [isCollectingJar, setIsCollectingJar] = React.useState(false);
   const [isLoading, setIsLoading] = React.useState<boolean>(true);
   const [activeSection, setActiveSection] = React.useState<"deliveries" | "customers" | "salary">("deliveries");
 
@@ -190,6 +197,40 @@ export default function StaffPortalPage() {
       await loadData(selectedDate);
     } finally {
       setIsCollectingDue(false);
+    }
+  };
+
+  const handleConfirmJarCollection = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!jarModalCustomer) return;
+    if (jarCollectQty <= 0 || jarCollectQty > jarModalCustomer.total_jars_holding) {
+      addToast({
+        type: "error",
+        title: "Invalid Quantity",
+        message: `Enter between 1 and ${jarModalCustomer.total_jars_holding} jars.`,
+      });
+      return;
+    }
+    setIsCollectingJar(true);
+    try {
+      const res = await collectCustomerJarsAsStaff({
+        customerId: jarModalCustomer.id,
+        quantity: jarCollectQty,
+        notes: jarCollectNotes.trim() || undefined,
+      });
+      if (!res.success || !res.data) {
+        addToast({ type: "error", title: "Collection Failed", message: res.error || "Could not collect jars." });
+        return;
+      }
+      addToast({
+        type: "success",
+        title: "Jars Collected! / জার সংগ্রহ সম্পন্ন",
+        message: `Collected ${res.data.returnedQuantity} jars. Remaining at customer: ${res.data.remainingJars}.`,
+      });
+      setJarModalCustomer(null);
+      await loadData(selectedDate);
+    } finally {
+      setIsCollectingJar(false);
     }
   };
 
@@ -480,67 +521,67 @@ export default function StaffPortalPage() {
 
         {activeSection === "deliveries" ? (
           <>
-            {/* Daily KPI Metric Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {/* Daily KPI Metric Cards — FULL SOLID BRIGHT COLORS */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
               {/* Deliveries Done */}
-              <div className="p-4 rounded-2xl border-2 border-emerald-400 dark:border-emerald-500/50 bg-gradient-to-br from-emerald-500/15 via-teal-500/10 to-emerald-500/15 dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-emerald-950/40 shadow-sm space-y-1">
+              <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-md shadow-emerald-600/20 space-y-1">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-emerald-900 dark:text-emerald-300">ডেলিভারি সম্পন্ন</span>
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                  <span className="text-[10px] font-black uppercase tracking-wider text-emerald-100">ডেলিভারি সম্পন্ন</span>
+                  <CheckCircle2 className="h-4 w-4 text-white/90" />
                 </div>
-                <div className="text-2xl sm:text-3xl font-black text-emerald-800 dark:text-emerald-200">
-                  {metrics.deliveredCount} <span className="text-xs font-normal text-emerald-700/80 dark:text-emerald-400">/ {metrics.total}</span>
+                <div className="text-2xl sm:text-3xl font-black text-white tabular-nums">
+                  {metrics.deliveredCount} <span className="text-xs font-bold text-emerald-100">/ {metrics.total}</span>
                 </div>
-                <div className="text-[10px] text-emerald-800 dark:text-emerald-300 font-bold">
+                <div className="text-[10px] text-emerald-100 font-bold">
                   {metrics.pendingCount} টি বাকি আছে
                 </div>
               </div>
 
               {/* Jars Delivered */}
-              <div className="p-4 rounded-2xl border-2 border-sky-400 dark:border-sky-500/50 bg-gradient-to-br from-sky-500/15 via-blue-500/10 to-indigo-500/15 dark:from-sky-950/40 dark:via-blue-950/30 dark:to-indigo-950/40 shadow-sm space-y-1">
+              <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-md shadow-blue-600/20 space-y-1">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-sky-900 dark:text-sky-300">জার দেওয়া হয়েছে</span>
-                  <Droplets className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+                  <span className="text-[10px] font-black uppercase tracking-wider text-sky-100">জার দেওয়া হয়েছে</span>
+                  <Droplets className="h-4 w-4 text-white/90" />
                 </div>
-                <div className="text-2xl sm:text-3xl font-black text-sky-800 dark:text-sky-200">
-                  {metrics.fullJars} <span className="text-xs font-normal text-sky-700/80 dark:text-sky-400">jars</span>
+                <div className="text-2xl sm:text-3xl font-black text-white tabular-nums">
+                  {metrics.fullJars} <span className="text-xs font-bold text-sky-100">jars</span>
                 </div>
-                <div className="text-[10px] text-sky-800 dark:text-sky-300 font-bold">
+                <div className="text-[10px] text-sky-100 font-bold">
                   গ্রাহককে ডেলিভারি দেওয়া হয়েছে
                 </div>
               </div>
 
               {/* Jars Collected */}
-              <div className="p-4 rounded-2xl border-2 border-amber-400 dark:border-amber-500/50 bg-gradient-to-br from-amber-500/15 via-orange-500/10 to-amber-500/15 dark:from-amber-950/40 dark:via-orange-950/30 dark:to-amber-950/40 shadow-sm space-y-1 flex flex-col justify-between">
+              <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-md shadow-amber-600/20 space-y-1 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-amber-900 dark:text-amber-300">জার সংগ্রহ হয়েছে</span>
-                    <RotateCcw className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                    <span className="text-[10px] font-black uppercase tracking-wider text-amber-100">জার সংগ্রহ হয়েছে</span>
+                    <RotateCcw className="h-4 w-4 text-white/90" />
                   </div>
-                  <div className="text-2xl sm:text-3xl font-black text-amber-800 dark:text-amber-200">
-                    {metrics.emptyJars} <span className="text-xs font-normal text-amber-700/80 dark:text-amber-400">jars</span>
+                  <div className="text-2xl sm:text-3xl font-black text-white tabular-nums">
+                    {metrics.emptyJars} <span className="text-xs font-bold text-amber-100">jars</span>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => openReturnModal(metrics.emptyJars)}
-                  className="mt-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-amber-600 hover:bg-amber-700 text-white flex items-center justify-center gap-1 shadow-xs cursor-pointer active:scale-95"
+                  className="mt-1 px-2.5 py-1 rounded-xl text-[10px] font-black bg-white text-amber-700 hover:bg-amber-50 flex items-center justify-center gap-1 shadow-xs cursor-pointer active:scale-95"
                 >
                   <Boxes className="h-3 w-3" />
-                  <span>স্টকে জমা দিন (Return)</span>
+                  <span>স্টকে জমা দিন</span>
                 </button>
               </div>
 
               {/* Total Money Collected */}
-              <div className="p-4 rounded-2xl border-2 border-purple-400 dark:border-purple-500/50 bg-gradient-to-br from-purple-500/15 via-violet-500/10 to-indigo-500/15 dark:from-purple-950/40 dark:via-violet-950/30 dark:to-indigo-950/40 shadow-sm space-y-1">
+              <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white shadow-md shadow-indigo-600/20 space-y-1">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-purple-900 dark:text-purple-300">মোট টাকা আদায়</span>
-                  <DollarSign className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+                  <span className="text-[10px] font-black uppercase tracking-wider text-indigo-100">মোট টাকা আদায়</span>
+                  <DollarSign className="h-4 w-4 text-white/90" />
                 </div>
-                <div className="text-2xl sm:text-3xl font-black text-purple-800 dark:text-purple-200">
+                <div className="text-2xl sm:text-3xl font-black text-white tabular-nums">
                   {formatCurrency(metrics.collectedAmount)}
                 </div>
-                <div className="text-[10px] text-purple-800 dark:text-purple-300 font-bold">
+                <div className="text-[10px] text-indigo-100 font-bold">
                   নগদ ও ইউপিআই আদায়
                 </div>
               </div>
@@ -804,15 +845,29 @@ export default function StaffPortalPage() {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5 flex-wrap">
                         <Button
                           size="sm"
                           onClick={() => setKhataCustomerId(c.id)}
-                          className="flex-1 h-9 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 text-white text-xs font-black gap-1.5 cursor-pointer"
+                          className="flex-1 h-9 px-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 text-white text-xs font-black gap-1 cursor-pointer"
                         >
-                          <BookOpen className="h-3.5 w-3.5" />
-                          View Khata
+                          <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                          <span>Khata</span>
                         </Button>
+                        {c.total_jars_holding > 0 && (
+                          <Button
+                            size="sm"
+                            onClick={() => {
+                              setJarModalCustomer(c);
+                              setJarCollectQty(Math.min(1, c.total_jars_holding));
+                              setJarCollectNotes("");
+                            }}
+                            className="h-9 px-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs font-black gap-1 cursor-pointer"
+                          >
+                            <Droplets className="h-3.5 w-3.5 shrink-0" />
+                            <span>Collect Jar</span>
+                          </Button>
+                        )}
                         {hasDue && (
                           <Button
                             size="sm"
@@ -822,10 +877,10 @@ export default function StaffPortalPage() {
                               setDueMethod("CASH");
                               setDueNotes("");
                             }}
-                            className="h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black gap-1 cursor-pointer"
+                            className="h-9 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black gap-1 cursor-pointer"
                           >
-                            <DollarSign className="h-3.5 w-3.5" />
-                            Collect Due
+                            <DollarSign className="h-3.5 w-3.5 shrink-0" />
+                            <span>Collect Due</span>
                           </Button>
                         )}
                       </div>
@@ -1314,6 +1369,93 @@ export default function StaffPortalPage() {
         customerId={khataCustomerId}
         onClose={() => setKhataCustomerId(null)}
       />
+
+      {/* COLLECT JAR FROM CUSTOMER MODAL */}
+      <Dialog
+        isOpen={Boolean(jarModalCustomer)}
+        onClose={() => !isCollectingJar && setJarModalCustomer(null)}
+        title={jarModalCustomer ? `Collect Jar — ${jarModalCustomer.business_name || jarModalCustomer.contact_name}` : "Collect Jar"}
+        description="Deducts from customer custody & adds back to store stock"
+      >
+        {jarModalCustomer && (
+          <form onSubmit={handleConfirmJarCollection} className="space-y-3">
+            <div className="rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white p-3 flex justify-between text-xs font-black">
+              <span>Jars at Customer House:</span>
+              <span>{jarModalCustomer.total_jars_holding} Jars</span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setJarCollectQty((q) => Math.max(1, q - 1))}
+                className="h-11 w-11 rounded-xl bg-muted font-black text-lg cursor-pointer"
+              >
+                −
+              </button>
+              <Input
+                type="number"
+                min={1}
+                max={jarModalCustomer.total_jars_holding}
+                value={jarCollectQty}
+                onChange={(e) =>
+                  setJarCollectQty(
+                    Math.min(jarModalCustomer.total_jars_holding, Math.max(1, parseInt(e.target.value, 10) || 1))
+                  )
+                }
+                className="h-11 text-center text-lg font-black flex-1"
+              />
+              <button
+                type="button"
+                onClick={() => setJarCollectQty((q) => Math.min(jarModalCustomer.total_jars_holding, q + 1))}
+                className="h-11 w-11 rounded-xl bg-amber-500 text-white font-black text-lg cursor-pointer"
+              >
+                +
+              </button>
+            </div>
+
+            <div className="flex gap-1.5 flex-wrap">
+              {[1, 2, 3, 5]
+                .filter((n) => n <= jarModalCustomer.total_jars_holding)
+                .map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setJarCollectQty(n)}
+                    className={`flex-1 py-1.5 rounded-xl text-xs font-black border cursor-pointer ${
+                      jarCollectQty === n
+                        ? "bg-amber-500 text-white border-amber-500"
+                        : "bg-muted text-foreground border-border"
+                    }`}
+                  >
+                    {n}
+                  </button>
+                ))}
+              <button
+                type="button"
+                onClick={() => setJarCollectQty(jarModalCustomer.total_jars_holding)}
+                className="flex-1 py-1.5 rounded-xl text-xs font-black bg-amber-100 text-amber-800 border border-amber-300 cursor-pointer"
+              >
+                All ({jarModalCustomer.total_jars_holding})
+              </button>
+            </div>
+
+            <Input
+              label="Notes (Optional)"
+              value={jarCollectNotes}
+              onChange={(e) => setJarCollectNotes(e.target.value)}
+              placeholder="e.g. Empty jars collected from home"
+            />
+
+            <Button
+              type="submit"
+              disabled={isCollectingJar}
+              className="w-full h-11 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-black cursor-pointer"
+            >
+              {isCollectingJar ? "Saving..." : `Confirm Collect (${jarCollectQty} Jars)`}
+            </Button>
+          </form>
+        )}
+      </Dialog>
 
       {/* STANDALONE DUE COLLECTION MODAL */}
       <Dialog
