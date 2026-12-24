@@ -378,6 +378,10 @@ export async function authenticateStaffWithPin(
       return { success: false, error: "Staff account not found." };
     }
 
+    if (profile.role !== "staff") {
+      return { success: false, error: "PIN login is only allowed for staff accounts. Please use Admin Login." };
+    }
+
     if (!profile.is_active) {
       return { success: false, error: "This staff account has been deactivated." };
     }

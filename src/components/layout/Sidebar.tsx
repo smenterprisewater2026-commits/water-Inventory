@@ -59,19 +59,19 @@ export function Sidebar({
   className,
 }: SidebarProps) {
   const pathname = usePathname();
-  const { logoUrl, user, permissions, isLoading } = useAppSession();
+  const { logoUrl, user, permissions } = useAppSession();
 
-  const sessionKnown = !!user.id;
+  // Never flash owner-only modules while session is unknown or loading.
   const canSeeItem = React.useCallback(
     (item: NavItem) => {
+      if (!user.id) return false;
       if (!item.roles.includes(user.role)) return false;
       if (user.role === "owner") return true;
       if (!item.requiredPermission) return true;
       return !!permissions[item.requiredPermission];
     },
-    [user.role, permissions]
+    [user.id, user.role, permissions]
   );
-  const showAll = !sessionKnown || isLoading;
 
   return (
     <aside
@@ -128,7 +128,7 @@ export function Sidebar({
       {/* Navigation Groups */}
       <div className="flex-1 overflow-y-auto px-2.5 py-4 space-y-5 scrollbar-none">
         {NAVIGATION_GROUPS.map((group) => {
-          const visibleItems = group.items.filter((item) => showAll || canSeeItem(item));
+          const visibleItems = group.items.filter((item) => canSeeItem(item));
           if (visibleItems.length === 0) return null;
           const style = GROUP_STYLES[group.label] || DEFAULT_GROUP_STYLE;
 

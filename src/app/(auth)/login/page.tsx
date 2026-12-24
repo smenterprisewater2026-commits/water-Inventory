@@ -69,6 +69,21 @@ function LoginForm() {
     };
   }, [loginMode]);
 
+  // Clear stale cached identity/data from any previous user on this device
+  function clearStaleSessionCaches() {
+    if (typeof window === "undefined") return;
+    try {
+      Object.keys(localStorage)
+        .filter((k) => k.startsWith("aquatrack_"))
+        .forEach((k) => localStorage.removeItem(k));
+      Object.keys(sessionStorage)
+        .filter((k) => k.startsWith("aquatrack_"))
+        .forEach((k) => sessionStorage.removeItem(k));
+    } catch {
+      // Ignore private-mode storage restrictions
+    }
+  }
+
   // Admin Login Handler
   async function handleAdminSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -82,6 +97,7 @@ function LoginForm() {
     }
 
     try {
+      clearStaleSessionCaches();
       const supabase = createClient();
       const { data, error } = await supabase.auth.signInWithPassword({
         email: email.trim(),
@@ -158,14 +174,26 @@ function LoginForm() {
 
       const { email: staffEmail, password: staffPassword, staffName } = authRes.data;
 
+      clearStaleSessionCaches();
       const supabase = createClient();
-      const { error: signInError } = await supabase.auth.signInWithPassword({
+      await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+
+      const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
         email: staffEmail,
         password: staffPassword,
       });
 
-      if (signInError) {
-        setErrorMessage(signInError.message || "Failed to sign in staff session.");
+      if (signInError || !signInData?.user) {
+        setErrorMessage(signInError?.message || "Failed to sign in staff session.");
+        setIsLoading(false);
+        return;
+      }
+
+      // Strictly confirm the signed-in auth user matches the selected staff account
+      if (signInData.user.id !== selectedStaffId) {
+        await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+        clearStaleSessionCaches();
+        setErrorMessage("Session mismatch detected. Please try logging in again.");
         setIsLoading(false);
         return;
       }
@@ -176,8 +204,8 @@ function LoginForm() {
         message: `Signed in as ${staffName}. Loading your delivery sheet...`,
       });
 
-      // Full navigation guarantees freshly written auth cookies reach middleware immediately.
-      window.location.assign("/staff-portal");
+      // Full replace navigation guarantees freshly written auth cookies reach middleware immediately.
+      window.location.replace("/staff-portal");
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Staff login failed.";
       setErrorMessage(msg);

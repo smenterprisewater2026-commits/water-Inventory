@@ -132,9 +132,21 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
           return;
         }
 
+        const cacheMatchesUser = cached?.user?.id === authUser.id;
+        if (cached && !cacheMatchesUser) {
+          // Different user logged in on the same device: wipe stale owner/staff cache immediately.
+          try {
+            sessionStorage.removeItem(CACHE_KEY);
+          } catch {
+            // Ignore
+          }
+          setUser(DEFAULT_USER);
+          setPermissions(DEFAULT_PERMISSIONS);
+        }
+
         const cacheIsFresh =
           !force &&
-          cached?.user?.id === authUser.id &&
+          cacheMatchesUser &&
           typeof cached.cachedAt === "number" &&
           Date.now() - cached.cachedAt < CACHE_TTL_MS;
 

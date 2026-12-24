@@ -181,11 +181,16 @@ export async function middleware(request: NextRequest) {
   if (isTokenValid) {
     // Authenticated user accessing login / register -> redirect to appropriate portal
     if (pathname === "/login" || pathname === "/register") {
-      const metaRole = jwt.user_metadata?.role || jwt.app_metadata?.role;
-      if (metaRole === "staff") {
+      const appRole = jwt.app_metadata?.role || jwt.user_metadata?.role;
+      if (appRole === "staff") {
         return NextResponse.redirect(new URL("/staff-portal", request.url));
       }
       return NextResponse.redirect(new URL("/dashboard", request.url));
+    }
+
+    // Staff must never land on the Owner's main /dashboard overview
+    if (pathname === "/dashboard" && jwt.app_metadata?.role === "staff") {
+      return NextResponse.redirect(new URL("/staff-portal", request.url));
     }
 
     // Role-based route enforcement
