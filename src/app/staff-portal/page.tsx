@@ -618,7 +618,6 @@ export default function StaffPortalPage() {
                         const custTotalBal = Number(custInfo?.current_balance || 0);
                         // Since RPC creates unpaid invoice on order creation, subtract this order's bill if already included
                         const prevDue = Math.max(0, Math.round((custTotalBal - (order.payment_status === "PAID" ? 0 : order.total_amount)) * 100) / 100);
-                        const totalDueNow = Math.round((prevDue + order.total_amount) * 100) / 100;
 
                         return (
                           <div
@@ -664,32 +663,29 @@ export default function StaffPortalPage() {
                               )}
                             </div>
 
-                            {/* Bill + Previous Due + Total Due 3-Column Strip */}
-                            <div className="grid grid-cols-3 gap-1.5 text-center">
-                              <div className={`rounded-xl border p-2 ${prevDue > 0 ? "border-rose-300 bg-rose-50 dark:bg-rose-950/30 dark:border-rose-700/60" : "border-border bg-muted/40"}`}>
-                                <span className="text-[9px] font-black uppercase text-rose-700 dark:text-rose-300 block">
-                                  Prev Due
+                            {/* Previous Due + This Order 2-Column FULL-COLOR Strip */}
+                            <div className="grid grid-cols-2 gap-2 text-center">
+                              <div
+                                className={`rounded-xl p-2.5 shadow-sm text-white ${
+                                  prevDue > 0
+                                    ? "bg-gradient-to-br from-rose-500 to-red-600"
+                                    : "bg-gradient-to-br from-slate-500 to-slate-600"
+                                }`}
+                              >
+                                <span className="text-[10px] font-black uppercase tracking-wide text-white/90 block">
+                                  Previous Due (আগের বাকি)
                                 </span>
-                                <span className={`text-xs font-black tabular-nums ${prevDue > 0 ? "text-rose-600 dark:text-rose-400" : "text-muted-foreground"}`}>
+                                <span className="text-base font-black text-white tabular-nums block mt-0.5">
                                   {formatCurrency(prevDue)}
                                 </span>
                               </div>
 
-                              <div className="rounded-xl border border-sky-200 dark:border-sky-800/60 bg-sky-50/70 dark:bg-sky-950/30 p-2">
-                                <span className="text-[9px] font-black uppercase text-sky-700 dark:text-sky-300 block">
-                                  Bill ({orderJars})
+                              <div className="rounded-xl p-2.5 shadow-sm bg-gradient-to-br from-sky-500 to-blue-600 text-white">
+                                <span className="text-[10px] font-black uppercase tracking-wide text-sky-100 block">
+                                  This Order ({orderJars})
                                 </span>
-                                <span className="text-xs font-black text-sky-700 dark:text-sky-300 tabular-nums">
+                                <span className="text-base font-black text-white tabular-nums block mt-0.5">
                                   {formatCurrency(order.total_amount)}
-                                </span>
-                              </div>
-
-                              <div className="rounded-xl border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/30 p-2">
-                                <span className="text-[9px] font-black uppercase text-amber-800 dark:text-amber-300 block">
-                                  Total Due
-                                </span>
-                                <span className="text-xs font-black text-amber-700 dark:text-amber-300 tabular-nums">
-                                  {formatCurrency(totalDueNow)}
                                 </span>
                               </div>
                             </div>
