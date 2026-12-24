@@ -1125,7 +1125,11 @@ export default function OrdersPage() {
       if (!matchesSearch) return false;
 
       // 2. Status Filter
-      if (statusFilter !== "ALL" && o.status !== statusFilter) {
+      if (statusFilter === "NOT_DELIVERED") {
+        if (o.status === "DELIVERED" || o.status === "CANCELLED") {
+          return false;
+        }
+      } else if (statusFilter !== "ALL" && o.status !== statusFilter) {
         return false;
       }
 
@@ -1325,10 +1329,97 @@ export default function OrdersPage() {
         </div>
       </div>
 
+      {/* Always-Visible Compact Search & Quick Filters (works in BOTH Calendar & List views!) */}
+      <div className="rounded-2xl border border-sky-200/90 dark:border-slate-700 bg-white dark:bg-card p-2.5 shadow-xs space-y-2">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-sky-600 pointer-events-none" />
+          <Input
+            placeholder="Search person, phone, order #, address..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-9 pr-14 text-xs h-10 rounded-xl border-sky-200 dark:border-slate-700"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              className="absolute right-2 top-1/2 -translate-y-1/2 h-6 px-2 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-700 dark:bg-slate-800 dark:text-sky-300 text-[10px] font-black cursor-pointer"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+          <button
+            type="button"
+            onClick={() => {
+              setStatusFilter("ALL");
+              setPaymentFilter("ALL");
+            }}
+            className={`shrink-0 px-3 py-1.5 rounded-full text-[11px] font-black transition-all cursor-pointer whitespace-nowrap ${
+              statusFilter === "ALL" && paymentFilter === "ALL"
+                ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs"
+                : "bg-sky-50 text-sky-800 border border-sky-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
+            }`}
+          >
+            All ({orders.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPaymentFilter(paymentFilter === "PAID" ? "ALL" : "PAID")}
+            className={`shrink-0 px-3 py-1.5 rounded-full text-[11px] font-black transition-all cursor-pointer whitespace-nowrap ${
+              paymentFilter === "PAID"
+                ? "bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-xs"
+                : "bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-slate-800 dark:text-emerald-300 dark:border-slate-700"
+            }`}
+          >
+            Paid
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPaymentFilter(paymentFilter === "DUE" ? "ALL" : "DUE")}
+            className={`shrink-0 px-3 py-1.5 rounded-full text-[11px] font-black transition-all cursor-pointer whitespace-nowrap ${
+              paymentFilter === "DUE"
+                ? "bg-gradient-to-r from-rose-500 to-red-500 text-white shadow-xs"
+                : "bg-rose-50 text-rose-700 border border-rose-200 dark:bg-slate-800 dark:text-rose-300 dark:border-slate-700"
+            }`}
+          >
+            Unpaid
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStatusFilter(statusFilter === "DELIVERED" ? "ALL" : "DELIVERED")}
+            className={`shrink-0 px-3 py-1.5 rounded-full text-[11px] font-black transition-all cursor-pointer whitespace-nowrap ${
+              statusFilter === "DELIVERED"
+                ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs"
+                : "bg-blue-50 text-blue-700 border border-blue-200 dark:bg-slate-800 dark:text-sky-300 dark:border-slate-700"
+            }`}
+          >
+            Delivered
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStatusFilter(statusFilter === "NOT_DELIVERED" ? "ALL" : "NOT_DELIVERED")}
+            className={`shrink-0 px-3 py-1.5 rounded-full text-[11px] font-black transition-all cursor-pointer whitespace-nowrap ${
+              statusFilter === "NOT_DELIVERED"
+                ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-xs"
+                : "bg-amber-50 text-amber-800 border border-amber-200 dark:bg-slate-800 dark:text-amber-300 dark:border-slate-700"
+            }`}
+          >
+            Not Delivered
+          </button>
+        </div>
+      </div>
+
       {/* Interactive Date-Wise Booking Calendar */}
       {viewMode === "calendar" && (
         <OrderBookingCalendar
-          orders={orders}
+          orders={filteredOrders}
           selectedDate={selectedCalendarDate}
           onSelectDate={(dateStr) => setSelectedCalendarDate(dateStr)}
           onBookForDate={(dateStr) => openCreateModal(dateStr)}
