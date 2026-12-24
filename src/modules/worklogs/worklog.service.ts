@@ -21,6 +21,18 @@ export interface StaffWorkLogRow {
   updated_at: string;
 }
 
+export interface StaffPaymentRow {
+  id: string;
+  voucher_number: string;
+  staff_id: string;
+  payment_date: string;
+  period_month: string;
+  amount: number;
+  payment_method: string;
+  notes: string | null;
+  created_at: string;
+}
+
 export interface StaffPayrollRow {
   staffId: string;
   fullName: string;
@@ -44,6 +56,7 @@ export interface StaffPayrollRow {
   alreadyPaid: number;
   balanceToPay: number;
   logs: StaffWorkLogRow[];
+  payments: StaffPaymentRow[];
 }
 
 export interface PayrollOverviewData {
@@ -316,9 +329,12 @@ export async function getPayrollOverview(params: {
         .order("work_date", { ascending: false }),
       supabase
         .from("salary_payments")
-        .select("staff_id, net_paid, amount_paid, payment_date")
+        .select(
+          "id, voucher_number, staff_id, net_paid, amount_paid, payment_method, payment_date, period_month, notes, created_at"
+        )
         .gte("payment_date", startDate)
-        .lte("payment_date", endDate),
+        .lte("payment_date", endDate)
+        .order("payment_date", { ascending: false }),
     ]);
 
     const defaultRates: WorkRates = {
@@ -329,15 +345,35 @@ export async function getPayrollOverview(params: {
 
     const logs = (logsRes.data || []) as StaffWorkLogRow[];
     const payments = (paymentsRes.data || []) as Array<{
+      id: string;
+      voucher_number?: string;
       staff_id: string;
       net_paid?: number;
       amount_paid?: number;
+      payment_method?: string;
+      payment_date: string;
+      period_month?: string;
+      notes?: string | null;
+      created_at?: string;
     }>;
 
     const staffRows: StaffPayrollRow[] = (staffRes.data || [])
       .filter((p) => p.role === "staff" || logs.some((l) => l.staff_id === p.id))
       .map((p) => {
         const myLogs = logs.filter((l) => l.staff_id === p.id);
+        const myPayments: StaffPaymentRow[] = payments
+          .filter((pay) => pay.staff_id === p.id)
+          .map((pay) => ({
+            id: pay.id,
+            voucher_number: pay.voucher_number || "PAY",
+            staff_id: pay.staff_id,
+            payment_date: pay.payment_date,
+            period_month: pay.period_month || pay.payment_date,
+            amount: Number(pay.net_paid || pay.amount_paid || 0),
+            payment_method: pay.payment_method || "CASH",
+            notes: pay.notes || null,
+            created_at: pay.created_at || pay.payment_date,
+          }));
         const jarDeliveryCount = myLogs.reduce((s, l) => s + Number(l.delivery_count || 0), 0);
         const pettyDeliveryCount = myLogs.reduce((s, l) => s + Number(l.petty_delivery_count || 0), 0);
         const refillingCount = myLogs.reduce((s, l) => s + Number(l.refilling_count || 0), 0);
@@ -359,9 +395,7 @@ export async function getPayrollOverview(params: {
         const totalEarned =
           Math.round((jarDeliveryEarned + pettyDeliveryEarned + refillingEarned) * 100) / 100;
 
-        const alreadyPaid = payments
-          .filter((pay) => pay.staff_id === p.id)
-          .reduce((s, pay) => s + Number(pay.net_paid || pay.amount_paid || 0), 0);
+        const alreadyPaid = myPayments.reduce((s, pay) => s + pay.amount, 0);
 
         const balanceToPay = Math.max(0, Math.round((totalEarned - alreadyPaid) * 100) / 100);
 
@@ -391,6 +425,7 @@ export async function getPayrollOverview(params: {
           alreadyPaid,
           balanceToPay,
           logs: myLogs,
+          payments: myPayments,
         };
       });
 

@@ -210,3 +210,62 @@ export async function updateSupplier(
     return { success: false, error: message };
   }
 }
+
+export async function deleteSupplier(
+  supplierId: string
+): Promise<ActionResponse<{ deleted: boolean }>> {
+  try {
+    if (!supplierId) {
+      return { success: false, error: "Supplier ID is required." };
+    }
+    const supabase = await createClient();
+
+    const { data: existing, error: fetchErr } = await supabase
+      .from("suppliers")
+      .select("id, name, location_id")
+      .eq("id", supplierId)
+      .maybeSingle();
+
+    if (fetchErr || !existing) {
+      return { success: false, error: fetchErr?.message || "Supplier not found." };
+    }
+
+    const [poRes, payRes] = await Promise.all([
+      supabase
+        .from("purchases")
+        .select("id", { count: "exact", head: true })
+        .eq("supplier_id", supplierId),
+      supabase
+        .from("supplier_payments")
+        .select("id", { count: "exact", head: true })
+        .eq("supplier_id", supplierId),
+    ]);
+
+    const poCount = poRes.count || 0;
+    const payCount = payRes.count || 0;
+    if (poCount > 0 || payCount > 0) {
+      return {
+        success: false,
+        error: `Cannot delete "${existing.name}" because it has ${poCount} purchase order(s) and ${payCount} payment(s). Mark the supplier inactive instead to keep your financial audit trail intact.`,
+      };
+    }
+
+    const { error: deleteErr } = await supabase
+      .from("suppliers")
+      .delete()
+      .eq("id", supplierId);
+
+    if (deleteErr) {
+      return { success: false, error: deleteErr.message };
+    }
+
+    if (existing.location_id) {
+      await supabase.from("locations").delete().eq("id", existing.location_id);
+    }
+
+    return { success: true, data: { deleted: true } };
+  } catch (err: unknown) {
+    const message = formatErrorMessage(err, "Failed to delete supplier.");
+    return { success: false, error: message };
+  }
+}

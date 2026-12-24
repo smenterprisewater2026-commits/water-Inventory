@@ -13,6 +13,7 @@ import {
   Plus,
   Minus,
   Save,
+  BookOpen,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -21,6 +22,7 @@ import { LoadingState } from "@/components/ui/LoadingState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { useToast } from "@/components/ui/Toast";
 import { useSubmitLoadingSync } from "@/components/providers/SubmitOverlayProvider";
+import { StaffKhataModal } from "@/components/payroll/StaffKhataModal";
 import {
   getPayrollOverview,
   PayrollOverviewData,
@@ -92,6 +94,13 @@ export default function PieceRatePayrollPage() {
   const [payAmount, setPayAmount] = React.useState("");
   const [payMethod, setPayMethod] = React.useState<"CASH" | "UPI" | "BANK_TRANSFER">("CASH");
   const [payNotes, setPayNotes] = React.useState("");
+
+  // Staff Khata / Ledger modal (stores staffId so it stays live after refresh)
+  const [khataStaffId, setKhataStaffId] = React.useState<string | null>(null);
+  const khataStaff = React.useMemo(
+    () => (khataStaffId ? data?.staffRows.find((r) => r.staffId === khataStaffId) ?? null : null),
+    [khataStaffId, data?.staffRows]
+  );
 
   const [isSaving, setIsSaving] = React.useState(false);
   useSubmitLoadingSync(isSaving, "Saving Payroll Data...", "বেতন ও কাজের হিসাব সংরক্ষণ হচ্ছে...");
@@ -377,9 +386,13 @@ export default function PieceRatePayrollPage() {
             >
               {/* Staff Header */}
               <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setKhataStaffId(row.staffId)}
+                  className="min-w-0 text-left cursor-pointer group"
+                >
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate">
+                    <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white group-hover:text-sky-600 dark:group-hover:text-sky-400 truncate transition-colors">
                       {row.fullName}
                     </h3>
                     {row.hasCustomRates && (
@@ -389,9 +402,9 @@ export default function PieceRatePayrollPage() {
                     )}
                   </div>
                   <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                    {row.phone}
+                    {row.phone} • Tap for Khata
                   </p>
-                </div>
+                </button>
 
                 {row.totalEarned > 0 && (
                   <div className="text-right shrink-0">
@@ -469,7 +482,16 @@ export default function PieceRatePayrollPage() {
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center gap-1.5 pt-1">
+              <div className="grid grid-cols-2 sm:flex items-center gap-1.5 pt-1">
+                <Button
+                  size="sm"
+                  onClick={() => setKhataStaffId(row.staffId)}
+                  className="h-9 px-3 text-xs font-black rounded-xl bg-gradient-to-r from-indigo-500 to-blue-600 text-white gap-1 cursor-pointer"
+                >
+                  <BookOpen className="h-3.5 w-3.5" />
+                  Khata
+                </Button>
+
                 <Button
                   size="sm"
                   onClick={() => {
@@ -509,7 +531,7 @@ export default function PieceRatePayrollPage() {
                     setPayAmount(row.balanceToPay > 0 ? String(row.balanceToPay) : "");
                     setPayNotes("");
                   }}
-                  className="flex-1 h-9 text-xs font-black rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white gap-1 cursor-pointer"
+                  className="sm:flex-1 h-9 text-xs font-black rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white gap-1 cursor-pointer"
                 >
                   <Wallet className="h-3.5 w-3.5" />
                   {row.balanceToPay > 0 ? `Pay ${formatCurrency(row.balanceToPay)}` : "Pay Staff"}
@@ -619,6 +641,35 @@ export default function PieceRatePayrollPage() {
           </Button>
         </form>
       </Dialog>
+
+      {/* Modal 5: Staff Payroll Khata / Ledger */}
+      <StaffKhataModal
+        staff={khataStaff}
+        startDate={startDate}
+        endDate={endDate}
+        onClose={() => setKhataStaffId(null)}
+        onLogWork={(staffRow, date) => {
+          const targetDate = date || endDate;
+          const existing = staffRow.logs.find((l) => l.work_date === targetDate);
+          setLogStaff(staffRow);
+          setLogDate(targetDate);
+          setLogJar(existing?.delivery_count ?? 0);
+          setLogPetty(existing?.petty_delivery_count ?? 0);
+          setLogRef(existing?.refilling_count ?? 0);
+          setLogNotes(existing?.notes ?? "");
+        }}
+        onEditRates={(staffRow) => {
+          setRateStaff(staffRow);
+          setCustomJar(staffRow.rawJarDeliveryRate !== null ? String(staffRow.rawJarDeliveryRate) : "");
+          setCustomPetty(staffRow.rawPettyDeliveryRate !== null ? String(staffRow.rawPettyDeliveryRate) : "");
+          setCustomRef(staffRow.rawRefillingRate !== null ? String(staffRow.rawRefillingRate) : "");
+        }}
+        onPay={(staffRow) => {
+          setPayStaff(staffRow);
+          setPayAmount(staffRow.balanceToPay > 0 ? String(staffRow.balanceToPay) : "");
+          setPayNotes("");
+        }}
+      />
     </div>
   );
 }

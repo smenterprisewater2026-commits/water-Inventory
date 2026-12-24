@@ -12,6 +12,7 @@ import {
   History,
   RefreshCw,
   Pencil,
+  Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
@@ -23,7 +24,12 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { Pagination } from "@/components/ui/Pagination";
 import { useToast } from "@/components/ui/Toast";
 import { useSubmitLoadingSync } from "@/components/providers/SubmitOverlayProvider";
-import { getSuppliers, createSupplier, updateSupplier } from "@/modules/suppliers/supplier.service";
+import {
+  getSuppliers,
+  createSupplier,
+  updateSupplier,
+  deleteSupplier,
+} from "@/modules/suppliers/supplier.service";
 import {
   SupplierRecord,
   SupplierInput,
@@ -128,7 +134,37 @@ export default function SuppliersPage() {
   const [payNotes, setPayNotes] = React.useState("");
   const [isPayingSupplier, setIsPayingSupplier] = React.useState(false);
 
+  // Delete Supplier Confirmation Modal
+  const [supplierToDelete, setSupplierToDelete] = React.useState<SupplierRecord | null>(null);
+  const [isDeletingSupplier, setIsDeletingSupplier] = React.useState(false);
+
   useSubmitLoadingSync(isPayingSupplier, "Recording Supplier Payment...", "সাপ্লায়ার পেমেন্ট সংরক্ষণ হচ্ছে...");
+  useSubmitLoadingSync(isDeletingSupplier, "Deleting Supplier...", "সাপ্লায়ার মুছে ফেলা হচ্ছে...");
+
+  const handleConfirmDeleteSupplier = async () => {
+    if (!supplierToDelete) return;
+    setIsDeletingSupplier(true);
+    try {
+      const res = await deleteSupplier(supplierToDelete.id);
+      if (!res.success) {
+        addToast({
+          type: "error",
+          title: "Cannot Delete Supplier",
+          message: res.error || "Failed to delete supplier.",
+        });
+        return;
+      }
+      addToast({
+        type: "success",
+        title: "Supplier Deleted",
+        message: `"${supplierToDelete.name}" has been removed.`,
+      });
+      setSupplierToDelete(null);
+      await loadData(true);
+    } finally {
+      setIsDeletingSupplier(false);
+    }
+  };
 
   const openPaySupplierModal = (s: SupplierRecord, po?: PurchaseRecord, overrideDue?: number) => {
     setPaySupplier(s);
@@ -742,6 +778,17 @@ export default function SuppliersPage() {
                   <Pencil className="h-3.5 w-3.5" />
                   <span className="sm:hidden text-xs font-bold ml-1">Edit</span>
                 </Button>
+
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setSupplierToDelete(s)}
+                  className="h-9 px-3 sm:w-9 sm:p-0 shrink-0 rounded-xl border-rose-200 dark:border-rose-800/60 bg-white dark:bg-slate-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                  aria-label="Delete supplier"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span className="sm:hidden text-xs font-bold ml-1">Delete</span>
+                </Button>
               </div>
             </div>
             );
@@ -1260,6 +1307,46 @@ export default function SuppliersPage() {
             Confirm Payment
           </Button>
         </form>
+      </Dialog>
+
+      {/* Delete Supplier Confirmation Dialog */}
+      <Dialog
+        isOpen={Boolean(supplierToDelete)}
+        onClose={() => !isDeletingSupplier && setSupplierToDelete(null)}
+        title="Delete Supplier?"
+        description={
+          supplierToDelete
+            ? `Are you sure you want to delete "${supplierToDelete.name}"?`
+            : ""
+        }
+      >
+        <div className="space-y-4">
+          <div className="rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/30 p-3 text-xs font-semibold text-rose-800 dark:text-rose-200">
+            This permanently removes the supplier if they have no purchase orders or payment history. Suppliers with existing POs or payments cannot be deleted to protect your audit trail.
+          </div>
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setSupplierToDelete(null)}
+              disabled={isDeletingSupplier}
+              className="h-10 px-4 rounded-xl text-xs font-bold"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleConfirmDeleteSupplier}
+              disabled={isDeletingSupplier}
+              className="h-10 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black gap-1.5 cursor-pointer"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              {isDeletingSupplier ? "Deleting..." : "Delete Supplier"}
+            </Button>
+          </div>
+        </div>
       </Dialog>
     </div>
   );
