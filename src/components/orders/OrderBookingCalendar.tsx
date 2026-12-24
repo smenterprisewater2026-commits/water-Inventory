@@ -15,12 +15,14 @@ import {
   Phone,
   MapPin,
   Pencil,
+  RotateCcw,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { OrderRecord } from "@/modules/orders/order.schema";
 import { formatCurrency } from "@/lib/utils";
 import { parseWalkInOrder } from "@/lib/walkin";
 import { formatISTTime } from "@/lib/ist";
+import { ReturnOrderItemsModal } from "@/components/orders/ReturnOrderItemsModal";
 
 interface OrderBookingCalendarProps {
   orders: OrderRecord[];
@@ -125,6 +127,7 @@ export function OrderBookingCalendar({
     return cells;
   }, [viewMonth]);
 
+  const [orderToReturn, setOrderToReturn] = React.useState<OrderRecord | null>(null);
   const goToPrevMonth = () => {
     setViewMonth((prev) =>
       prev.month === 0 ? { year: prev.year - 1, month: 11 } : { year: prev.year, month: prev.month - 1 }
@@ -555,6 +558,18 @@ export function OrderBookingCalendar({
                         </div>
                       )}
 
+                      {isDelivered && (
+                        <Button
+                          size="sm"
+                          onClick={() => setOrderToReturn(order)}
+                          className="h-8 px-2.5 text-xs font-black bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white gap-1 cursor-pointer"
+                          aria-label="Return items"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          Return
+                        </Button>
+                      )}
+
                       {onEditOrder && (
                         <Button
                           size="sm"
@@ -601,6 +616,16 @@ export function OrderBookingCalendar({
           )}
         </div>
       </div>
+      <ReturnOrderItemsModal
+        order={orderToReturn}
+        isOpen={Boolean(orderToReturn)}
+        onClose={() => setOrderToReturn(null)}
+        onReturned={() => {
+          if (typeof window !== "undefined") {
+            window.location.reload();
+          }
+        }}
+      />
     </div>
   );
 }
