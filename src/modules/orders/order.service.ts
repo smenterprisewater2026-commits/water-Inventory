@@ -684,6 +684,8 @@ export async function updateOrder(
           quantity: item.quantity,
           unit_price: item.unit_price,
         })),
+        p_payment_status: validated.payment_status ?? null,
+        p_payment_method: validated.payment_method ?? "CASH",
       }
     );
 

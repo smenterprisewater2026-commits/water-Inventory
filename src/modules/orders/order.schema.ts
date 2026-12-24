@@ -54,6 +54,8 @@ export const UpdateOrderSchema = z.object({
     z.string().uuid().nullable().optional()
   ),
   notes: z.string().max(500).optional().nullable(),
+  payment_status: z.enum(["UNPAID", "PAID"]).optional().nullable(),
+  payment_method: z.enum(["CASH", "UPI", "BANK_TRANSFER"]).optional().nullable(),
   items: z.array(OrderItemSchema).min(1, "At least one product item is required"),
 });
 

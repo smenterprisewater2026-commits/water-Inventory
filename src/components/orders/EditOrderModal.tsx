@@ -43,6 +43,8 @@ export function EditOrderModal({
   const [deliveryAddress, setDeliveryAddress] = React.useState("");
   const [assignedStaffId, setAssignedStaffId] = React.useState("");
   const [notes, setNotes] = React.useState("");
+  const [paymentStatus, setPaymentStatus] = React.useState<"UNPAID" | "PAID">("UNPAID");
+  const [paymentMethod, setPaymentMethod] = React.useState<"CASH" | "UPI" | "BANK_TRANSFER">("CASH");
   const [rows, setRows] = React.useState<EditableRow[]>([]);
   const [isSaving, setIsSaving] = React.useState(false);
 
@@ -58,6 +60,8 @@ export function EditOrderModal({
     setDeliveryAddress(order.delivery_address || "");
     setAssignedStaffId(order.assigned_staff_id || "");
     setNotes(order.notes || "");
+    setPaymentStatus(order.payment_status === "PAID" ? "PAID" : "UNPAID");
+    setPaymentMethod("CASH");
     setRows(
       (order.items || []).map((item) => ({
         product_id: item.product_id,
@@ -169,6 +173,8 @@ export function EditOrderModal({
         delivery_address: deliveryAddress.trim() || order.delivery_address || "Customer Address",
         assigned_staff_id: assignedStaffId || null,
         notes: notes.trim() || null,
+        payment_status: paymentStatus,
+        payment_method: paymentMethod,
         items,
       });
 
@@ -345,6 +351,67 @@ export function EditOrderModal({
               </div>
             ))}
           </div>
+        </div>
+
+        {/* Payment Status Override (PAID <-> UNPAID) */}
+        <div className="rounded-2xl border-2 border-sky-200 dark:border-sky-700/60 bg-white dark:bg-slate-900 p-3 space-y-2 shadow-xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-black uppercase tracking-wider text-blue-900 dark:text-sky-200">
+              Payment Status (পেমেন্ট স্ট্যাটাস)
+            </span>
+            <span
+              className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                paymentStatus === "PAID"
+                  ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
+                  : "bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300"
+              }`}
+            >
+              {paymentStatus === "PAID" ? "PAID" : "UNPAID / DUE"}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setPaymentStatus("UNPAID")}
+              className={`h-10 rounded-xl text-xs font-black transition-all cursor-pointer border-2 ${
+                paymentStatus === "UNPAID"
+                  ? "bg-gradient-to-r from-rose-500 to-red-500 text-white border-rose-600 shadow-sm"
+                  : "bg-rose-50 text-rose-700 border-rose-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
+              }`}
+            >
+              Unpaid / Due (বাকি)
+            </button>
+            <button
+              type="button"
+              onClick={() => setPaymentStatus("PAID")}
+              className={`h-10 rounded-xl text-xs font-black transition-all cursor-pointer border-2 ${
+                paymentStatus === "PAID"
+                  ? "bg-gradient-to-r from-emerald-500 to-teal-500 text-white border-emerald-600 shadow-sm"
+                  : "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
+              }`}
+            >
+              Paid (পরিশোধিত)
+            </button>
+          </div>
+
+          {paymentStatus === "PAID" && (
+            <select
+              value={paymentMethod}
+              onChange={(e) => setPaymentMethod(e.target.value as "CASH" | "UPI" | "BANK_TRANSFER")}
+              className="w-full h-9 rounded-xl border border-sky-200 dark:border-slate-700 bg-sky-50/40 dark:bg-slate-950 px-3 text-xs font-bold text-slate-900 dark:text-white"
+            >
+              <option value="CASH">Cash</option>
+              <option value="UPI">UPI</option>
+              <option value="BANK_TRANSFER">Bank Transfer</option>
+            </select>
+          )}
+
+          {order.payment_status === "PAID" && paymentStatus === "UNPAID" && (
+            <p className="text-[11px] font-bold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-xl p-2">
+              Saving will remove the wrong payment record and add {formatCurrency(totalAmount)} back to the customer&apos;s due balance.
+            </p>
+          )}
         </div>
 
         {/* Notes */}
