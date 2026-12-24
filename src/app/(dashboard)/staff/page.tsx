@@ -97,6 +97,7 @@ export default function StaffManagementPage() {
   const [dailyOrders, setDailyOrders] = React.useState<OrderRecord[]>(() => initialData.dailyOrders || []);
   const [isLoadingOrders, setIsLoadingOrders] = React.useState<boolean>(() => initialData.dailyOrders.length === 0);
   const [expandedStaffIds, setExpandedStaffIds] = React.useState<Record<string, boolean>>({});
+  const [staffViewFilter, setStaffViewFilter] = React.useState<string>("ALL");
 
   // Direct Delivery Execution Modal State
   const [orderToDeliver, setOrderToDeliver] = React.useState<OrderRecord | null>(null);
@@ -739,207 +740,201 @@ export default function StaffManagementPage() {
           TAB 1: DAILY DELIVERIES & STOPS TRACKER
           ========================================================================= */}
       {activeTab === "deliveries" && (
-        <div className="space-y-6">
-          {/* Date Selector & Action Toolbar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-card border border-border shadow-xs">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs font-bold text-muted-foreground flex items-center gap-1.5">
-                <Calendar className="h-4 w-4 text-primary" />
-                Select Date (তারিখ):
-              </span>
-
-              <button
-                type="button"
-                onClick={() => setSelectedDate(new Date().toISOString().split("T")[0])}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border cursor-pointer active:scale-95 ${
-                  selectedDate === new Date().toISOString().split("T")[0]
-                    ? "bg-primary text-white border-primary shadow-xs"
-                    : "bg-muted/40 text-foreground border-border hover:bg-muted"
-                }`}
-              >
-                Today (আজ)
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  const d = new Date();
-                  d.setDate(d.getDate() - 1);
-                  setSelectedDate(d.toISOString().split("T")[0]);
-                }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border cursor-pointer active:scale-95 ${
-                  selectedDate ===
-                  new Date(Date.now() - 86400000).toISOString().split("T")[0]
-                    ? "bg-primary text-white border-primary shadow-xs"
-                    : "bg-muted/40 text-foreground border-border hover:bg-muted"
-                }`}
-              >
-                Yesterday (গতকাল)
-              </button>
-
-              <Input
-                type="date"
-                value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
-                className="h-8 text-xs w-36 font-semibold"
-              />
-            </div>
-
+        <div className="space-y-3">
+          {/* 1. Compact 1-Row Date & Refresh Bar */}
+          <div className="flex items-center gap-1.5 p-2 rounded-2xl bg-card border border-border shadow-xs overflow-x-auto no-scrollbar">
+            <Calendar className="h-4 w-4 text-sky-600 shrink-0 ml-1" />
+            <button
+              type="button"
+              onClick={() => setSelectedDate(new Date().toISOString().split("T")[0])}
+              className={`shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-black transition-all cursor-pointer active:scale-95 ${
+                selectedDate === new Date().toISOString().split("T")[0]
+                  ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs"
+                  : "bg-muted text-foreground"
+              }`}
+            >
+              Today
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const d = new Date();
+                d.setDate(d.getDate() - 1);
+                setSelectedDate(d.toISOString().split("T")[0]);
+              }}
+              className={`shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-black transition-all cursor-pointer active:scale-95 ${
+                selectedDate === new Date(Date.now() - 86400000).toISOString().split("T")[0]
+                  ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs"
+                  : "bg-muted text-foreground"
+              }`}
+            >
+              Yesterday
+            </button>
+            <Input
+              type="date"
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value)}
+              className="h-8 text-xs w-32 sm:w-36 font-bold shrink-0 px-2"
+            />
             <Button
               variant="outline"
               size="sm"
               onClick={() => loadOrdersForDate(selectedDate, true)}
               disabled={isLoadingOrders}
-              className="gap-1.5 text-xs font-bold"
+              className="h-8 w-8 p-0 shrink-0 ml-auto rounded-xl cursor-pointer"
+              aria-label="Refresh deliveries"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${isLoadingOrders ? "animate-spin" : ""}`} />
-              Refresh
             </Button>
           </div>
 
-          {/* Daily Aggregate KPI Strip */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            {/* Tile 1: Total Completed Deliveries */}
-            <div className="p-4 rounded-2xl border-2 border-sky-400 dark:border-sky-500/50 bg-gradient-to-br from-sky-500/15 via-blue-500/10 to-indigo-500/15 dark:from-sky-950/40 dark:via-blue-950/30 dark:to-indigo-950/40 shadow-sm flex flex-col justify-between">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-black uppercase tracking-wider text-sky-900 dark:text-sky-300">
-                  ডেলিভারি সম্পন্ন (Done)
-                </span>
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500 text-white shadow-md shadow-sky-500/30">
-                  <Truck className="h-5 w-5" />
-                </div>
-              </div>
-              <div className="mt-2.5">
-                <span className="text-2xl sm:text-3xl font-black text-sky-800 dark:text-sky-200 block">
-                  {dailyDeliveredOrders.length}{" "}
-                  <span className="text-xs font-bold text-sky-700/80 dark:text-sky-400">/ {dailyTotalOrders} Orders</span>
-                </span>
-                <span className="text-[11px] text-sky-800 dark:text-sky-300 font-bold block mt-0.5">
-                  {dailyTotalOrders > 0
-                    ? `${Math.round((dailyDeliveredOrders.length / dailyTotalOrders) * 100)}% route completed`
-                    : "No orders scheduled"}
-                </span>
-              </div>
+          {/* 2. Compact Single-Row 4-Column Mini-KPI Strip */}
+          <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5">
+            <div className="rounded-2xl border-2 border-sky-300 dark:border-sky-700/60 bg-sky-50/90 dark:bg-sky-950/35 px-1.5 py-2 text-center shadow-xs">
+              <span className="text-[9px] font-black uppercase text-sky-700 dark:text-sky-300 block">
+                Done
+              </span>
+              <span className="text-sm sm:text-xl font-black text-sky-800 dark:text-sky-200 tabular-nums leading-tight block mt-0.5">
+                {dailyDeliveredOrders.length}/{dailyTotalOrders}
+              </span>
             </div>
 
-            {/* Tile 2: Jars Delivered */}
-            <div className="p-4 rounded-2xl border-2 border-emerald-400 dark:border-emerald-500/50 bg-gradient-to-br from-emerald-500/15 via-teal-500/10 to-emerald-500/15 dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-emerald-950/40 shadow-sm flex flex-col justify-between">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-black uppercase tracking-wider text-emerald-900 dark:text-emerald-300">
-                  জার ডেলিভারি সম্পন্ন (Jars Delivered)
-                </span>
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500 text-white shadow-md shadow-emerald-500/30">
-                  <Droplets className="h-5 w-5" />
-                </div>
-              </div>
-              <div className="mt-2.5">
-                <span className="text-2xl sm:text-3xl font-black text-emerald-800 dark:text-emerald-200 block">
-                  {dailyTotalJarsDelivered}{" "}
-                  <span className="text-xs font-bold text-emerald-700/80 dark:text-emerald-400">Jars</span>
-                </span>
-                <span className="text-[11px] text-emerald-800 dark:text-emerald-300 font-bold block mt-0.5">
-                  Customer custody delivered
-                </span>
-              </div>
+            <div className="rounded-2xl border-2 border-emerald-300 dark:border-emerald-700/60 bg-emerald-50/90 dark:bg-emerald-950/35 px-1.5 py-2 text-center shadow-xs">
+              <span className="text-[9px] font-black uppercase text-emerald-700 dark:text-emerald-300 block">
+                Given
+              </span>
+              <span className="text-sm sm:text-xl font-black text-emerald-800 dark:text-emerald-200 tabular-nums leading-tight block mt-0.5">
+                {dailyTotalJarsDelivered}
+              </span>
             </div>
 
-            {/* Tile 3: Jars Collected */}
-            <div className="p-4 rounded-2xl border-2 border-amber-400 dark:border-amber-500/50 bg-gradient-to-br from-amber-500/15 via-orange-500/10 to-amber-500/15 dark:from-amber-950/40 dark:via-orange-950/30 dark:to-amber-950/40 shadow-sm flex flex-col justify-between">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-black uppercase tracking-wider text-amber-900 dark:text-amber-300">
-                  জার ফেরত এসেছে (Jars Collected)
-                </span>
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500 text-white shadow-md shadow-amber-500/30">
-                  <RotateCcw className="h-5 w-5" />
-                </div>
-              </div>
-              <div className="mt-2.5 flex items-center justify-between gap-2 flex-wrap">
-                <div>
-                  <span className="text-2xl sm:text-3xl font-black text-amber-800 dark:text-amber-200 block">
-                    {dailyTotalEmptyCollected}{" "}
-                    <span className="text-xs font-bold text-amber-700/80 dark:text-amber-400">Jars</span>
-                  </span>
-                  <span className="text-[11px] text-amber-800 dark:text-amber-300 font-bold block mt-0.5">
-                    Ready to return to godown
-                  </span>
-                </div>
-                {staffList.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => openReturnModal(staffList[0]?.id || "", staffList[0]?.full_name || "Staff", dailyTotalEmptyCollected)}
-                    className="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-amber-600 hover:bg-amber-700 text-white flex items-center justify-center gap-1 shadow-xs cursor-pointer active:scale-95"
-                  >
-                    <Boxes className="h-3.5 w-3.5" />
-                    <span>স্টকে জমা দিন</span>
-                  </button>
-                )}
-              </div>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (staffList.length > 0) {
+                  openReturnModal(staffList[0]?.id || "", staffList[0]?.full_name || "Staff", dailyTotalEmptyCollected);
+                }
+              }}
+              className="rounded-2xl border-2 border-amber-300 dark:border-amber-700/60 bg-amber-50/90 dark:bg-amber-950/35 px-1.5 py-2 text-center shadow-xs cursor-pointer active:scale-95"
+              title="Tap to return empty jars to stock"
+            >
+              <span className="text-[9px] font-black uppercase text-amber-800 dark:text-amber-300 block">
+                Empty
+              </span>
+              <span className="text-sm sm:text-xl font-black text-amber-800 dark:text-amber-200 tabular-nums leading-tight block mt-0.5">
+                {dailyTotalEmptyCollected}
+              </span>
+            </button>
 
-            {/* Tile 4: Total Payment Collected */}
-            <div className="p-4 rounded-2xl border-2 border-purple-400 dark:border-purple-500/50 bg-gradient-to-br from-purple-500/15 via-violet-500/10 to-indigo-500/15 dark:from-purple-950/40 dark:via-violet-950/30 dark:to-indigo-950/40 shadow-sm flex flex-col justify-between">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-black uppercase tracking-wider text-purple-900 dark:text-purple-300">
-                  মোট টাকা আদায় (Cash & UPI)
-                </span>
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-500 text-white shadow-md shadow-purple-500/30">
-                  <DollarSign className="h-5 w-5" />
-                </div>
-              </div>
-              <div className="mt-2.5">
-                <span className="text-2xl sm:text-3xl font-black text-purple-800 dark:text-purple-200 block">
-                  {formatCurrency(dailyTotalCashCollected)}
-                </span>
-                <span className="text-[11px] text-purple-800 dark:text-purple-300 font-bold block mt-0.5">
-                  Driver settlement balance
-                </span>
-              </div>
+            <div className="rounded-2xl border-2 border-purple-300 dark:border-purple-700/60 bg-purple-50/90 dark:bg-purple-950/35 px-1.5 py-2 text-center shadow-xs">
+              <span className="text-[9px] font-black uppercase text-purple-800 dark:text-purple-300 block">
+                Cash
+              </span>
+              <span className="text-xs sm:text-xl font-black text-purple-800 dark:text-purple-200 tabular-nums leading-tight block mt-0.5 truncate">
+                {formatCurrency(dailyTotalCashCollected)}
+              </span>
             </div>
           </div>
 
-          {/* Unassigned Orders Warning Banner (if any) */}
-          {unassignedOrders.length > 0 && (
-            <div className="p-4 rounded-2xl border-2 border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-950/20 space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <AlertCircle className="h-5 w-5 text-amber-600 dark:text-amber-400" />
-                  <span className="text-xs sm:text-sm font-extrabold text-amber-950 dark:text-amber-300">
-                    {unassignedOrders.length} Order(s) Need Staff Assignment (স্টাফ দেওয়া বাকি আছে)
+          {/* 3. Horizontal Staff Quick-Jump Pill Bar (Zero Hunting!) */}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            <button
+              type="button"
+              onClick={() => setStaffViewFilter("ALL")}
+              className={`shrink-0 px-3 py-1.5 rounded-full text-[11px] font-black transition-all cursor-pointer whitespace-nowrap ${
+                staffViewFilter === "ALL"
+                  ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-sm"
+                  : "bg-card text-foreground border border-border"
+              }`}
+            >
+              All ({dailyTotalOrders})
+            </button>
+
+            {unassignedOrders.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setStaffViewFilter(staffViewFilter === "UNASSIGNED" ? "ALL" : "UNASSIGNED")}
+                className={`shrink-0 px-3 py-1.5 rounded-full text-[11px] font-black transition-all cursor-pointer whitespace-nowrap flex items-center gap-1 ${
+                  staffViewFilter === "UNASSIGNED"
+                    ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm"
+                    : "bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-700"
+                }`}
+              >
+                <AlertCircle className="h-3 w-3" />
+                Unassigned ({unassignedOrders.length})
+              </button>
+            )}
+
+            {activeStaffMembers.map((st) => {
+              const sOrders = staffOrdersMap.get(st.id) || [];
+              const sDone = sOrders.filter((o) => o.status === "DELIVERED").length;
+              const isSelected = staffViewFilter === st.id;
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setStaffViewFilter(isSelected ? "ALL" : st.id)}
+                  className={`shrink-0 px-3 py-1.5 rounded-full text-[11px] font-black transition-all cursor-pointer whitespace-nowrap ${
+                    isSelected
+                      ? "bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-sm"
+                      : sOrders.length > 0
+                      ? "bg-white dark:bg-slate-800 text-foreground border-2 border-sky-300 dark:border-sky-700"
+                      : "bg-muted/70 text-muted-foreground border border-border"
+                  }`}
+                >
+                  {st.full_name.split(" ")[0]}{" "}
+                  <span className={isSelected ? "text-sky-100" : "text-sky-700 dark:text-sky-300"}>
+                    {sDone}/{sOrders.length}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* 4. Unassigned Orders Pool (Shown compactly when ALL or UNASSIGNED) */}
+          {unassignedOrders.length > 0 && (staffViewFilter === "UNASSIGNED" || staffViewFilter === "ALL") && (
+            <div className="p-3 rounded-2xl border-2 border-amber-400 dark:border-amber-600 bg-amber-50 dark:bg-amber-950/25 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span className="text-xs font-black text-amber-950 dark:text-amber-200">
+                    {unassignedOrders.length} Unassigned Orders (স্টাফ দেওয়া বাকি)
                   </span>
                 </div>
-                <Badge variant="outline" className="text-[10px] border-amber-400 text-amber-800 dark:text-amber-300 font-bold bg-amber-100 dark:bg-amber-900/40">
-                  Unassigned Pool
-                </Badge>
+                {staffViewFilter === "ALL" && unassignedOrders.length > 2 && (
+                  <button
+                    type="button"
+                    onClick={() => setStaffViewFilter("UNASSIGNED")}
+                    className="text-[10px] font-black text-amber-800 dark:text-amber-300 underline cursor-pointer shrink-0"
+                  >
+                    View all
+                  </button>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-                {unassignedOrders.map((o) => (
-                  <div key={o.id} className="p-3 rounded-xl bg-card border border-border text-xs space-y-1.5 shadow-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono font-bold text-foreground">#{o.order_number}</span>
-                      <span className="font-bold text-primary">{formatCurrency(o.total_amount)}</span>
+                {(staffViewFilter === "UNASSIGNED" ? unassignedOrders : unassignedOrders.slice(0, 2)).map((o) => (
+                  <div key={o.id} className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700/60 text-xs flex items-center justify-between gap-2 shadow-xs">
+                    <div className="min-w-0">
+                      <p className="font-black text-foreground truncate">{o.customer_name}</p>
+                      <p className="text-[10px] text-muted-foreground truncate">
+                        {o.items.reduce((s, i) => s + i.quantity, 0)} items • <strong className="text-sky-700 dark:text-sky-300">{formatCurrency(o.total_amount)}</strong>
+                      </p>
                     </div>
-                    <p className="font-bold text-foreground truncate">{o.customer_name}</p>
-                    <p className="text-[11px] text-muted-foreground truncate">{o.delivery_address}</p>
-                    <div className="pt-1 flex items-center justify-between">
-                      <span className="text-[10px] text-muted-foreground font-semibold">
-                        {o.items.reduce((s, i) => s + i.quantity, 0)} Jars
-                      </span>
-                      <Button
-                        size="sm"
-                        onClick={() => openDeliverModal(o)}
-                        className="h-6 px-2 text-[10px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white"
-                      >
-                        Assign & Deliver ›
-                      </Button>
-                    </div>
+                    <Button
+                      size="sm"
+                      onClick={() => openDeliverModal(o)}
+                      className="h-8 px-2.5 text-[10px] font-black bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl shrink-0 cursor-pointer"
+                    >
+                      Assign ›
+                    </Button>
                   </div>
                 ))}
               </div>
             </div>
           )}
 
-          {/* Individual Staff Delivery Breakdown Cards */}
+          {/* 5. Distinct Color-Coded Staff Execution Cards (Orders Visible Directly!) */}
           {isLoadingOrders ? (
             <div className="py-12 text-center text-xs text-muted-foreground flex flex-col items-center gap-2">
               <RefreshCw className="h-5 w-5 animate-spin text-primary" />
@@ -950,119 +945,135 @@ export default function StaffManagementPage() {
               <p className="font-bold text-foreground text-sm">No Active Staff Members</p>
               <p>Add staff accounts to assign orders and track doorstep deliveries.</p>
             </div>
-          ) : (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between px-1">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
-                  Active Delivery Staff Execution ({activeStaffMembers.length})
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  Date: {selectedDate}
-                </span>
-              </div>
+          ) : staffViewFilter !== "UNASSIGNED" ? (
+            <div className="space-y-3">
+              {activeStaffMembers
+                .filter((st) => staffViewFilter === "ALL" || st.id === staffViewFilter)
+                .map((staff, idx) => {
+                  const staffOrders = staffOrdersMap.get(staff.id) || [];
+                  const deliveredCount = staffOrders.filter((o) => o.status === "DELIVERED").length;
+                  const pct = staffOrders.length > 0 ? Math.round((deliveredCount / staffOrders.length) * 100) : 0;
+                  const totalJars = staffOrders.filter((o) => o.status === "DELIVERED").reduce((sum, o) => {
+                    return sum + (o.actual_quantity_delivered || o.items.reduce((s, i) => s + i.quantity, 0));
+                  }, 0);
+                  const totalEmpties = staffOrders.filter((o) => o.status === "DELIVERED").reduce((sum, o) => {
+                    return sum + (o.empty_jars_collected || 0);
+                  }, 0);
+                  const totalCollected = staffOrders.filter((o) => o.status === "DELIVERED").reduce((sum, o) => {
+                    return sum + Number(o.amount_paid || 0);
+                  }, 0);
 
-              {activeStaffMembers.map((staff, idx) => {
-                const staffOrders = staffOrdersMap.get(staff.id) || [];
-                const deliveredCount = staffOrders.filter((o) => o.status === "DELIVERED").length;
-                const totalJars = staffOrders.filter((o) => o.status === "DELIVERED").reduce((sum, o) => {
-                  return sum + (o.actual_quantity_delivered || o.items.reduce((s, i) => s + i.quantity, 0));
-                }, 0);
-                const totalEmpties = staffOrders.filter((o) => o.status === "DELIVERED").reduce((sum, o) => {
-                  return sum + (o.empty_jars_collected || 0);
-                }, 0);
-                const totalCollected = staffOrders.filter((o) => o.status === "DELIVERED").reduce((sum, o) => {
-                  return sum + Number(o.amount_paid || 0);
-                }, 0);
+                  // Distinct vibrant palette per staff card so each person stands out instantly
+                  const staffPalettes = [
+                    { grad: "from-sky-500 via-blue-600 to-indigo-600", border: "border-sky-400 dark:border-sky-600", tint: "bg-sky-50/70 dark:bg-sky-950/20" },
+                    { grad: "from-emerald-500 via-teal-600 to-cyan-600", border: "border-emerald-400 dark:border-emerald-600", tint: "bg-emerald-50/70 dark:bg-emerald-950/20" },
+                    { grad: "from-indigo-500 via-purple-600 to-fuchsia-600", border: "border-indigo-400 dark:border-indigo-600", tint: "bg-indigo-50/70 dark:bg-indigo-950/20" },
+                    { grad: "from-amber-500 via-orange-500 to-rose-500", border: "border-amber-400 dark:border-amber-600", tint: "bg-amber-50/70 dark:bg-amber-950/20" },
+                    { grad: "from-rose-500 via-pink-600 to-purple-600", border: "border-rose-400 dark:border-rose-600", tint: "bg-rose-50/70 dark:bg-rose-950/20" },
+                  ];
+                  const palette = staffPalettes[idx % staffPalettes.length];
 
-                const isExpanded = expandedStaffIds[staff.id] ?? false;
+                  // Orders are OPEN by default whenever the staff has orders or is selected!
+                  const isExpanded =
+                    expandedStaffIds[staff.id] !== undefined
+                      ? expandedStaffIds[staff.id]
+                      : staffViewFilter === staff.id || staffOrders.length > 0;
 
-                return (
-                  <Card
-                    key={staff.id}
-                    className="border-2 border-sky-300/80 dark:border-sky-700/60 shadow-md overflow-hidden transition-all"
-                  >
-                    {/* Vibrant Staff Summary Header (Tap anywhere to expand/collapse) */}
-                    <div
-                      onClick={() => toggleStaffExpand(staff.id)}
-                      className="p-3.5 sm:p-4 bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 text-white space-y-2.5 cursor-pointer select-none"
+                  return (
+                    <Card
+                      key={staff.id}
+                      className={`border-2 ${palette.border} shadow-md overflow-hidden transition-all`}
                     >
-                      <div className="flex items-center justify-between gap-2.5">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/20 text-white font-black text-base shadow-xs">
-                            {staff.full_name.charAt(0).toUpperCase()}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <h3 className="font-black text-sm sm:text-base text-white truncate">
-                                {staff.full_name}
-                              </h3>
-                              <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-white/20 text-white">
-                                #{idx + 1}
-                              </span>
+                      {/* Distinct Colored Staff Header with Progress Bar */}
+                      <div
+                        onClick={() => toggleStaffExpand(staff.id)}
+                        className={`p-3 bg-gradient-to-r ${palette.grad} text-white space-y-2 cursor-pointer select-none`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/25 text-white font-black text-sm shadow-xs">
+                              {staff.full_name.charAt(0).toUpperCase()}
                             </div>
-                            <a
-                              href={`tel:${staff.phone}`}
-                              onClick={(e) => e.stopPropagation()}
-                              className="text-[11px] text-purple-100 hover:text-white inline-flex items-center gap-1 font-mono"
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <h3 className="font-black text-sm sm:text-base text-white truncate">
+                                  {staff.full_name}
+                                </h3>
+                                <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-white/25 text-white">
+                                  {deliveredCount}/{staffOrders.length} ({pct}%)
+                                </span>
+                              </div>
+                              <a
+                                href={`tel:${staff.phone}`}
+                                onClick={(e) => e.stopPropagation()}
+                                className="text-[11px] text-white/90 hover:text-white inline-flex items-center gap-1 font-mono"
+                              >
+                                <Phone className="h-3 w-3" />
+                                {staff.phone}
+                              </a>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openReturnModal(staff.id, staff.full_name, totalEmpties);
+                              }}
+                              className="h-8 px-2.5 rounded-lg bg-white text-slate-900 font-black text-[11px] flex items-center gap-1 cursor-pointer active:scale-95 shadow-xs"
+                              title="Return collected jars to godown stock"
                             >
-                              <Phone className="h-3 w-3" />
-                              {staff.phone}
-                            </a>
+                              <Boxes className="h-3.5 w-3.5" />
+                              <span>Return</span>
+                            </button>
+
+                            <div className="h-8 w-8 flex items-center justify-center rounded-lg bg-white/20 text-white">
+                              {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                            </div>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openReturnModal(staff.id, staff.full_name, totalEmpties);
-                            }}
-                            className="h-8 px-2.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[11px] flex items-center gap-1 cursor-pointer active:scale-95"
-                            title="Return collected jars to godown stock"
-                          >
-                            <Boxes className="h-3.5 w-3.5" />
-                            <span>Return</span>
-                          </button>
+                        {/* Route Completion Progress Bar */}
+                        <div className="h-1.5 w-full rounded-full bg-white/25 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-white transition-all duration-300"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
 
-                          <div className="h-8 w-8 flex items-center justify-center rounded-lg bg-white/20 text-white">
-                            {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                        {/* Compact 4-Column Mini Stats Strip */}
+                        <div className="grid grid-cols-4 gap-1.5 text-center">
+                          <div className="rounded-lg bg-white/15 py-1 px-1">
+                            <span className="text-[9px] font-bold uppercase text-white/85 block">Done</span>
+                            <span className="text-xs font-black text-white">{deliveredCount}/{staffOrders.length}</span>
+                          </div>
+                          <div className="rounded-lg bg-white/15 py-1 px-1">
+                            <span className="text-[9px] font-bold uppercase text-white/85 block">Given</span>
+                            <span className="text-xs font-black text-white">{totalJars} 💧</span>
+                          </div>
+                          <div className="rounded-lg bg-white/15 py-1 px-1">
+                            <span className="text-[9px] font-bold uppercase text-white/85 block">Empty</span>
+                            <span className="text-xs font-black text-white">{totalEmpties} 🔄</span>
+                          </div>
+                          <div className="rounded-lg bg-white/15 py-1 px-1">
+                            <span className="text-[9px] font-bold uppercase text-white/85 block">Cash</span>
+                            <span className="text-xs font-black text-white truncate block">{formatCurrency(totalCollected)}</span>
                           </div>
                         </div>
                       </div>
 
-                      {/* Compact 4-Column Mini Stats Strip */}
-                      <div className="grid grid-cols-4 gap-1.5 text-center">
-                        <div className="rounded-xl bg-white/15 py-1.5 px-1">
-                          <span className="text-[9px] font-bold uppercase text-purple-100 block">Done</span>
-                          <span className="text-xs font-black text-white">{deliveredCount}/{staffOrders.length}</span>
-                        </div>
-                        <div className="rounded-xl bg-white/15 py-1.5 px-1">
-                          <span className="text-[9px] font-bold uppercase text-purple-100 block">Given</span>
-                          <span className="text-xs font-black text-white">{totalJars} 💧</span>
-                        </div>
-                        <div className="rounded-xl bg-white/15 py-1.5 px-1">
-                          <span className="text-[9px] font-bold uppercase text-purple-100 block">Empty</span>
-                          <span className="text-xs font-black text-white">{totalEmpties} 🔄</span>
-                        </div>
-                        <div className="rounded-xl bg-white/15 py-1.5 px-1">
-                          <span className="text-[9px] font-bold uppercase text-purple-100 block">Cash</span>
-                          <span className="text-xs font-black text-emerald-200 truncate block">{formatCurrency(totalCollected)}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Expandable Compact Colored Delivery Cards */}
-                    {isExpanded && (
-                      <div className="p-3 sm:p-4 bg-purple-500/5 space-y-2.5 animate-in fade-in-50 duration-150">
-                        <div className="flex items-center justify-between text-xs font-extrabold text-foreground">
-                          <span className="flex items-center gap-1.5">
-                            <MapPin className="h-3.5 w-3.5 text-purple-600" />
-                            {staff.full_name} — {staffOrders.length} Stop(s)
-                          </span>
-                          <span className="text-[11px] font-bold text-muted-foreground">
-                            {deliveredCount} সম্পন্ন • {staffOrders.length - deliveredCount} বাকি
-                          </span>
+                      {/* Orders Shown Directly Below Header (No Hidden Arrow Hunt!) */}
+                      {isExpanded && (
+                        <div className={`p-3 sm:p-3.5 ${palette.tint} space-y-2`}>
+                          <div className="flex items-center justify-between text-xs font-extrabold text-foreground">
+                            <span className="flex items-center gap-1.5">
+                              <MapPin className="h-3.5 w-3.5 text-sky-600" />
+                              {staff.full_name} — {staffOrders.length} Stop(s)
+                            </span>
+                            <span className="text-[11px] font-bold text-muted-foreground">
+                              {deliveredCount} সম্পন্ন • {staffOrders.length - deliveredCount} বাকি
+                            </span>
                         </div>
 
                         {staffOrders.length === 0 ? (
@@ -1173,7 +1184,7 @@ export default function StaffManagementPage() {
                 );
               })}
             </div>
-          )}
+          ) : null}
         </div>
       )}
 
