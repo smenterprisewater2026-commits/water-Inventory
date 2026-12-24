@@ -670,3 +670,167 @@ export async function payPieceRateSalary(input: {
     };
   }
 }
+
+/**
+ * Returns ONLY the currently authenticated staff member's own piece-rate
+ * payroll summary, rates, work logs, open advances, and payments for the
+ * selected date range.
+ */
+export async function getMyPayrollLedger(params: {
+  startDate: string;
+  endDate: string;
+}): Promise<ActionResponse<StaffPayrollRow>> {
+  try {
+    const supabase = await createClient();
+    const userId = await getVerifiedUserId(supabase);
+    if (!userId) return { success: false, error: "Authentication required." };
+
+    const { createAdminClient } = await import("@/lib/supabase/server");
+    const admin = createAdminClient();
+    const { startDate, endDate } = params;
+
+    const [settingsRes, profileRes, logsRes, paymentsRes, advancesRes] = await Promise.all([
+      admin
+        .from("business_settings")
+        .select("default_delivery_rate, default_petty_delivery_rate, default_refilling_rate")
+        .limit(1)
+        .maybeSingle(),
+      admin
+        .from("profiles")
+        .select("id, full_name, phone, role, is_active, delivery_rate, petty_delivery_rate, refilling_rate")
+        .eq("id", userId)
+        .single(),
+      admin
+        .from("staff_work_logs")
+        .select("*")
+        .eq("staff_id", userId)
+        .gte("work_date", startDate)
+        .lte("work_date", endDate)
+        .order("work_date", { ascending: false }),
+      admin
+        .from("salary_payments")
+        .select(
+          "id, voucher_number, staff_id, net_paid, amount_paid, advance_deducted, payment_method, payment_date, period_month, notes, created_at"
+        )
+        .eq("staff_id", userId)
+        .gte("payment_date", startDate)
+        .lte("payment_date", endDate)
+        .order("payment_date", { ascending: false }),
+      admin
+        .from("salary_advances")
+        .select(
+          "id, staff_id, amount, amount_deducted, payment_method, advance_date, is_settled, is_deducted, notes, reason, created_at"
+        )
+        .eq("staff_id", userId)
+        .order("advance_date", { ascending: false }),
+    ]);
+
+    if (profileRes.error || !profileRes.data) {
+      return { success: false, error: profileRes.error?.message || "Profile not found." };
+    }
+
+    const p = profileRes.data;
+    const defJar = Number(settingsRes.data?.default_delivery_rate ?? 0);
+    const defPetty = Number(settingsRes.data?.default_petty_delivery_rate ?? 0);
+    const defRef = Number(settingsRes.data?.default_refilling_rate ?? 0);
+
+    const rawJar = p.delivery_rate !== null && p.delivery_rate !== undefined ? Number(p.delivery_rate) : null;
+    const rawPetty = p.petty_delivery_rate !== null && p.petty_delivery_rate !== undefined ? Number(p.petty_delivery_rate) : null;
+    const rawRef = p.refilling_rate !== null && p.refilling_rate !== undefined ? Number(p.refilling_rate) : null;
+
+    const jarDeliveryRate = rawJar ?? defJar;
+    const pettyDeliveryRate = rawPetty ?? defPetty;
+    const refillingRate = rawRef ?? defRef;
+
+    const logs = (logsRes.data || []) as StaffWorkLogRow[];
+    const payments: StaffPaymentRow[] = (paymentsRes.data || []).map((pay) => ({
+      id: pay.id,
+      voucher_number: pay.voucher_number || "PAY",
+      staff_id: pay.staff_id,
+      payment_date: pay.payment_date,
+      period_month: pay.period_month || pay.payment_date,
+      amount: Number(pay.net_paid || pay.amount_paid || 0),
+      advance_deducted: Number(pay.advance_deducted || 0),
+      payment_method: pay.payment_method || "CASH",
+      notes: pay.notes || null,
+      created_at: pay.created_at || pay.payment_date,
+    }));
+
+    const advances: StaffAdvanceRow[] = (advancesRes.data || [])
+      .filter((a) => {
+        const settled = Boolean(a.is_settled || a.is_deducted);
+        if (!settled) return true;
+        return a.advance_date >= startDate && a.advance_date <= endDate;
+      })
+      .map((a) => {
+        const amt = Number(a.amount || 0);
+        const ded = Number(a.amount_deducted || 0);
+        const settled = Boolean(a.is_settled || a.is_deducted || ded >= amt);
+        return {
+          id: a.id,
+          staff_id: a.staff_id,
+          advance_date: a.advance_date,
+          amount: amt,
+          amount_deducted: ded,
+          remaining_amount: settled ? 0 : Math.max(0, Math.round((amt - ded) * 100) / 100),
+          payment_method: a.payment_method || "CASH",
+          is_settled: settled,
+          notes: a.notes || a.reason || null,
+          created_at: a.created_at || a.advance_date,
+        };
+      });
+
+    const jarDeliveryCount = logs.reduce((s, l) => s + Number(l.delivery_count || 0), 0);
+    const pettyDeliveryCount = logs.reduce((s, l) => s + Number(l.petty_delivery_count || 0), 0);
+    const refillingCount = logs.reduce((s, l) => s + Number(l.refilling_count || 0), 0);
+
+    const jarDeliveryEarned = Math.round(jarDeliveryCount * jarDeliveryRate * 100) / 100;
+    const pettyDeliveryEarned = Math.round(pettyDeliveryCount * pettyDeliveryRate * 100) / 100;
+    const refillingEarned = Math.round(refillingCount * refillingRate * 100) / 100;
+    const totalEarned =
+      Math.round((jarDeliveryEarned + pettyDeliveryEarned + refillingEarned) * 100) / 100;
+
+    const alreadyPaid = payments.reduce((s, pay) => s + pay.amount, 0);
+    const pendingAdvance = Math.round(
+      advances.reduce((s, a) => s + a.remaining_amount, 0) * 100
+    ) / 100;
+    const balanceToPay =
+      Math.round((totalEarned - alreadyPaid - pendingAdvance) * 100) / 100;
+
+    return {
+      success: true,
+      data: {
+        staffId: p.id,
+        fullName: p.full_name,
+        phone: p.phone,
+        role: p.role,
+        isActive: Boolean(p.is_active),
+        hasCustomRates: rawJar !== null || rawPetty !== null || rawRef !== null,
+        jarDeliveryRate,
+        pettyDeliveryRate,
+        refillingRate,
+        rawJarDeliveryRate: rawJar,
+        rawPettyDeliveryRate: rawPetty,
+        rawRefillingRate: rawRef,
+        jarDeliveryCount,
+        pettyDeliveryCount,
+        refillingCount,
+        jarDeliveryEarned,
+        pettyDeliveryEarned,
+        refillingEarned,
+        totalEarned,
+        alreadyPaid,
+        pendingAdvance,
+        balanceToPay,
+        logs,
+        payments,
+        advances,
+      },
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Failed to load salary ledger.",
+    };
+  }
+}

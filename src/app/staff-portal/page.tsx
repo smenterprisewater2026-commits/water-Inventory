@@ -20,7 +20,6 @@ import {
   BookOpen,
   Search,
 } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
@@ -34,6 +33,7 @@ import {
   StaffCustomerCardItem,
 } from "@/modules/staff/staff-portal.service";
 import { StaffCustomerKhataModal } from "@/components/staff/StaffCustomerKhataModal";
+import { StaffSalaryLedgerView } from "@/components/staff/StaffSalaryLedgerView";
 import { returnStaffJarsToStock } from "@/modules/jars/jar.service";
 import { StaffDailyWorkLogCard } from "@/components/worklogs/StaffDailyWorkLogCard";
 import { OrderRecord } from "@/modules/orders/order.schema";
@@ -358,34 +358,34 @@ export default function StaffPortalPage() {
   const completedOrders = orders.filter((o) => o.status === "DELIVERED");
 
   return (
-    <div className="min-h-screen bg-muted/20 pb-16">
-      {/* Top Header */}
-      <header className="sticky top-0 z-40 bg-card/95 backdrop-blur-md border-b border-border shadow-xs">
+    <div className="min-h-screen bg-muted/20 pb-24">
+      {/* Blue Top Header (Matches Admin Topbar) */}
+      <header className="sticky top-0 z-40 bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 text-white border-b border-blue-500/40 shadow-md shadow-blue-900/15">
         <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-md shadow-emerald-500/20 font-black text-sm shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="h-10 w-10 rounded-2xl bg-white/20 border border-white/30 flex items-center justify-center text-white shadow-sm font-black text-sm shrink-0">
               {staffProfile?.full_name ? staffProfile.full_name.charAt(0).toUpperCase() : <Truck className="h-5 w-5" />}
             </div>
-            <div>
-              <div className="font-black text-sm sm:text-base text-foreground leading-snug">
+            <div className="min-w-0">
+              <div className="font-black text-sm sm:text-base text-white leading-snug truncate">
                 {staffProfile?.full_name || "Delivery Staff"}
               </div>
-              <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-                <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-emerald-500 text-emerald-600 dark:text-emerald-400 font-bold">
+              <div className="text-[11px] text-sky-100 flex items-center gap-1.5 flex-wrap">
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-white/20 text-white font-black uppercase">
                   Fleet Staff
-                </Badge>
+                </span>
                 {staffProfile?.phone && <span>• {staffProfile.phone}</span>}
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 shrink-0">
             <Button
               variant="outline"
               size="sm"
               onClick={() => loadData(selectedDate)}
               disabled={isLoading}
-              className="h-8 px-2.5 text-xs gap-1.5 cursor-pointer"
+              className="h-8 px-2.5 text-xs gap-1.5 bg-white/15 hover:bg-white/25 text-white border-white/30 hover:text-white cursor-pointer"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
               <span className="hidden sm:inline">Refresh</span>
@@ -394,7 +394,7 @@ export default function StaffPortalPage() {
               variant="ghost"
               size="sm"
               onClick={handleSignOut}
-              className="h-8 px-2.5 text-xs gap-1.5 text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/20 cursor-pointer"
+              className="h-8 px-2.5 text-xs gap-1.5 bg-white/15 hover:bg-rose-500 text-white hover:text-white cursor-pointer"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Sign Out</span>
@@ -403,119 +403,80 @@ export default function StaffPortalPage() {
         </div>
       </header>
 
-      <main className="max-w-4xl mx-auto p-4 sm:p-6 space-y-5">
-        {/* Day-Wise Filter Bar */}
-        <div className="p-3.5 rounded-2xl bg-card border-2 border-border shadow-xs space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2">
-              <Calendar className="h-4 w-4 text-primary shrink-0" />
-              <span className="text-xs font-black text-foreground uppercase tracking-wider">
-                Delivery Date (ডেলিভারি তারিখ)
-              </span>
-            </div>
+      <main className="max-w-4xl mx-auto p-3.5 sm:p-6 space-y-4">
+        {/* Delivery Date Filter Bar — ONLY shown on Deliveries tab! */}
+        {activeSection === "deliveries" && (
+          <div className="p-3 rounded-2xl bg-card border-2 border-border shadow-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Calendar className="h-4 w-4 text-sky-600 shrink-0" />
+                <span className="text-xs font-black text-foreground uppercase tracking-wider">
+                  Delivery Date (ডেলিভারি তারিখ)
+                </span>
+              </div>
 
-            {/* Quick Date Presets */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
-              <button
-                type="button"
-                onClick={() => setSelectedDate(new Date().toISOString().split("T")[0])}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer shrink-0 ${
-                  selectedDate === new Date().toISOString().split("T")[0]
-                    ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs"
-                    : "bg-muted text-muted-foreground hover:bg-muted/80"
-                }`}
-              >
-                Today (আজ)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const d = new Date();
-                  d.setDate(d.getDate() - 1);
-                  setSelectedDate(d.toISOString().split("T")[0]);
-                }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer shrink-0 ${
-                  (() => {
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
+                <button
+                  type="button"
+                  onClick={() => setSelectedDate(new Date().toISOString().split("T")[0])}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer shrink-0 ${
+                    selectedDate === new Date().toISOString().split("T")[0]
+                      ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs"
+                      : "bg-muted text-muted-foreground hover:bg-muted/80"
+                  }`}
+                >
+                  Today
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
                     const d = new Date();
                     d.setDate(d.getDate() - 1);
-                    return selectedDate === d.toISOString().split("T")[0];
-                  })()
-                    ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs"
-                    : "bg-muted text-muted-foreground hover:bg-muted/80"
-                }`}
-              >
-                Yesterday (গতকাল)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const d = new Date();
-                  d.setDate(d.getDate() + 1);
-                  setSelectedDate(d.toISOString().split("T")[0]);
-                }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer shrink-0 ${
-                  (() => {
+                    setSelectedDate(d.toISOString().split("T")[0]);
+                  }}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer shrink-0 ${
+                    (() => {
+                      const d = new Date();
+                      d.setDate(d.getDate() - 1);
+                      return selectedDate === d.toISOString().split("T")[0];
+                    })()
+                      ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs"
+                      : "bg-muted text-muted-foreground hover:bg-muted/80"
+                  }`}
+                >
+                  Yesterday
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
                     const d = new Date();
                     d.setDate(d.getDate() + 1);
-                    return selectedDate === d.toISOString().split("T")[0];
-                  })()
-                    ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs"
-                    : "bg-muted text-muted-foreground hover:bg-muted/80"
-                }`}
-              >
-                Tomorrow (আগামীকাল)
-              </button>
-              <div className="w-36 shrink-0">
-                <Input
-                  type="date"
-                  value={selectedDate}
-                  onChange={(e) => setSelectedDate(e.target.value)}
-                  className="h-8 text-xs font-bold"
-                />
+                    setSelectedDate(d.toISOString().split("T")[0]);
+                  }}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer shrink-0 ${
+                    (() => {
+                      const d = new Date();
+                      d.setDate(d.getDate() + 1);
+                      return selectedDate === d.toISOString().split("T")[0];
+                    })()
+                      ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs"
+                      : "bg-muted text-muted-foreground hover:bg-muted/80"
+                  }`}
+                >
+                  Tomorrow
+                </button>
+                <div className="w-36 shrink-0">
+                  <Input
+                    type="date"
+                    value={selectedDate}
+                    onChange={(e) => setSelectedDate(e.target.value)}
+                    className="h-8 text-xs font-bold"
+                  />
+                </div>
               </div>
             </div>
           </div>
-        </div>
-
-        {/* Section Tabs: Deliveries | Customers (Read-Only Khata) | Salary */}
-        <div className="grid grid-cols-3 p-1 rounded-2xl bg-muted border border-border gap-1">
-          <button
-            type="button"
-            onClick={() => setActiveSection("deliveries")}
-            className={`py-2 px-2 rounded-xl text-[11px] sm:text-xs font-black flex items-center justify-center gap-1 transition-all cursor-pointer ${
-              activeSection === "deliveries"
-                ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <Truck className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">Deliveries ({orders.length})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveSection("customers")}
-            className={`py-2 px-2 rounded-xl text-[11px] sm:text-xs font-black flex items-center justify-center gap-1 transition-all cursor-pointer ${
-              activeSection === "customers"
-                ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <Users className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">Customers ({customersList.length})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveSection("salary")}
-            className={`py-2 px-2 rounded-xl text-[11px] sm:text-xs font-black flex items-center justify-center gap-1 transition-all cursor-pointer ${
-              activeSection === "salary"
-                ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <CreditCard className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">Salary</span>
-          </button>
-        </div>
+        )}
 
         {activeSection === "deliveries" ? (
           <>
@@ -876,71 +837,61 @@ export default function StaffPortalPage() {
           </div>
         ) : (
           /* ============================================================ */
-          /* SECTION 2: MY SALARY & COMPENSATION CARD                     */
+          /* SECTION 3: PIECE-RATE SALARY & KHATA LEDGER (From -> To)     */
           /* ============================================================ */
           <div className="space-y-4">
-            <Card className="border-border shadow-xs bg-card">
-              <CardContent className="p-5 sm:p-6 space-y-4">
-                <div className="flex items-center justify-between border-b border-border pb-3">
-                  <div className="flex items-center gap-2.5">
-                    <div className="h-10 w-10 rounded-2xl bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center font-bold">
-                      <CreditCard className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <h3 className="font-black text-base text-foreground">My Compensation & Salary</h3>
-                      <p className="text-xs text-muted-foreground">Monthly salary agreement & payout terms</p>
-                    </div>
-                  </div>
-                  <Badge variant="primary" className="text-xs font-bold">
-                    Active Staff
-                  </Badge>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="p-3.5 rounded-xl bg-muted/40 border border-border space-y-1">
-                    <span className="text-[10px] uppercase font-bold text-muted-foreground block">
-                      Base Salary ({staffProfile?.salary_type?.toLowerCase() || "monthly"})
-                    </span>
-                    <span className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
-                      {formatCurrency(staffProfile?.salary_amount || 0)}
-                    </span>
-                  </div>
-
-                  <div className="p-3.5 rounded-xl bg-muted/40 border border-border space-y-1">
-                    <span className="text-[10px] uppercase font-bold text-muted-foreground block">
-                      Payout Cycle
-                    </span>
-                    <span className="text-sm font-black text-foreground">
-                      {staffProfile?.salary_type === "MONTHLY" ? "Monthly (মাসিক)" : "Fixed Period"}
-                    </span>
-                  </div>
-
-                  <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 space-y-1">
-                    <span className="text-[10px] uppercase font-bold text-amber-800 dark:text-amber-300 block">
-                      My 6-Digit Login PIN
-                    </span>
-                    <span className="text-lg font-mono font-black text-amber-950 dark:text-amber-200 tracking-widest">
-                      {staffProfile?.login_pin || "123456"}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="p-3 rounded-xl bg-sky-500/10 border border-sky-500/30 text-xs text-sky-900 dark:text-sky-200 space-y-1">
-                  <div className="font-bold">Piece-Rate Pay (কাজ অনুযায়ী বেতন):</div>
-                  <p>
-                    Your pay is calculated from the daily Jar Delivery, Petty Delivery &amp; Refilling counts you log below.
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
+            <StaffSalaryLedgerView />
+            <StaffDailyWorkLogCard />
           </div>
         )}
-
-        {/* Daily Work Log Card (Delivery, Refilling & Transporting) */}
-        <div className="pt-2">
-          <StaffDailyWorkLogCard />
-        </div>
       </main>
+
+      {/* FIXED BLUE BOTTOM NAVIGATION BAR (Matches Admin BottomNav) */}
+      <nav
+        className="fixed bottom-0 left-0 right-0 z-40 bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 border-t border-white/25 shadow-[0_-8px_30px_rgba(37,99,235,0.28)] safe-area-bottom select-none"
+        role="navigation"
+        aria-label="Staff Bottom Navigation"
+      >
+        <div className="flex h-16 items-center justify-around px-2 max-w-md mx-auto">
+          {(
+            [
+              { id: "deliveries" as const, label: "Deliveries", icon: Truck },
+              { id: "customers" as const, label: "Customers", icon: Users },
+              { id: "salary" as const, label: "Salary", icon: CreditCard },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeSection === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveSection(tab.id)}
+                className={`relative flex flex-1 flex-col items-center justify-center py-1 px-1 min-h-[52px] rounded-2xl transition-all duration-200 touch-manipulation cursor-pointer active:scale-90 ${
+                  isActive ? "text-white font-black" : "text-sky-100 hover:text-white"
+                }`}
+              >
+                <div
+                  className={`flex h-9 w-9 items-center justify-center rounded-xl transition-all duration-200 ${
+                    isActive
+                      ? "bg-white text-blue-700 shadow-lg scale-105"
+                      : "hover:bg-white/15 text-sky-100"
+                  }`}
+                >
+                  <Icon className="h-5 w-5" />
+                </div>
+                <span
+                  className={`text-[10px] mt-1 tracking-tight ${
+                    isActive ? "text-white font-black" : "text-sky-100 font-semibold"
+                  }`}
+                >
+                  {tab.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
       {/* TACTILE DELIVERY COMPLETION MODAL */}
       <Dialog
