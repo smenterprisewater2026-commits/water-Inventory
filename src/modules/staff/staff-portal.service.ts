@@ -22,6 +22,7 @@ export interface StaffCustomerKhataOrder {
   id: string;
   order_number: string;
   delivery_date: string;
+  delivered_at: string | null;
   status: string;
   payment_status: string;
   total_amount: number;
@@ -121,6 +122,9 @@ export async function getStaffCustomerKhata(
             unit_price,
             total_amount,
             product:products ( name )
+          ),
+          delivery_stops (
+            executed_at
           )
         `
         )
@@ -158,10 +162,13 @@ export async function getStaffCustomerKhata(
 
     const orders: StaffCustomerKhataOrder[] = (ordRes.data || []).map((o) => {
       const itemsRaw = Array.isArray(o.order_items) ? o.order_items : [];
+      const stopsRaw = Array.isArray(o.delivery_stops) ? o.delivery_stops : [];
+      const executedAt = stopsRaw.find((s: { executed_at?: string | null }) => Boolean(s?.executed_at))?.executed_at || null;
       return {
         id: o.id,
         order_number: o.order_number,
         delivery_date: o.delivery_date,
+        delivered_at: executedAt,
         status: o.status,
         payment_status: o.payment_status,
         total_amount: Number(o.total_amount || 0),

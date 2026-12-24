@@ -1163,10 +1163,19 @@ export default function StaffManagementPage() {
                                       </Button>
                                     </div>
                                   ) : (
-                                    <div className="pt-1 flex items-center justify-between text-[11px] text-emerald-700 dark:text-emerald-400 font-bold bg-emerald-500/10 px-3 py-1.5 rounded-xl">
+                                    <div className="pt-1 flex items-center justify-between gap-2 text-[11px] text-emerald-700 dark:text-emerald-400 font-bold bg-emerald-500/10 px-3 py-1.5 rounded-xl flex-wrap">
                                       <span className="flex items-center gap-1">
-                                        <CheckCircle2 className="h-3.5 w-3.5" />
+                                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                                         ডেলিভারি দেওয়া হয়েছে
+                                        {(order.delivered_at || order.updated_at) && (
+                                          <span className="ml-1 px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-mono">
+                                            {new Date(order.delivered_at || order.updated_at).toLocaleTimeString("en-IN", {
+                                              hour: "2-digit",
+                                              minute: "2-digit",
+                                              hour12: true,
+                                            })}
+                                          </span>
+                                        )}
                                       </span>
                                       <span>আদায়: {formatCurrency(order.amount_paid || 0)}</span>
                                     </div>

@@ -737,8 +737,18 @@ export default function StaffPortalPage() {
                                   {order.customer_name}
                                 </h4>
                               </div>
-                              <Badge variant="success" className="text-[9px] font-bold">
+                              <Badge variant="success" className="text-[9px] font-bold shrink-0">
                                 ✓ Done
+                                {(order.delivered_at || order.updated_at) && (
+                                  <span className="ml-1 font-mono">
+                                    •{" "}
+                                    {new Date(order.delivered_at || order.updated_at).toLocaleTimeString("en-IN", {
+                                      hour: "2-digit",
+                                      minute: "2-digit",
+                                      hour12: true,
+                                    })}
+                                  </span>
+                                )}
                               </Badge>
                             </div>
 

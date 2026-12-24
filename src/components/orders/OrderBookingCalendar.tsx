@@ -479,6 +479,16 @@ export function OrderBookingCalendar({
                             One-Time
                           </span>
                         )}
+                        {isDelivered && (order.delivered_at || order.updated_at) && (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold bg-emerald-600 text-white">
+                            <Clock className="h-2.5 w-2.5" />
+                            {new Date(order.delivered_at || order.updated_at).toLocaleTimeString("en-IN", {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                              hour12: true,
+                            })}
+                          </span>
+                        )}
                       </div>
                       <h4 className="font-black text-sm text-foreground mt-0.5 truncate">
                         {parseWalkInOrder(order.notes).guestName || order.customer_name}

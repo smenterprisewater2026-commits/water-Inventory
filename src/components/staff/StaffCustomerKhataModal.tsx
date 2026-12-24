@@ -233,6 +233,16 @@ export function StaffCustomerKhataModal({
                                   {isDone ? <CheckCircle2 className="h-2.5 w-2.5" /> : <Clock className="h-2.5 w-2.5" />}
                                   {isDone ? "Delivered" : ord.status.replace(/_/g, " ")}
                                 </span>
+                                {isDone && ord.delivered_at && (
+                                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold bg-emerald-600 text-white">
+                                    <Clock className="h-2.5 w-2.5" />
+                                    {new Date(ord.delivered_at).toLocaleTimeString("en-IN", {
+                                      hour: "2-digit",
+                                      minute: "2-digit",
+                                      hour12: true,
+                                    })}
+                                  </span>
+                                )}
                               </div>
                               <div className="text-[10px] font-mono text-slate-500">
                                 #{ord.order_number.slice(-6)}
