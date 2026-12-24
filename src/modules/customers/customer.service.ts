@@ -4,6 +4,7 @@ import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getVerifiedUserId } from "@/lib/auth/verify-user";
 import { ActionResponse, PaginatedResult } from "@/types/api.types";
 import { formatErrorMessage } from "@/lib/utils";
+import { WALKIN_PHONE } from "@/lib/walkin";
 import {
   CustomerInput,
   CustomerInputSchema,
@@ -33,7 +34,8 @@ export async function getCustomers(params?: {
 
     let query = supabase
       .from("customers")
-      .select("*", { count: "exact" });
+      .select("*", { count: "exact" })
+      .neq("phone", WALKIN_PHONE);
 
     if (params?.customerType) {
       query = query.eq("customer_type", params.customerType);

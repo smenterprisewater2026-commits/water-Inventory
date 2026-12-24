@@ -42,6 +42,8 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { useToast } from "@/components/ui/Toast";
 import { useSubmitLoadingSync } from "@/components/providers/SubmitOverlayProvider";
 import { useIdempotentSubmit } from "@/lib/idempotency";
+import { formatWalkInNotes, parseWalkInOrder } from "@/lib/walkin";
+import { getOrCreateWalkInCustomer } from "@/modules/orders/walkin.service";
 import {
   getOrders,
   createOrder,
@@ -134,6 +136,10 @@ export default function OrdersPage() {
 
   // Create Order Modal State
   const [isCreateModalOpen, setIsCreateModalOpen] = React.useState(false);
+  const [isOneTimeOrder, setIsOneTimeOrder] = React.useState(false);
+  const [guestName, setGuestName] = React.useState("");
+  const [guestPhone, setGuestPhone] = React.useState("");
+  const [showOneTimeOnly, setShowOneTimeOnly] = React.useState(false);
   const [selectedCustomerId, setSelectedCustomerId] = React.useState("");
   const [assignedStaffId, setAssignedStaffId] = React.useState("");
   const [isSelfPickup, setIsSelfPickup] = React.useState(false);
@@ -357,6 +363,9 @@ export default function OrdersPage() {
 
   // Open Create Order Modal with initial product row
   const openCreateModal = (presetDate?: string) => {
+    setIsOneTimeOrder(false);
+    setGuestName("");
+    setGuestPhone("");
     setSelectedCustomerId("");
     setAssignedStaffId("");
     setIsSelfPickup(false);
@@ -707,7 +716,11 @@ export default function OrdersPage() {
       items?: string;
     } = {};
 
-    if (!selectedCustomerId) {
+    if (isOneTimeOrder) {
+      if (!guestName.trim() || guestName.trim().length < 2) {
+        errors.customer = "Please enter the guest name for this one-time order.";
+      }
+    } else if (!selectedCustomerId) {
       errors.customer = customerSearch.trim()
         ? `You typed "${customerSearch.trim()}" in search, but haven't clicked/selected a customer yet. Select one below or click "+ Add New Customer".`
         : "Please select a customer for this order.";
@@ -717,7 +730,7 @@ export default function OrdersPage() {
       errors.deliveryDate = "Delivery date is required.";
     }
 
-    if (!isSelfPickup && deliveryAddress.trim().length < 5) {
+    if (!isOneTimeOrder && !isSelfPickup && deliveryAddress.trim().length < 5) {
       errors.deliveryAddress = "Enter a delivery address (at least 5 characters).";
     }
 
@@ -786,7 +799,25 @@ export default function OrdersPage() {
     if (!orderIdempotency.tryAcquire()) return;
     setIsSubmitting(true);
     try {
-      const cust = customers.find((c) => c.id === selectedCustomerId);
+      let targetCustomerId = selectedCustomerId;
+      let finalNotes = (isSelfPickup ? "[SELF-PICKUP] " : "") + (orderNotes.trim() || "");
+      let finalAddress = deliveryAddress.trim();
+
+      if (isOneTimeOrder) {
+        const walkInRes = await getOrCreateWalkInCustomer();
+        if (!walkInRes.success || !walkInRes.data) {
+          throw new Error(walkInRes.error || "Could not prepare one-time walk-in order account.");
+        }
+        targetCustomerId = walkInRes.data.id;
+        finalNotes = formatWalkInNotes({
+          guestName: guestName.trim(),
+          guestPhone: guestPhone.trim() || undefined,
+          userNotes: (isSelfPickup ? "Self-Pickup " : "") + (orderNotes.trim() || ""),
+        });
+        finalAddress = finalAddress || (isSelfPickup ? "Store Counter Pickup" : `${guestName.trim()} (Walk-In)`);
+      }
+
+      const cust = customers.find((c) => c.id === targetCustomerId);
 
       const payloadItems = itemRows.map((row) => {
         const prod = products.find((p) => p.id === row.product_id);
@@ -805,14 +836,14 @@ export default function OrdersPage() {
       });
 
       const input: CreateOrderInput = {
-        customer_id: selectedCustomerId,
+        customer_id: targetCustomerId,
         assigned_staff_id: isSelfPickup ? null : (assignedStaffId || null),
         order_date: new Date().toISOString().split("T")[0],
         delivery_date: deliveryDate,
-        delivery_address: isSelfPickup
+        delivery_address: isSelfPickup && !isOneTimeOrder
           ? "Store Counter Pickup (গ্রাহক নিজে সংগ্রহ করবেন)"
-          : (deliveryAddress.trim() || cust?.address || "Customer Address"),
-        notes: (isSelfPickup ? "[SELF-PICKUP] " : "") + (orderNotes.trim() || ""),
+          : (finalAddress || cust?.address || "Customer Address"),
+        notes: finalNotes,
         price_override_reason: null,
         idempotency_key: orderIdempotency.getKey(),
         items: payloadItems,
@@ -825,11 +856,11 @@ export default function OrdersPage() {
       }
 
       let savedContractCount = 0;
-      if (hasPriceOverride && savePriceForFutureOrders && selectedCustomerId) {
+      if (!isOneTimeOrder && hasPriceOverride && savePriceForFutureOrders && targetCustomerId) {
         const contractResults = await Promise.all(
           overriddenRows.map((r) =>
             upsertCustomerSpecialPrice({
-              customer_id: selectedCustomerId,
+              customer_id: targetCustomerId,
               product_id: r.product_id,
               special_price: r.unit_price,
             })
@@ -1112,12 +1143,19 @@ export default function OrdersPage() {
     const monthStart = new Date(monthStartDate.getFullYear(), monthStartDate.getMonth(), 1).toISOString().split("T")[0];
 
     return orders.filter((o) => {
+      const walkInInfo = parseWalkInOrder(o.notes);
+
+      // 0. One-Time Order filter
+      if (showOneTimeOnly && !walkInInfo.isOneTime) return false;
+
       // 1. Search Query
       const q = searchQuery.toLowerCase().trim();
       const matchesSearch =
         !q ||
         o.order_number.toLowerCase().includes(q) ||
         (o.customer_name && o.customer_name.toLowerCase().includes(q)) ||
+        (walkInInfo.guestName && walkInInfo.guestName.toLowerCase().includes(q)) ||
+        (walkInInfo.guestPhone && walkInInfo.guestPhone.includes(q)) ||
         (o.customer_phone && o.customer_phone.includes(q)) ||
         (o.delivery_address && o.delivery_address.toLowerCase().includes(q)) ||
         (o.items && o.items.some((i) => i.product_name.toLowerCase().includes(q)));
@@ -1159,7 +1197,7 @@ export default function OrdersPage() {
 
       return true;
     });
-  }, [orders, searchQuery, statusFilter, paymentFilter, staffFilter, dateFilter, customDateFrom, customDateTo]);
+  }, [orders, showOneTimeOnly, searchQuery, statusFilter, paymentFilter, staffFilter, dateFilter, customDateFrom, customDateTo]);
 
   // Aggregate Metrics for the Filtered View
   const filteredMetrics = React.useMemo(() => {
@@ -1412,6 +1450,18 @@ export default function OrdersPage() {
             }`}
           >
             Not Delivered
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowOneTimeOnly((prev) => !prev)}
+            className={`shrink-0 px-3 py-1.5 rounded-full text-[11px] font-black transition-all cursor-pointer whitespace-nowrap ${
+              showOneTimeOnly
+                ? "bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-xs"
+                : "bg-purple-50 text-purple-800 border border-purple-200 dark:bg-slate-800 dark:text-purple-300 dark:border-slate-700"
+            }`}
+          >
+            One-Time
           </button>
         </div>
       </div>
@@ -2065,11 +2115,50 @@ export default function OrdersPage() {
             >
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <label className="text-xs font-black uppercase tracking-wider text-foreground flex items-center gap-1.5">
-                  <Users className={`h-4 w-4 ${orderFormErrors.customer ? "text-red-500" : "text-sky-500"}`} />
-                  <span>1. Select Customer (কাস্টমার নির্বাচন করুন) *</span>
+                  <Users className={`h-4 w-4 ${orderFormErrors.customer ? "text-red-500" : isOneTimeOrder ? "text-amber-500" : "text-sky-500"}`} />
+                  <span>
+                    {isOneTimeOrder
+                      ? "1. One-Time Walk-In Guest (একবারের অর্ডার) *"
+                      : "1. Select Customer (কাস্টমার নির্বাচন করুন) *"}
+                  </span>
                 </label>
+
                 <div className="flex items-center gap-2">
-                  {!selectedCustomer && (
+                  {/* Regular vs One-Time Toggle */}
+                  <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsOneTimeOrder(false);
+                        setOrderFormErrors((p) => ({ ...p, customer: undefined }));
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-black transition-all cursor-pointer ${
+                        !isOneTimeOrder
+                          ? "bg-sky-600 text-white shadow-xs"
+                          : "text-slate-600 dark:text-slate-300"
+                      }`}
+                    >
+                      Regular
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsOneTimeOrder(true);
+                        setSelectedCustomerId("");
+                        setShowQuickAddCustomer(false);
+                        setOrderFormErrors((p) => ({ ...p, customer: undefined, deliveryAddress: undefined }));
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-black transition-all cursor-pointer ${
+                        isOneTimeOrder
+                          ? "bg-amber-500 text-white shadow-xs"
+                          : "text-slate-600 dark:text-slate-300"
+                      }`}
+                    >
+                      One-Time
+                    </button>
+                  </div>
+
+                  {!isOneTimeOrder && !selectedCustomer && (
                     <button
                       type="button"
                       onClick={() => {
@@ -2082,29 +2171,55 @@ export default function OrdersPage() {
                       className="text-[11px] font-bold text-sky-600 hover:text-sky-700 dark:text-sky-400 cursor-pointer flex items-center gap-1"
                     >
                       <Plus className="h-3 w-3" />
-                      {showQuickAddCustomer ? "Back to Search" : "+ Add New Customer"}
+                      {showQuickAddCustomer ? "Back to Search" : "+ Add New"}
                     </button>
                   )}
-                  {selectedCustomer && (
+                  {!isOneTimeOrder && selectedCustomer && (
                     <button
                       type="button"
                       onClick={() => handleCustomerChange("")}
                       className="text-[11px] font-bold text-rose-600 hover:text-rose-700 dark:text-rose-400 cursor-pointer"
                     >
-                      Change Customer
+                      Change
                     </button>
                   )}
                 </div>
               </div>
 
-              {orderFormErrors.customer && !selectedCustomer && (
+              {orderFormErrors.customer && (isOneTimeOrder || !selectedCustomer) && (
                 <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-600 dark:text-red-400 flex items-center gap-2">
                   <AlertTriangle className="h-4 w-4 shrink-0" />
                   <span>{orderFormErrors.customer}</span>
                 </div>
               )}
 
-              {selectedCustomer ? (
+              {isOneTimeOrder ? (
+                <div className="rounded-2xl border-2 border-amber-300 dark:border-amber-700/70 bg-amber-50/80 dark:bg-amber-950/30 p-3.5 space-y-3">
+                  <div className="text-[11px] font-bold text-amber-900 dark:text-amber-200">
+                    No customer account will be created. Payment can stay <strong>Unpaid</strong> and be collected 1–2 days later from <strong>Orders → One-Time</strong>.
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <Input
+                      label="Guest Name (নাম) *"
+                      placeholder="e.g. Raju – Event / Shop"
+                      value={guestName}
+                      onChange={(e) => {
+                        setGuestName(e.target.value);
+                        if (e.target.value.trim().length >= 2) {
+                          setOrderFormErrors((p) => ({ ...p, customer: undefined }));
+                        }
+                      }}
+                      required
+                    />
+                    <Input
+                      label="Phone (Optional)"
+                      placeholder="e.g. 9876543210"
+                      value={guestPhone}
+                      onChange={(e) => setGuestPhone(e.target.value)}
+                    />
+                  </div>
+                </div>
+              ) : selectedCustomer ? (
                 /* Selected Customer Banner */
                 <div className="p-3.5 rounded-xl bg-gradient-to-r from-sky-500/10 to-blue-500/10 border-2 border-sky-400/40 dark:border-sky-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-1">

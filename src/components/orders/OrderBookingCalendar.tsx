@@ -19,6 +19,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import { OrderRecord } from "@/modules/orders/order.schema";
 import { formatCurrency } from "@/lib/utils";
+import { parseWalkInOrder } from "@/lib/walkin";
 
 interface OrderBookingCalendarProps {
   orders: OrderRecord[];
@@ -473,9 +474,14 @@ export function OrderBookingCalendar({
                         <span className="font-mono text-[10px] text-muted-foreground">
                           #{order.order_number.slice(-6)}
                         </span>
+                        {parseWalkInOrder(order.notes).isOneTime && (
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase bg-amber-500 text-white">
+                            One-Time
+                          </span>
+                        )}
                       </div>
                       <h4 className="font-black text-sm text-foreground mt-0.5 truncate">
-                        {order.customer_name}
+                        {parseWalkInOrder(order.notes).guestName || order.customer_name}
                       </h4>
                     </div>
 
@@ -497,10 +503,10 @@ export function OrderBookingCalendar({
 
                   <div className="text-[11px] text-muted-foreground space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      {order.customer_phone && (
+                      {(parseWalkInOrder(order.notes).guestPhone || (order.customer_phone && order.customer_phone !== "0000000000")) && (
                         <span className="inline-flex items-center gap-1">
                           <Phone className="h-3 w-3 text-sky-500" />
-                          {order.customer_phone}
+                          {parseWalkInOrder(order.notes).guestPhone || order.customer_phone}
                         </span>
                       )}
                       <span className="inline-flex items-center gap-1 truncate max-w-full">

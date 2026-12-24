@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { parseWalkInOrder } from "@/lib/walkin";
 import {
   DollarSign,
   Clock,
@@ -864,7 +865,12 @@ export default function DashboardPage() {
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <h3 className="text-base font-black text-foreground leading-tight truncate">
-                            {ro.customer_name || "Customer"}
+                            {parseWalkInOrder((ro as { notes?: string | null }).notes).guestName || ro.customer_name || "Customer"}
+                          {parseWalkInOrder((ro as { notes?: string | null }).notes).isOneTime && (
+                            <span className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase bg-amber-500 text-white align-middle">
+                              One-Time
+                            </span>
+                          )}
                           </h3>
                           <span className="text-[11px] font-semibold text-muted-foreground">
                             {ro.delivery_date || (ro.created_at ? ro.created_at.split("T")[0] : "")}
