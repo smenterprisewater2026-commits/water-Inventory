@@ -739,3 +739,87 @@ export async function deleteCustomer(id: string): Promise<ActionResponse<{ delet
   }
 }
 
+/**
+ * Updates a customer's jar security deposit (`total_deposit_held`).
+ * Supports adding a deposit taken (e.g. +₹150), refunding when jars are
+ * returned (e.g. -₹150), or setting an exact stored amount.
+ */
+export async function updateCustomerSecurityDeposit(input: {
+  customerId: string;
+  mode: "ADD" | "REFUND" | "SET";
+  amount: number;
+}): Promise<ActionResponse<{ previousDeposit: number; newDeposit: number }>> {
+  try {
+    const supabase = await createClient();
+    const userId = await getVerifiedUserId(supabase);
+    if (!userId) {
+      return { success: false, error: "Authentication required." };
+    }
+
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role, can_manage_customers")
+      .eq("id", userId)
+      .maybeSingle();
+
+    if (profile?.role !== "owner" && !profile?.can_manage_customers) {
+      return { success: false, error: "Only the owner or authorized staff can update jar security deposit." };
+    }
+
+    const amt = Math.round((Number(input.amount) || 0) * 100) / 100;
+    if (amt < 0 || (input.mode !== "SET" && amt <= 0)) {
+      return { success: false, error: "Please enter a valid deposit amount." };
+    }
+
+    const admin = createAdminClient();
+    const { data: cust, error: fetchErr } = await admin
+      .from("customers")
+      .select("id, total_deposit_held")
+      .eq("id", input.customerId)
+      .single();
+
+    if (fetchErr || !cust) {
+      return { success: false, error: fetchErr?.message || "Customer not found." };
+    }
+
+    const previousDeposit = Math.max(0, Number(cust.total_deposit_held || 0));
+    let newDeposit = previousDeposit;
+
+    if (input.mode === "ADD") {
+      newDeposit = Math.round((previousDeposit + amt) * 100) / 100;
+    } else if (input.mode === "REFUND") {
+      if (amt > previousDeposit) {
+        return {
+          success: false,
+          error: `Cannot refund ₹${amt}. Customer security deposit held is only ₹${previousDeposit}.`,
+        };
+      }
+      newDeposit = Math.round((previousDeposit - amt) * 100) / 100;
+    } else {
+      newDeposit = amt;
+    }
+
+    const { error: updateErr } = await admin
+      .from("customers")
+      .update({
+        total_deposit_held: newDeposit,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", cust.id);
+
+    if (updateErr) {
+      return { success: false, error: updateErr.message };
+    }
+
+    return {
+      success: true,
+      data: { previousDeposit, newDeposit },
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Failed to update security deposit.",
+    };
+  }
+}
+

@@ -33,6 +33,7 @@ import { Input } from "@/components/ui/Input";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { Pagination } from "@/components/ui/Pagination";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { Dialog } from "@/components/ui/Dialog";
 import { useToast } from "@/components/ui/Toast";
 import { useSubmitLoadingSync } from "@/components/providers/SubmitOverlayProvider";
 import {
@@ -46,6 +47,7 @@ import {
   getCustomerJarMovements,
   recordDirectCustomerPayment,
   returnCustomerJars,
+  updateCustomerSecurityDeposit,
 } from "@/modules/customers/customer.service";
 import { getOrders } from "@/modules/orders/order.service";
 import { getProducts } from "@/modules/products/product.service";
@@ -151,6 +153,56 @@ export default function CustomersPage() {
   const [isPaymentModalOpen, setIsPaymentModalOpen] = React.useState(false);
   const [isToggleActiveOpen, setIsToggleActiveOpen] = React.useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = React.useState(false);
+
+  // Jar Security Deposit Modal (independent refundable deposit held)
+  const [isDepositModalOpen, setIsDepositModalOpen] = React.useState(false);
+  const [depositMode, setDepositMode] = React.useState<"ADD" | "REFUND" | "SET">("ADD");
+  const [depositAmountInput, setDepositAmountInput] = React.useState("150");
+  const [isSavingDeposit, setIsSavingDeposit] = React.useState(false);
+
+  useSubmitLoadingSync(isSavingDeposit, "Updating Security Deposit...", "জারের জামানত আপডেট হচ্ছে...");
+
+  const openDepositModal = (cust: CustomerRecord, mode: "ADD" | "REFUND" | "SET" = "ADD") => {
+    setSelectedCustomer(cust);
+    setDepositMode(mode);
+    setDepositAmountInput(mode === "SET" ? String(cust.total_deposit_held || 0) : "150");
+    setIsDepositModalOpen(true);
+  };
+
+  const handleSaveDeposit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedCustomer) return;
+    const amt = Number(depositAmountInput) || 0;
+    if (amt < 0 || (depositMode !== "SET" && amt <= 0)) {
+      addToast({ type: "error", title: "Invalid Amount", message: "Please enter a valid security amount." });
+      return;
+    }
+    setIsSavingDeposit(true);
+    try {
+      const res = await updateCustomerSecurityDeposit({
+        customerId: selectedCustomer.id,
+        mode: depositMode,
+        amount: amt,
+      });
+      if (!res.success || !res.data) {
+        addToast({ type: "error", title: "Update Failed", message: res.error || "Could not update security deposit." });
+        return;
+      }
+      const updatedDep = res.data.newDeposit;
+      setCustomers((prev) =>
+        prev.map((c) => (c.id === selectedCustomer.id ? { ...c, total_deposit_held: updatedDep } : c))
+      );
+      setSelectedCustomer((prev) => (prev ? { ...prev, total_deposit_held: updatedDep } : prev));
+      addToast({
+        type: "success",
+        title: "Security Deposit Updated (জামানত আপডেট হয়েছে)",
+        message: `${selectedCustomer.contact_name}: ${formatCurrency(res.data.previousDeposit)} → ${formatCurrency(updatedDep)}.`,
+      });
+      setIsDepositModalOpen(false);
+    } finally {
+      setIsSavingDeposit(false);
+    }
+  };
   const createCustomerInFlightRef = React.useRef(false);
 
   // Customer Orders Filters
@@ -1166,6 +1218,13 @@ export default function CustomersPage() {
                       </div>
                     </div>
 
+                    {Number(cust.total_deposit_held || 0) > 0 && (
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-100/90 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700/60 text-[11px] font-black text-amber-900 dark:text-amber-200 w-fit">
+                        <span>Security Deposit (জামানত):</span>
+                        <span className="tabular-nums">{formatCurrency(cust.total_deposit_held)}</span>
+                      </div>
+                    )}
+
                     {/* Contact & Address Row */}
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <a
@@ -1491,6 +1550,32 @@ export default function CustomersPage() {
                           All dues settled ✓
                         </span>
                       )}
+                    </div>
+                  </div>
+
+                  {/* 3. Jar Security Deposit Card (Independent Refundable Amount) */}
+                  <div className="rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white p-3.5 shadow-sm flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-amber-100 block">
+                        Jar Security Deposit (জারের জামানত)
+                      </span>
+                      <div className="flex items-baseline gap-1.5 mt-0.5">
+                        <span className="text-2xl font-black tabular-nums leading-none">
+                          {formatCurrency(selectedCustomer.total_deposit_held || 0)}
+                        </span>
+                        <span className="text-[11px] font-bold text-amber-100">
+                          held (refundable)
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openDepositModal(selectedCustomer, "ADD")}
+                        className="h-9 px-3 rounded-xl bg-white text-amber-700 hover:bg-amber-50 text-xs font-black shadow-xs cursor-pointer active:scale-95"
+                      >
+                        + / − Deposit
+                      </button>
                     </div>
                   </div>
 
@@ -2966,6 +3051,111 @@ export default function CustomersPage() {
               variant={selectedCustomer.is_active ? "destructive" : "primary"}
               isLoading={isSubmitting}
             />
+          )}
+
+          {/* Jar Security Deposit Modal */}
+          {selectedCustomer && (
+            <Dialog
+              isOpen={isDepositModalOpen}
+              onClose={() => !isSavingDeposit && setIsDepositModalOpen(false)}
+              title={`Jar Security — ${selectedCustomer.contact_name}`}
+              description="Add ₹150 when jar is taken, refund ₹150 when returned"
+            >
+              <form onSubmit={handleSaveDeposit} className="space-y-3">
+                <div className="rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white p-3 flex items-center justify-between text-xs font-black">
+                  <span>Current Security Held (জামানত):</span>
+                  <span className="text-base tabular-nums">
+                    {formatCurrency(selectedCustomer.total_deposit_held || 0)}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      { id: "ADD" as const, label: "+ Take (যোগ)" },
+                      { id: "REFUND" as const, label: "− Refund (ফেরত)" },
+                      { id: "SET" as const, label: "= Set Exact" },
+                    ] as const
+                  ).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => {
+                        setDepositMode(m.id);
+                        setDepositAmountInput(
+                          m.id === "SET" ? String(selectedCustomer.total_deposit_held || 0) : "150"
+                        );
+                      }}
+                      className={`py-2.5 px-2 rounded-xl text-[11px] font-black border cursor-pointer ${
+                        depositMode === m.id
+                          ? m.id === "ADD"
+                            ? "bg-emerald-600 text-white border-emerald-600"
+                            : m.id === "REFUND"
+                            ? "bg-rose-600 text-white border-rose-600"
+                            : "bg-amber-500 text-white border-amber-500"
+                          : "bg-card text-foreground border-border"
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+
+                <Input
+                  label={
+                    depositMode === "ADD"
+                      ? "Deposit Amount Taken (₹)"
+                      : depositMode === "REFUND"
+                      ? "Deposit Amount Refunded (₹)"
+                      : "Exact Total Security Held (₹)"
+                  }
+                  type="number"
+                  min={depositMode === "SET" ? 0 : 1}
+                  step="1"
+                  value={depositAmountInput}
+                  onChange={(e) => setDepositAmountInput(e.target.value)}
+                  required
+                />
+
+                <div className="flex gap-1.5">
+                  {[150, 300, 450, 600].map((amt) => (
+                    <button
+                      key={amt}
+                      type="button"
+                      onClick={() => setDepositAmountInput(String(amt))}
+                      className={`flex-1 py-1.5 rounded-xl text-xs font-black border cursor-pointer ${
+                        Number(depositAmountInput) === amt
+                          ? "bg-amber-500 text-white border-amber-500"
+                          : "bg-muted text-foreground border-border"
+                      }`}
+                    >
+                      ₹{amt}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="rounded-xl bg-muted/60 border border-border p-2.5 flex justify-between text-xs font-bold">
+                  <span>New Security Deposit:</span>
+                  <span className="font-black text-amber-700 dark:text-amber-300 tabular-nums">
+                    {formatCurrency(
+                      depositMode === "ADD"
+                        ? (selectedCustomer.total_deposit_held || 0) + (Number(depositAmountInput) || 0)
+                        : depositMode === "REFUND"
+                        ? Math.max(0, (selectedCustomer.total_deposit_held || 0) - (Number(depositAmountInput) || 0))
+                        : Math.max(0, Number(depositAmountInput) || 0)
+                    )}
+                  </span>
+                </div>
+
+                <Button
+                  type="submit"
+                  disabled={isSavingDeposit}
+                  className="w-full h-11 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-black cursor-pointer"
+                >
+                  {isSavingDeposit ? "Saving..." : "Save Security Deposit"}
+                </Button>
+              </form>
+            </Dialog>
           )}
 
           {/* Delete / Archive Customer Dialog */}
