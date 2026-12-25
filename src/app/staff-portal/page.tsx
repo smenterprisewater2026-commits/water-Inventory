@@ -35,7 +35,8 @@ import {
 } from "@/modules/staff/staff-portal.service";
 import { StaffCustomerKhataModal } from "@/components/staff/StaffCustomerKhataModal";
 import { StaffSalaryLedgerView } from "@/components/staff/StaffSalaryLedgerView";
-import { returnStaffJarsToStock } from "@/modules/jars/jar.service";
+import { returnStaffJarsToStock, getLocalJarBalances } from "@/modules/jars/jar.service";
+import { RefillJarsModal } from "@/components/jars/RefillJarsModal";
 import { StaffDailyWorkLogCard } from "@/components/worklogs/StaffDailyWorkLogCard";
 import { OrderRecord } from "@/modules/orders/order.schema";
 import { StaffRecord } from "@/modules/staff/staff.schema";
@@ -77,6 +78,15 @@ export default function StaffPortalPage() {
   const [paymentMethod, setPaymentMethod] = React.useState<"CASH" | "UPI" | "CREDIT">("CASH");
   const [deliveryNotes, setDeliveryNotes] = React.useState<string>("");
   const [isDelivering, setIsDelivering] = React.useState(false);
+
+  // Refill Empty -> Filled 20L local jars state
+  const [localJarBal, setLocalJarBal] = React.useState<{
+    productId: string;
+    productName: string;
+    filled: number;
+    empty: number;
+  } | null>(null);
+  const [isRefillModalOpen, setIsRefillModalOpen] = React.useState(false);
 
   // Return Jars to Stock Modal State
   const [isReturnModalOpen, setIsReturnModalOpen] = React.useState(false);
@@ -129,10 +139,11 @@ export default function StaffPortalPage() {
   const loadData = React.useCallback(async (targetDate: string) => {
     setIsLoading(true);
     try {
-      const [profRes, ordRes, custRes] = await Promise.all([
+      const [profRes, ordRes, custRes, jarBalRes] = await Promise.all([
         getCurrentUserProfile(),
         getStaffAssignedDeliveries(targetDate),
         getStaffCustomerSummaries(),
+        getLocalJarBalances(),
       ]);
 
       if (profRes.success && profRes.data) {
@@ -143,6 +154,9 @@ export default function StaffPortalPage() {
       }
       if (custRes.success && custRes.data) {
         setCustomersList(custRes.data);
+      }
+      if (jarBalRes.success && jarBalRes.data) {
+        setLocalJarBal(jarBalRes.data);
       }
     } catch {
       // Fallback
@@ -587,6 +601,30 @@ export default function StaffPortalPage() {
                 </div>
               </div>
             </div>
+
+            {/* 1-Tap Refill 20L Local Jars Bar (Empty -> Filled + Auto-logs Salary Refilling) */}
+            {localJarBal && (
+              <div className="rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-sky-600 p-3 text-white shadow-md flex items-center justify-between gap-2.5">
+                <div className="min-w-0">
+                  <div className="text-[10px] font-black uppercase tracking-wider text-white/90">
+                    20L Local Jar Store (জার রিফিল)
+                  </div>
+                  <div className="flex items-center gap-3 text-xs sm:text-sm font-black mt-0.5">
+                    <span>Empty: {localJarBal.empty}</span>
+                    <span className="text-white/60">•</span>
+                    <span>Filled: {localJarBal.filled}</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsRefillModalOpen(true)}
+                  className="h-9 px-3.5 rounded-xl bg-white text-orange-700 hover:bg-amber-50 font-black text-xs shadow-sm shrink-0 cursor-pointer active:scale-95 flex items-center gap-1"
+                >
+                  <Droplets className="h-3.5 w-3.5" />
+                  Refill Jars
+                </button>
+              </div>
+            )}
 
             {/* Deliveries List */}
             {isLoading ? (
@@ -1463,6 +1501,18 @@ export default function StaffPortalPage() {
           </form>
         )}
       </Dialog>
+
+      {/* REFILL 20L LOCAL JARS MODAL (Empty -> Filled + Auto-Logs Salary Refill Count) */}
+      <RefillJarsModal
+        isOpen={isRefillModalOpen}
+        onClose={() => setIsRefillModalOpen(false)}
+        productId={localJarBal?.productId}
+        productName={localJarBal?.productName}
+        filledCount={localJarBal?.filled ?? 0}
+        emptyCount={localJarBal?.empty ?? 0}
+        defaultLogToWorkLog={true}
+        onSuccess={() => loadData(selectedDate)}
+      />
 
       {/* STANDALONE DUE COLLECTION MODAL */}
       <Dialog

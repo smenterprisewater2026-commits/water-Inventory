@@ -139,6 +139,7 @@ export interface JarAuditTrailEntry {
 
 export interface DirectInventoryJarSummary {
   storeInventoryStock: number;
+  emptyStock?: number;
   godownStock: number; // retained for backward compatibility
   customerHolding: number;
   totalJars: number;
@@ -148,6 +149,7 @@ export interface DirectInventoryJarSummary {
     name: string;
     sku: string;
     quantityOnHand: number;
+    emptyQuantity?: number;
   }>;
   customersHoldingJars: Array<{
     id: string;

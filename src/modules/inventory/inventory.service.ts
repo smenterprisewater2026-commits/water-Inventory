@@ -32,7 +32,7 @@ export async function getInventoryStockLevels(): Promise<ActionResponse<Inventor
       supabase
         .from("inventory_balances")
         .select(
-          "product_id, quantity_on_hand, quantity_reserved, updated_at, warehouse:warehouses!inner(is_default)"
+          "product_id, quantity_on_hand, empty_quantity, quantity_reserved, updated_at, warehouse:warehouses!inner(is_default)"
         )
         .eq("warehouse.is_default", true),
       supabase
@@ -61,14 +61,16 @@ export async function getInventoryStockLevels(): Promise<ActionResponse<Inventor
     interface BalanceRow {
       product_id: string;
       quantity_on_hand: number | string | null;
+      empty_quantity?: number | string | null;
       quantity_reserved: number | string | null;
       updated_at: string;
     }
 
-    const balancesMap = new Map<string, { onHand: number; reserved: number; updatedAt: string }>();
+    const balancesMap = new Map<string, { onHand: number; emptyQty: number; reserved: number; updatedAt: string }>();
     ((balancesRes.data || []) as unknown as BalanceRow[]).forEach((b) => {
       balancesMap.set(b.product_id, {
         onHand: Number(b.quantity_on_hand || 0),
+        emptyQty: Number(b.empty_quantity || 0),
         reserved: Number(b.quantity_reserved || 0),
         updatedAt: b.updated_at,
       });
@@ -89,10 +91,8 @@ export async function getInventoryStockLevels(): Promise<ActionResponse<Inventor
           : 50;
       const shortage = Math.max(0, reorderLevel - available);
       const isJarProduct = Boolean(
-        p.is_reusable_jar ||
-        p.category === "REFILLABLE_WATER" ||
-        (p.name || "").includes("20L") ||
-        (p.name || "").toLowerCase().includes("jar")
+        p.is_reusable_jar &&
+        p.category !== "EMPTY_JAR_ASSET"
       );
 
       return {
@@ -102,6 +102,7 @@ export async function getInventoryStockLevels(): Promise<ActionResponse<Inventor
         category: p.category,
         unit_of_measure: p.unit_of_measure,
         current_stock: stock,
+        empty_quantity: isJarProduct ? (balance?.emptyQty ?? 0) : 0,
         reserved_stock: reserved,
         available_stock: available,
         raw_available_stock: rawAvailable,

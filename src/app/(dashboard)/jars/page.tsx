@@ -12,7 +12,6 @@ import {
   Plus,
   CheckCircle2,
   Package,
-  Layers,
   X,
   MapPin,
   BookOpen,
@@ -30,7 +29,8 @@ import { Pagination } from "@/components/ui/Pagination";
 import { useToast } from "@/components/ui/Toast";
 import { useSubmitLoadingSync } from "@/components/providers/SubmitOverlayProvider";
 import { lockBodyScroll, unlockBodyScroll } from "@/lib/scroll-lock";
-import { getDirectInventoryJarSummary, adjustCustomerJars } from "@/modules/jars/jar.service";
+import { getDirectInventoryJarSummary, adjustCustomerJars, adjustEmptyJarStock } from "@/modules/jars/jar.service";
+import { RefillJarsModal } from "@/components/jars/RefillJarsModal";
 import { formatISTDateTime } from "@/lib/ist";
 import { adjustStock } from "@/modules/inventory/inventory.service";
 import { returnCustomerJars } from "@/modules/customers/customer.service";
@@ -110,6 +110,12 @@ export default function JarTrackingInventoryPage() {
   const [custAdjustQty, setCustAdjustQty] = React.useState<number>(1);
   const [custAdjustNotes, setCustAdjustNotes] = React.useState<string>("");
   const [isSubmittingCustAdjust, setIsSubmittingCustAdjust] = React.useState(false);
+
+  // Refill Empty -> Filled modal & Empty stock adjustment
+  const [isRefillOpen, setIsRefillOpen] = React.useState(false);
+  const [isEmptyAdjustOpen, setIsEmptyAdjustOpen] = React.useState(false);
+  const [emptyAdjustQty, setEmptyAdjustQty] = React.useState(0);
+  const [isSavingEmpty, setIsSavingEmpty] = React.useState(false);
 
   useSubmitLoadingSync(
     isSubmitting,
@@ -434,8 +440,9 @@ export default function JarTrackingInventoryPage() {
 
   const jarProducts = summary?.jarProducts || [];
   const storeStock = summary?.storeInventoryStock ?? summary?.godownStock ?? 0;
+  const emptyStock = summary?.emptyStock ?? 0;
   const customerStock = summary?.customerHolding ?? 0;
-  const totalTrackedStock = summary?.totalJars ?? storeStock + customerStock;
+  const totalTrackedStock = summary?.totalJars ?? storeStock + emptyStock + customerStock;
   const storePercent = totalTrackedStock > 0 ? Math.round((storeStock / totalTrackedStock) * 100) : 0;
   const customerPercent = totalTrackedStock > 0 ? 100 - storePercent : 0;
 
@@ -486,75 +493,68 @@ export default function JarTrackingInventoryPage() {
         </div>
       </div>
 
-      {/* 2. SINGLE-ROW 3-COLUMN MINI-KPI STRIP (Customers First!) */}
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+      {/* 2. SINGLE-ROW 4-COLUMN MINI-KPI STRIP (Customers | Filled | Empty | Total 20L) */}
+      <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5">
         <button
           type="button"
           onClick={() => setActiveTab("CUSTOMERS")}
-          className={`text-left rounded-2xl border bg-white dark:bg-[#1a2335] p-2.5 sm:p-3.5 shadow-sm transition-all cursor-pointer active:scale-[0.98] ${
-            activeTab === "CUSTOMERS"
-              ? "border-emerald-500 ring-2 ring-emerald-500/20"
-              : "border-emerald-200 dark:border-slate-700/80 hover:border-emerald-400"
+          className={`text-left rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white p-2 sm:p-3 shadow-sm transition-all cursor-pointer active:scale-[0.98] ${
+            activeTab === "CUSTOMERS" ? "ring-2 ring-emerald-300" : ""
           }`}
         >
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] sm:text-xs font-black uppercase tracking-wide text-emerald-700 dark:text-emerald-300 truncate">
-              Customers
-            </span>
-            <Users className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-          </div>
-          <div className="text-xl sm:text-2xl font-black text-emerald-700 dark:text-emerald-300 leading-tight mt-1 tabular-nums">
+          <span className="text-[9px] sm:text-[10px] font-black uppercase text-emerald-100 block truncate">
+            Customers
+          </span>
+          <div className="text-lg sm:text-2xl font-black leading-tight mt-0.5 tabular-nums">
             {customerStock.toLocaleString()}
           </div>
-          <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate">
-            গ্রাহকদের কাছে
-          </div>
+          <div className="text-[9px] font-bold text-emerald-100 truncate">গ্রাহকদের</div>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab("STORE")}
-          className={`text-left rounded-2xl border bg-white dark:bg-[#1a2335] p-2.5 sm:p-3.5 shadow-sm transition-all cursor-pointer active:scale-[0.98] ${
-            activeTab === "STORE"
-              ? "border-sky-500 ring-2 ring-sky-500/20"
-              : "border-sky-200 dark:border-slate-700/80 hover:border-sky-400"
+          className={`text-left rounded-2xl bg-gradient-to-br from-sky-500 to-blue-600 text-white p-2 sm:p-3 shadow-sm transition-all cursor-pointer active:scale-[0.98] ${
+            activeTab === "STORE" ? "ring-2 ring-sky-300" : ""
           }`}
         >
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] sm:text-xs font-black uppercase tracking-wide text-sky-700 dark:text-sky-300 truncate">
-              In Store
-            </span>
-            <Store className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-sky-600 dark:text-sky-400 shrink-0" />
-          </div>
-          <div className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white leading-tight mt-1 tabular-nums">
+          <span className="text-[9px] sm:text-[10px] font-black uppercase text-sky-100 block truncate">
+            Filled
+          </span>
+          <div className="text-lg sm:text-2xl font-black leading-tight mt-0.5 tabular-nums">
             {storeStock.toLocaleString()}
           </div>
-          <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate">
-            দোকানে মজুদ
+          <div className="text-[9px] font-bold text-sky-100 truncate">ভর্তি জার</div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setIsRefillOpen(true)}
+          className="text-left rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 text-white p-2 sm:p-3 shadow-sm transition-all cursor-pointer active:scale-[0.98]"
+        >
+          <span className="text-[9px] sm:text-[10px] font-black uppercase text-amber-100 block truncate">
+            Empty
+          </span>
+          <div className="text-lg sm:text-2xl font-black leading-tight mt-0.5 tabular-nums">
+            {emptyStock.toLocaleString()}
           </div>
+          <div className="text-[9px] font-bold text-amber-100 truncate">খালি (Refill)</div>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab("HISTORY")}
-          className={`text-left rounded-2xl border bg-white dark:bg-[#1a2335] p-2.5 sm:p-3.5 shadow-sm transition-all cursor-pointer active:scale-[0.98] ${
-            activeTab === "HISTORY"
-              ? "border-indigo-500 ring-2 ring-indigo-500/20"
-              : "border-indigo-200 dark:border-slate-700/80 hover:border-indigo-400"
+          className={`text-left rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white p-2 sm:p-3 shadow-sm transition-all cursor-pointer active:scale-[0.98] ${
+            activeTab === "HISTORY" ? "ring-2 ring-indigo-300" : ""
           }`}
         >
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] sm:text-xs font-black uppercase tracking-wide text-indigo-700 dark:text-indigo-300 truncate">
-              Total 20L
-            </span>
-            <Layers className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
-          </div>
-          <div className="text-xl sm:text-2xl font-black text-indigo-700 dark:text-indigo-300 leading-tight mt-1 tabular-nums">
+          <span className="text-[9px] sm:text-[10px] font-black uppercase text-indigo-100 block truncate">
+            Total 20L
+          </span>
+          <div className="text-lg sm:text-2xl font-black leading-tight mt-0.5 tabular-nums">
             {totalTrackedStock.toLocaleString()}
           </div>
-          <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate">
-            সর্বমোট জার
-          </div>
+          <div className="text-[9px] font-bold text-indigo-100 truncate">সর্বমোট</div>
         </button>
       </div>
 
@@ -692,29 +692,54 @@ export default function JarTrackingInventoryPage() {
                     </p>
                   </div>
 
-                  <div className="rounded-xl bg-sky-50 dark:bg-[#111827] border border-sky-100 dark:border-slate-700/80 px-3 py-2.5 flex items-center justify-between">
-                    <div>
-                      <span className="text-[10px] font-bold uppercase tracking-wide text-sky-700 dark:text-sky-300 block">
-                        In Store (দোকানে)
-                      </span>
-                      <div className="flex items-baseline gap-1">
-                        <span className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">
+                  <div className="rounded-xl bg-sky-50 dark:bg-[#111827] border border-sky-100 dark:border-slate-700/80 p-3 space-y-2.5">
+                    <div className="grid grid-cols-2 gap-2 text-center text-white">
+                      <div className="rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 p-2.5">
+                        <span className="text-[10px] font-black uppercase text-sky-100 block">
+                          Filled (ভর্তি)
+                        </span>
+                        <span className="text-2xl font-black tabular-nums block">
                           {qty}
                         </span>
-                        <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
-                          Jars (টি)
+                      </div>
+                      <div className="rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 p-2.5">
+                        <span className="text-[10px] font-black uppercase text-amber-100 block">
+                          Empty (খালি)
+                        </span>
+                        <span className="text-2xl font-black tabular-nums block">
+                          {p.emptyQuantity ?? 0}
                         </span>
                       </div>
                     </div>
 
-                    <Button
-                      size="sm"
-                      onClick={() => handleOpenAdjust(p.id)}
-                      className="h-9 px-3.5 text-xs font-black bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white rounded-xl shadow-sm cursor-pointer active:scale-95 transition-all"
-                    >
-                      <Scale className="h-3.5 w-3.5 mr-1.5" />
-                      Adjust
-                    </Button>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      <Button
+                        size="sm"
+                        onClick={() => setIsRefillOpen(true)}
+                        className="h-9 px-2 text-xs font-black bg-gradient-to-r from-emerald-500 to-teal-600 text-white rounded-xl cursor-pointer"
+                      >
+                        <Droplets className="h-3.5 w-3.5 mr-1" />
+                        Refill
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setEmptyAdjustQty(p.emptyQuantity ?? 0);
+                          setIsEmptyAdjustOpen(true);
+                        }}
+                        className="h-9 px-2 text-xs font-black bg-amber-500 hover:bg-amber-600 text-white rounded-xl cursor-pointer"
+                      >
+                        Set Empty
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() => handleOpenAdjust(p.id)}
+                        className="h-9 px-2 text-xs font-black bg-gradient-to-r from-sky-500 to-blue-600 text-white rounded-xl cursor-pointer"
+                      >
+                        <Scale className="h-3.5 w-3.5 mr-1" />
+                        Filled
+                      </Button>
+                    </div>
                   </div>
                 </div>
               );
@@ -1664,6 +1689,78 @@ export default function JarTrackingInventoryPage() {
                   {isSubmittingCustAdjust ? "Saving..." : "Save Customer Jars"}
                 </Button>
               </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* Refill 20L Local Jars Modal */}
+      <RefillJarsModal
+        isOpen={isRefillOpen}
+        onClose={() => setIsRefillOpen(false)}
+        productId={jarProducts[0]?.id}
+        productName={jarProducts[0]?.name || "20ltr local jar"}
+        filledCount={storeStock}
+        emptyCount={emptyStock}
+        defaultLogToWorkLog={false}
+        onSuccess={() => loadData(true)}
+      />
+
+      {/* Set Exact Empty Jars Modal */}
+      {isEmptyAdjustOpen && jarProducts[0] && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4"
+          onClick={() => !isSavingEmpty && setIsEmptyAdjustOpen(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-t-3xl sm:rounded-3xl bg-white dark:bg-[#1a2335] border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="bg-gradient-to-r from-amber-500 to-orange-500 p-4 text-white flex items-center justify-between">
+              <div>
+                <h3 className="font-black text-base">Set Empty Jars (খালি জার)</h3>
+                <p className="text-[11px] text-amber-100">{jarProducts[0].name}</p>
+              </div>
+              <button type="button" onClick={() => setIsEmptyAdjustOpen(false)} className="p-1 rounded-lg bg-white/20 cursor-pointer">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setIsSavingEmpty(true);
+                try {
+                  const res = await adjustEmptyJarStock({
+                    productId: jarProducts[0].id,
+                    mode: "SET",
+                    quantity: emptyAdjustQty,
+                  });
+                  if (!res.success) {
+                    addToast({ type: "error", title: "Update Failed", message: res.error || "Failed." });
+                    return;
+                  }
+                  addToast({ type: "success", title: "Empty Jars Updated", message: `Empty stock set to ${emptyAdjustQty}.` });
+                  setIsEmptyAdjustOpen(false);
+                  loadData(true);
+                } finally {
+                  setIsSavingEmpty(false);
+                }
+              }}
+              className="p-4 space-y-3"
+            >
+              <Input
+                type="number"
+                min={0}
+                value={emptyAdjustQty}
+                onChange={(e) => setEmptyAdjustQty(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                className="h-11 text-center text-lg font-black"
+              />
+              <Button
+                type="submit"
+                disabled={isSavingEmpty}
+                className="w-full h-11 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-black cursor-pointer"
+              >
+                {isSavingEmpty ? "Saving..." : "Save Empty Count"}
+              </Button>
             </form>
           </div>
         </div>

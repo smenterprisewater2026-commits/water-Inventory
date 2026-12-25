@@ -48,17 +48,14 @@ export async function getDirectInventoryJarSummary(): Promise<ActionResponse<Dir
       if (fallbackWh?.name) warehouseName = fallbackWh.name;
     }
 
-    // 2. Fetch strictly 20L reusable jar products (exclude packaged water bottles like 500ml, 1L, etc.)
+    // 2. Fetch strictly reusable 20L local jar products (exclude Bisleri, bottles, dispensers, deposit asset)
     const { data: jarProductsData, error: prodErr } = await supabase
       .from("products")
-      .select("id, name, sku, is_reusable_jar")
+      .select("id, name, sku, is_reusable_jar, category")
       .eq("is_active", true)
-      .or("is_reusable_jar.eq.true,sku.ilike.%JAR%,name.ilike.%20L%jar%")
-      .not("name", "ilike", "%500ml%")
-      .not("name", "ilike", "%1L%")
-      .not("name", "ilike", "%10 rs%")
-      .not("name", "ilike", "%box%")
-      .not("name", "ilike", "%dispenser%")
+      .eq("is_reusable_jar", true)
+      .neq("category", "EMPTY_JAR_ASSET")
+      .not("name", "ilike", "%bisleri%")
       .order("name", { ascending: true });
 
     if (prodErr) {
@@ -67,12 +64,12 @@ export async function getDirectInventoryJarSummary(): Promise<ActionResponse<Dir
 
     const jarProductIds = (jarProductsData || []).map((p) => p.id);
 
-    // 3. Fetch inventory balances for these 20L jar products
-    const balancesMap = new Map<string, number>();
+    // 3. Fetch inventory balances (filled + empty) for these 20L local jar products
+    const balancesMap = new Map<string, { filled: number; empty: number }>();
     if (whId && jarProductIds.length > 0) {
       const { data: balances } = await supabase
         .from("inventory_balances")
-        .select("product_id, quantity_on_hand, quantity_reserved")
+        .select("product_id, quantity_on_hand, empty_quantity, quantity_reserved")
         .eq("warehouse_id", whId)
         .in("product_id", jarProductIds);
 
@@ -80,19 +77,23 @@ export async function getDirectInventoryJarSummary(): Promise<ActionResponse<Dir
         const onHand = Number(b.quantity_on_hand || 0);
         const reserved = Number(b.quantity_reserved || 0);
         const available = Math.max(0, onHand - reserved);
-        balancesMap.set(b.product_id, available);
+        const emptyQty = Math.max(0, Number((b as { empty_quantity?: number | null }).empty_quantity || 0));
+        balancesMap.set(b.product_id, { filled: available, empty: emptyQty });
       });
     }
 
     let storeInventoryStock = 0;
+    let emptyStock = 0;
     const jarProducts = (jarProductsData || []).map((p) => {
-      const qty = balancesMap.get(p.id) ?? 0;
-      storeInventoryStock += qty;
+      const bal = balancesMap.get(p.id) ?? { filled: 0, empty: 0 };
+      storeInventoryStock += bal.filled;
+      emptyStock += bal.empty;
       return {
         id: p.id,
         name: p.name,
         sku: p.sku || "",
-        quantityOnHand: qty,
+        quantityOnHand: bal.filled,
+        emptyQuantity: bal.empty,
       };
     });
 
@@ -313,9 +314,10 @@ export async function getDirectInventoryJarSummary(): Promise<ActionResponse<Dir
       success: true,
       data: {
         storeInventoryStock,
+        emptyStock,
         godownStock: storeInventoryStock,
         customerHolding,
-        totalJars: storeInventoryStock + customerHolding,
+        totalJars: storeInventoryStock + emptyStock + customerHolding,
         warehouseName,
         jarProducts,
         customersHoldingJars,
@@ -1277,6 +1279,283 @@ export async function adjustCustomerJars(input: {
     return {
       success: false,
       error: err instanceof Error ? err.message : "Failed to update customer jar count.",
+    };
+  }
+}
+
+/**
+ * Fast helper returning Filled & Empty stock of the reusable 20L local jar
+ * (strictly excludes Bisleri & deposit assets).
+ */
+export async function getLocalJarBalances(): Promise<
+  ActionResponse<{ productId: string; productName: string; filled: number; empty: number }>
+> {
+  try {
+    const supabase = await createClient();
+    const userId = await getVerifiedUserId(supabase);
+    if (!userId) return { success: false, error: "Authentication required." };
+
+    const admin = createAdminClient();
+    const { data: wh } = await admin
+      .from("warehouses")
+      .select("id")
+      .order("is_default", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const { data: jarProd } = await admin
+      .from("products")
+      .select("id, name")
+      .eq("is_active", true)
+      .eq("is_reusable_jar", true)
+      .neq("category", "EMPTY_JAR_ASSET")
+      .not("name", "ilike", "%bisleri%")
+      .order("name", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+
+    if (!wh?.id || !jarProd?.id) {
+      return { success: false, error: "20L local jar product not found." };
+    }
+
+    const { data: bal } = await admin
+      .from("inventory_balances")
+      .select("quantity_on_hand, empty_quantity")
+      .eq("warehouse_id", wh.id)
+      .eq("product_id", jarProd.id)
+      .maybeSingle();
+
+    return {
+      success: true,
+      data: {
+        productId: jarProd.id,
+        productName: jarProd.name,
+        filled: Math.max(0, Number(bal?.quantity_on_hand || 0)),
+        empty: Math.max(0, Number(bal?.empty_quantity || 0)),
+      },
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Failed to load 20L jar stock.",
+    };
+  }
+}
+
+/**
+ * Refill Empty 20L local jars -> Filled sellable stock.
+ * Moves quantity from `empty_quantity` to `quantity_on_hand`, records a
+ * custody movement, and optionally auto-logs refilling count in staff_work_logs.
+ */
+export async function refillLocalJars(input: {
+  quantity: number;
+  productId?: string;
+  logToWorkLog?: boolean;
+  notes?: string;
+}): Promise<ActionResponse<{ filled: number; empty: number; refilled: number }>> {
+  try {
+    const supabase = await createClient();
+    const userId = await getVerifiedUserId(supabase);
+    if (!userId) return { success: false, error: "Authentication required." };
+
+    const qty = Math.round(Number(input.quantity) || 0);
+    if (qty <= 0) {
+      return { success: false, error: "Please enter at least 1 jar to refill." };
+    }
+
+    const admin = createAdminClient();
+    const { data: wh } = await admin
+      .from("warehouses")
+      .select("id, location_id")
+      .order("is_default", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    let prodId = input.productId;
+    if (!prodId) {
+      const { data: jarProd } = await admin
+        .from("products")
+        .select("id")
+        .eq("is_active", true)
+        .eq("is_reusable_jar", true)
+        .neq("category", "EMPTY_JAR_ASSET")
+        .not("name", "ilike", "%bisleri%")
+        .limit(1)
+        .maybeSingle();
+      prodId = jarProd?.id;
+    }
+
+    if (!wh?.id || !prodId) {
+      return { success: false, error: "Default warehouse or 20L local jar not found." };
+    }
+
+    const { data: bal, error: balErr } = await admin
+      .from("inventory_balances")
+      .select("id, quantity_on_hand, empty_quantity")
+      .eq("warehouse_id", wh.id)
+      .eq("product_id", prodId)
+      .maybeSingle();
+
+    if (balErr || !bal) {
+      return { success: false, error: balErr?.message || "Inventory balance row not found." };
+    }
+
+    const currentFilled = Math.max(0, Number(bal.quantity_on_hand || 0));
+    const currentEmpty = Math.max(0, Number(bal.empty_quantity || 0));
+
+    if (qty > currentEmpty) {
+      return {
+        success: false,
+        error: `Only ${currentEmpty} empty jars available to refill. Cannot refill ${qty} jars.`,
+      };
+    }
+
+    const newEmpty = currentEmpty - qty;
+    const newFilled = currentFilled + qty;
+
+    const { error: updateErr } = await admin
+      .from("inventory_balances")
+      .update({
+        quantity_on_hand: newFilled,
+        empty_quantity: newEmpty,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", bal.id);
+
+    if (updateErr) {
+      return { success: false, error: updateErr.message };
+    }
+
+    // Best-effort audit movement log
+    try {
+      if (wh.location_id) {
+        await admin.from("jar_custody_movements").insert({
+          product_id: prodId,
+          source_location_id: wh.location_id,
+          destination_location_id: wh.location_id,
+          condition_from: "EMPTY_CLEAN",
+          condition_to: "FULL_USABLE",
+          quantity: qty,
+          movement_type: "FILLING_CYCLE_CLEAN_TO_FULL",
+          reference_type: "MANUAL_ADJUSTMENT",
+          notes: input.notes?.trim() || `Refilled ${qty} empty 20L local jars into filled stock`,
+          created_by: userId,
+        });
+      }
+    } catch {
+      // Non-fatal
+    }
+
+    // Auto-increment staff's daily refilling_count in IST if requested
+    if (input.logToWorkLog !== false) {
+      try {
+        const { getISTDateString } = await import("@/lib/ist");
+        const workDate = getISTDateString();
+        const { data: existingLog } = await admin
+          .from("staff_work_logs")
+          .select("id, refilling_count, delivery_count, petty_delivery_count")
+          .eq("staff_id", userId)
+          .eq("work_date", workDate)
+          .maybeSingle();
+
+        if (existingLog?.id) {
+          await admin
+            .from("staff_work_logs")
+            .update({
+              refilling_count: Number(existingLog.refilling_count || 0) + qty,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", existingLog.id);
+        } else {
+          await admin.from("staff_work_logs").insert({
+            staff_id: userId,
+            work_date: workDate,
+            delivery_count: 0,
+            petty_delivery_count: 0,
+            refilling_count: qty,
+            notes: `Auto-logged from Refill Jars (+${qty})`,
+            created_by: userId,
+          });
+        }
+      } catch {
+        // Non-fatal — stock refill already committed
+      }
+    }
+
+    return {
+      success: true,
+      data: { filled: newFilled, empty: newEmpty, refilled: qty },
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Failed to refill jars.",
+    };
+  }
+}
+
+/**
+ * Manually add, remove, or set the Empty Jar count in store inventory
+ * (e.g. entering opening empty jars already sitting in the godown).
+ */
+export async function adjustEmptyJarStock(input: {
+  productId: string;
+  mode: "ADD" | "SUBTRACT" | "SET";
+  quantity: number;
+  notes?: string;
+}): Promise<ActionResponse<{ previousEmpty: number; newEmpty: number }>> {
+  try {
+    const supabase = await createClient();
+    const userId = await getVerifiedUserId(supabase);
+    if (!userId) return { success: false, error: "Authentication required." };
+
+    const qty = Math.round(Number(input.quantity));
+    if (Number.isNaN(qty) || qty < 0 || (input.mode !== "SET" && qty <= 0)) {
+      return { success: false, error: "Please enter a valid quantity." };
+    }
+
+    const admin = createAdminClient();
+    const { data: wh } = await admin
+      .from("warehouses")
+      .select("id")
+      .order("is_default", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (!wh?.id) return { success: false, error: "Default warehouse not found." };
+
+    const { data: bal } = await admin
+      .from("inventory_balances")
+      .select("id, empty_quantity")
+      .eq("warehouse_id", wh.id)
+      .eq("product_id", input.productId)
+      .maybeSingle();
+
+    if (!bal?.id) return { success: false, error: "Inventory balance row not found." };
+
+    const previousEmpty = Math.max(0, Number(bal.empty_quantity || 0));
+    let newEmpty = previousEmpty;
+    if (input.mode === "ADD") newEmpty = previousEmpty + qty;
+    else if (input.mode === "SUBTRACT") {
+      if (qty > previousEmpty) {
+        return { success: false, error: `Only ${previousEmpty} empty jars in store.` };
+      }
+      newEmpty = previousEmpty - qty;
+    } else {
+      newEmpty = qty;
+    }
+
+    const { error } = await admin
+      .from("inventory_balances")
+      .update({ empty_quantity: newEmpty, updated_at: new Date().toISOString() })
+      .eq("id", bal.id);
+
+    if (error) return { success: false, error: error.message };
+    return { success: true, data: { previousEmpty, newEmpty } };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Failed to update empty jar count.",
     };
   }
 }

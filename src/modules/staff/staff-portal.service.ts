@@ -389,14 +389,16 @@ export async function collectCustomerJarsAsStaff(input: {
         .from("products")
         .select("id")
         .eq("is_active", true)
-        .or("is_reusable_jar.eq.true,sku.ilike.%JAR%,name.ilike.%20L%jar%")
+        .eq("is_reusable_jar", true)
+        .neq("category", "EMPTY_JAR_ASSET")
+        .not("name", "ilike", "%bisleri%")
         .limit(1)
         .maybeSingle();
 
       if (wh?.id && jarProd?.id) {
         const { data: bal } = await admin
           .from("inventory_balances")
-          .select("id, quantity_on_hand")
+          .select("id, empty_quantity")
           .eq("warehouse_id", wh.id)
           .eq("product_id", jarProd.id)
           .maybeSingle();
@@ -405,7 +407,7 @@ export async function collectCustomerJarsAsStaff(input: {
           await admin
             .from("inventory_balances")
             .update({
-              quantity_on_hand: Number(bal.quantity_on_hand || 0) + qty,
+              empty_quantity: Number(bal.empty_quantity || 0) + qty,
               updated_at: new Date().toISOString(),
             })
             .eq("id", bal.id);

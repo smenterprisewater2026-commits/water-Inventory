@@ -35,6 +35,7 @@ export interface InventoryItemRecord {
   category: string;
   unit_of_measure: string;
   current_stock: number;
+  empty_quantity?: number;
   reserved_stock: number;
   available_stock: number;
   raw_available_stock?: number;

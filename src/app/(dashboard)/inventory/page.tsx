@@ -28,6 +28,7 @@ import { Input } from "@/components/ui/Input";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { SkuFormModal } from "@/components/inventory/SkuFormModal";
+import { RefillJarsModal } from "@/components/jars/RefillJarsModal";
 import { useToast } from "@/components/ui/Toast";
 import { useSubmitLoadingSync } from "@/components/providers/SubmitOverlayProvider";
 import {
@@ -155,6 +156,7 @@ export default function SingleWarehouseInventoryPage() {
 
   // Catalog SKU Create / Edit / Delete Modal State
   const [isSkuModalOpen, setIsSkuModalOpen] = React.useState(false);
+  const [refillItem, setRefillItem] = React.useState<InventoryItemRecord | null>(null);
   const [editingSkuItem, setEditingSkuItem] = React.useState<InventoryItemRecord | null>(null);
   const [skuToDelete, setSkuToDelete] = React.useState<InventoryItemRecord | null>(null);
   const [isDeletingSku, setIsDeletingSku] = React.useState(false);
@@ -855,41 +857,54 @@ export default function SingleWarehouseInventoryPage() {
                       )}
                     </div>
 
-                    {/* Metric Display: Available for all; With Customers for 20L jars (Physical and Reserved removed) */}
+                    {/* Metric Display: Filled + Empty + With Customers ONLY for 20ltr local jar */}
                     {Boolean(
-                      item.is_reusable_jar ||
-                      item.category === "REFILLABLE_WATER" ||
-                      item.name.toLowerCase().includes("20l") ||
-                      item.name.toLowerCase().includes("jar")
+                      item.is_reusable_jar &&
+                      item.category !== "EMPTY_JAR_ASSET" &&
+                      !item.name.toLowerCase().includes("bisleri")
                     ) ? (
-                      /* 2-Box Layout for 20L Reusable Jars */
-                      <div className="grid grid-cols-2 gap-2.5">
-                        {/* Box 1: Available in Stock (মজুত) */}
-                        <div className={`rounded-xl p-3 text-center space-y-1 ${theme.qtyBg}`}>
-                          <span className="text-[10px] font-extrabold uppercase tracking-wider block opacity-90">
-                            Available (মজুত)
-                          </span>
-                          <div className="text-3xl font-black tracking-tight leading-none">
-                            {item.available_stock}
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-3 gap-1.5 text-center text-white">
+                          {/* Box 1: Filled Stock (ভর্তি) */}
+                          <div className="rounded-xl p-2 bg-gradient-to-br from-sky-500 to-blue-600 shadow-xs">
+                            <span className="text-[9px] font-black uppercase tracking-wider block text-sky-100">
+                              Filled (ভর্তি)
+                            </span>
+                            <div className="text-xl font-black leading-tight tabular-nums mt-0.5">
+                              {item.available_stock}
+                            </div>
                           </div>
-                          <span className="text-[10px] font-bold opacity-80 block">
-                            {item.unit_of_measure} (In Godown)
-                          </span>
+
+                          {/* Box 2: Empty Stock (খালি) */}
+                          <div className="rounded-xl p-2 bg-gradient-to-br from-amber-500 to-orange-500 shadow-xs">
+                            <span className="text-[9px] font-black uppercase tracking-wider block text-amber-100">
+                              Empty (খালি)
+                            </span>
+                            <div className="text-xl font-black leading-tight tabular-nums mt-0.5">
+                              {item.empty_quantity ?? 0}
+                            </div>
+                          </div>
+
+                          {/* Box 3: With Customers */}
+                          <div className="rounded-xl p-2 bg-gradient-to-br from-emerald-500 to-teal-600 shadow-xs">
+                            <span className="text-[9px] font-black uppercase tracking-wider block text-emerald-100">
+                              Customers
+                            </span>
+                            <div className="text-xl font-black leading-tight tabular-nums mt-0.5">
+                              {item.customer_holding_jars ?? 0}
+                            </div>
+                          </div>
                         </div>
 
-                        {/* Box 2: Present with Customers (কাস্টমারের বাড়িতে) */}
-                        <div className="rounded-xl p-3 text-center bg-emerald-500/15 border-2 border-emerald-500/40 text-foreground dark:bg-emerald-950/60 dark:border-emerald-500/50 dark:text-white space-y-1">
-                          <span className="text-[10px] font-extrabold uppercase tracking-wider block text-emerald-700 dark:text-emerald-300 flex items-center justify-center gap-1">
-                            <Users className="h-3 w-3" />
-                            With Customers (কাস্টমারের কাছে)
-                          </span>
-                          <div className="text-3xl font-black text-emerald-700 dark:text-emerald-300 leading-none">
-                            {item.customer_holding_jars ?? 0}
-                          </div>
-                          <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-200 block">
-                            {item.unit_of_measure} (At Houses/Shops)
-                          </span>
-                        </div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => setRefillItem(item)}
+                          className="w-full h-9 rounded-xl bg-gradient-to-r from-indigo-500 to-blue-600 hover:from-indigo-600 hover:to-blue-700 text-white font-black text-xs gap-1.5 cursor-pointer shadow-xs"
+                        >
+                          <Droplets className="h-3.5 w-3.5" />
+                          Refill Jars (Empty → Filled)
+                        </Button>
                       </div>
                     ) : (
                       /* Single Clean Hero Box for Packaged Water Bottles & Other Items */
@@ -1008,10 +1023,9 @@ export default function SingleWarehouseInventoryPage() {
                       const isLowStock = item.available_stock <= item.reorder_level;
                       const theme = getProductTheme(item.category, isLowStock);
                       const isJarProduct = Boolean(
-                        item.is_reusable_jar ||
-                        item.category === "REFILLABLE_WATER" ||
-                        item.name.toLowerCase().includes("20l") ||
-                        item.name.toLowerCase().includes("jar")
+                        item.is_reusable_jar &&
+                        item.category !== "EMPTY_JAR_ASSET" &&
+                        !item.name.toLowerCase().includes("bisleri")
                       );
 
                       return (
@@ -1641,6 +1655,18 @@ export default function SingleWarehouseInventoryPage() {
         onClose={() => setIsSkuModalOpen(false)}
         editingItem={editingSkuItem}
         onSaved={() => loadData(true)}
+      />
+
+      {/* Refill 20L Local Jars Modal */}
+      <RefillJarsModal
+        isOpen={Boolean(refillItem)}
+        onClose={() => setRefillItem(null)}
+        productId={refillItem?.product_id}
+        productName={refillItem?.name}
+        filledCount={refillItem?.available_stock ?? 0}
+        emptyCount={refillItem?.empty_quantity ?? 0}
+        defaultLogToWorkLog={false}
+        onSuccess={() => loadData(true)}
       />
 
       {/* Delete Catalog SKU Confirmation */}
