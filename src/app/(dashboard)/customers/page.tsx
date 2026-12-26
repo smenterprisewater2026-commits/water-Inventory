@@ -689,11 +689,11 @@ export default function CustomersPage() {
 
   // Open Edit Modal
   const openEditModal = (cust: CustomerRecord) => {
-    setEditContactName(cust.contact_name);
+    setEditContactName(cust.contact_name || "");
     setEditBusinessName(cust.business_name || "");
-    setEditPhone(cust.phone);
+    setEditPhone(cust.phone || "");
     setEditEmail(cust.email || "");
-    setEditAddress(cust.address);
+    setEditAddress(cust.address || "");
     setEditDeliveryInstructions(cust.delivery_instructions || "");
     setEditGstin(cust.gstin || "");
     setEditCreditLimit(String(cust.credit_limit || 0));
@@ -722,8 +722,9 @@ export default function CustomersPage() {
     if (!editContactName.trim() || editContactName.trim().length < 2) {
       errs.contactName = "Customer contact name must be at least 2 characters.";
     }
-    if (editPhone.trim().length < 6) {
-      errs.phone = "Phone number must be at least 6 digits.";
+    const cleanPhone = (editPhone || "").trim();
+    if (cleanPhone && cleanPhone.length < 6) {
+      errs.phone = "Phone number must be at least 6 digits if provided.";
     }
     if (!editAddress.trim() || editAddress.trim().length < 3) {
       errs.address = "Delivery address must be at least 3 characters.";
@@ -742,17 +743,17 @@ export default function CustomersPage() {
 
     setIsSubmitting(true);
     const updatePayload: CustomerUpdateInput = {
-      contact_name: editContactName.trim(),
-      business_name: selectedCustomer.customer_type === "B2B" ? editBusinessName.trim() : null,
-      phone: editPhone.trim(),
-      email: editEmail.trim() || null,
-      address: editAddress.trim(),
-      delivery_instructions: editDeliveryInstructions.trim() || null,
-      gstin: selectedCustomer.customer_type === "B2B" && editGstin.trim() ? editGstin.trim().toUpperCase() : null,
+      contact_name: (editContactName || "").trim(),
+      business_name: selectedCustomer.customer_type === "B2B" ? (editBusinessName || "").trim() : null,
+      phone: (editPhone || "").trim() || null,
+      email: (editEmail || "").trim() || null,
+      address: (editAddress || "").trim(),
+      delivery_instructions: (editDeliveryInstructions || "").trim() || null,
+      gstin: selectedCustomer.customer_type === "B2B" && (editGstin || "").trim() ? (editGstin || "").trim().toUpperCase() : null,
       credit_limit: Number(editCreditLimit) || 0,
       max_jar_limit: Number(editMaxJarLimit) || 5,
       payment_terms_days: Number(editPaymentTerms) || 0,
-      notes: editNotes.trim() || null,
+      notes: (editNotes || "").trim() || null,
     };
 
     const res = await updateCustomer(selectedCustomer.id, updatePayload);
@@ -2501,13 +2502,15 @@ export default function CustomersPage() {
 
                     <div className="space-y-1">
                       <label className="text-xs font-semibold text-foreground">
-                        Phone Number *
+                        Phone Number (Optional)
                       </label>
                       <Input
                         value={editPhone}
                         onChange={(e) => {
                           setEditPhone(e.target.value);
-                          if (e.target.value.trim().length >= 6) setEditFormErrors((p) => ({ ...p, phone: undefined }));
+                          if (!e.target.value.trim() || e.target.value.trim().length >= 6) {
+                            setEditFormErrors((p) => ({ ...p, phone: undefined }));
+                          }
                         }}
                         error={editFormErrors.phone}
                         className="text-xs"

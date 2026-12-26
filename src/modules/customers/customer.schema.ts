@@ -43,7 +43,13 @@ export const CustomerUpdateInputSchema = z.object({
   customer_type: CustomerTypeEnum.optional(),
   business_name: z.string().max(200).optional().nullable(),
   contact_name: z.string().min(2, "Contact name must be at least 2 characters").max(150).optional(),
-  phone: z.string().min(6, "Valid phone number required (min 6 digits)").max(20).optional(),
+  phone: z
+    .union([
+      z.string().min(6, "Valid phone number required (min 6 digits)").max(20),
+      z.literal(""),
+      z.null(),
+    ])
+    .optional(),
   email: z.string().email("Valid email required").optional().nullable(),
   address: z.string().min(3, "Address is required").max(500).optional(),
   delivery_instructions: z.string().max(500).optional().nullable(),

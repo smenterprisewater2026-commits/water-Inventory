@@ -202,7 +202,9 @@ export async function updateCustomer(
     if (validated.customer_type !== undefined) updatePayload.customer_type = validated.customer_type;
     if (validated.business_name !== undefined) updatePayload.business_name = validated.business_name;
     if (validated.contact_name !== undefined) updatePayload.contact_name = validated.contact_name;
-    if (validated.phone !== undefined) updatePayload.phone = validated.phone;
+    if (validated.phone !== undefined) {
+      updatePayload.phone = validated.phone && validated.phone.trim() ? validated.phone.trim() : null;
+    }
     if (validated.email !== undefined) updatePayload.email = validated.email;
     if (validated.address !== undefined) updatePayload.address = validated.address;
     if (validated.delivery_instructions !== undefined) updatePayload.delivery_instructions = validated.delivery_instructions;
