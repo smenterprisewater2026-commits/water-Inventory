@@ -1,8 +1,27 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getVerifiedUserId } from "@/lib/auth/verify-user";
 import { ActionResponse } from "@/types/api.types";
+
+async function requirePayrollAdmin(userId: string): Promise<{
+  ok: boolean;
+  error?: string;
+  admin: ReturnType<typeof createAdminClient>;
+}> {
+  const admin = createAdminClient();
+  const { data: profile } = await admin
+    .from("profiles")
+    .select("role")
+    .eq("id", userId)
+    .maybeSingle();
+
+  const role = (profile?.role || "").toLowerCase();
+  if (role !== "admin" && role !== "accountant") {
+    return { ok: false, error: "Only Admin or Accountant can manage payroll advances and payments.", admin };
+  }
+  return { ok: true, admin };
+}
 
 export interface WorkRates {
   jarDeliveryRate: number;
@@ -539,12 +558,15 @@ export async function giveStaffAdvance(input: {
     const userId = await getVerifiedUserId(supabase);
     if (!userId) return { success: false, error: "Authentication required." };
 
+    const auth = await requirePayrollAdmin(userId);
+    if (!auth.ok) return { success: false, error: auth.error || "Permission denied." };
+
     const amount = Math.round((Number(input.amount) || 0) * 100) / 100;
     if (amount <= 0) {
       return { success: false, error: "Advance amount must be greater than zero." };
     }
 
-    const { data, error } = await supabase
+    const { data, error } = await auth.admin
       .from("salary_advances")
       .insert({
         staff_id: input.staffId,
@@ -585,6 +607,9 @@ export async function payPieceRateSalary(input: {
     const userId = await getVerifiedUserId(supabase);
     if (!userId) return { success: false, error: "Authentication required." };
 
+    const auth = await requirePayrollAdmin(userId);
+    if (!auth.ok) return { success: false, error: auth.error || "Permission denied." };
+
     const amount = Math.round((Number(input.amount) || 0) * 100) / 100;
     if (amount <= 0) {
       return { success: false, error: "Payment amount must be greater than zero." };
@@ -598,7 +623,7 @@ export async function payPieceRateSalary(input: {
 
     const voucher = `PAY-${input.paymentDate.replace(/-/g, "")}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
 
-    const { data: insertedPay, error } = await supabase
+    const { data: insertedPay, error } = await auth.admin
       .from("salary_payments")
       .insert({
         voucher_number: voucher,
@@ -626,7 +651,7 @@ export async function payPieceRateSalary(input: {
 
     // FIFO-settle open salary_advances if any advance was deducted
     if (advanceToDeduct > 0 && insertedPay?.id) {
-      const { data: openAdvances } = await supabase
+      const { data: openAdvances } = await auth.admin
         .from("salary_advances")
         .select("id, amount, amount_deducted")
         .eq("staff_id", input.staffId)
@@ -645,7 +670,7 @@ export async function payPieceRateSalary(input: {
         const newDed = Math.round((alreadyDed + apply) * 100) / 100;
         const fullySettled = newDed >= advAmt;
 
-        await supabase
+        await auth.admin
           .from("salary_advances")
           .update({
             amount_deducted: newDed,
