@@ -39,6 +39,7 @@ import { StaffSalaryLedgerView } from "@/components/staff/StaffSalaryLedgerView"
 import { returnStaffJarsToStock, getLocalJarBalances } from "@/modules/jars/jar.service";
 import { RefillJarsModal } from "@/components/jars/RefillJarsModal";
 import { QuickWorkCountModal, QuickWorkKind } from "@/components/worklogs/QuickWorkCountModal";
+import { PageHelpButton } from "@/components/help/PageHelpButton";
 import { OrderRecord } from "@/modules/orders/order.schema";
 import { StaffRecord } from "@/modules/staff/staff.schema";
 import { formatCurrency } from "@/lib/utils";
@@ -439,6 +440,7 @@ export default function StaffPortalPage() {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <PageHelpButton staffSection={activeSection} />
             <Button
               variant="outline"
               size="sm"

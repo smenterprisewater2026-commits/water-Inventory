@@ -8,6 +8,7 @@ import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { UserMenu } from "@/components/layout/UserMenu";
 import { NotificationsDropdown } from "@/components/layout/NotificationsDropdown";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { PageHelpButton } from "@/components/help/PageHelpButton";
 import { Badge } from "@/components/ui/Badge";
 import { NAVIGATION_GROUPS } from "@/lib/constants";
 import { useAppSession } from "@/components/providers/AppSessionProvider";
@@ -107,6 +108,8 @@ export function Topbar({ onOpenMobileNav }: TopbarProps) {
         >
           Central Hub #1
         </Badge>
+
+        <PageHelpButton />
 
         <NotificationsDropdown />
 
