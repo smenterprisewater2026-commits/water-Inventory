@@ -56,6 +56,7 @@ import { ProductRecord } from "@/modules/products/product.schema";
 import { getOperationalStaffList } from "@/modules/staff/staff.service";
 import { StaffRecord } from "@/modules/staff/staff.schema";
 import { EditOrderModal } from "@/components/orders/EditOrderModal";
+import { ExistingNameHint, ExistingNameItem } from "@/components/forms/ExistingNameHint";
 import {
   CustomerRecord,
   CustomerInput,
@@ -228,6 +229,48 @@ export default function CustomersPage() {
   const [addMaxJarLimit, setAddMaxJarLimit] = React.useState("5");
   const [addPaymentTerms, setAddPaymentTerms] = React.useState("15");
   const [addNotes, setAddNotes] = React.useState("");
+  const [existingCustomerHints, setExistingCustomerHints] = React.useState<ExistingNameItem[]>([]);
+  const [isSearchingExistingCust, setIsSearchingExistingCust] = React.useState(false);
+
+  // Live alphabetical lookup across ALL customers when typing in Add Customer modal
+  const activeAddNameQuery = (addCustomerType === "B2B" ? addBusinessName : addContactName) || addContactName;
+  React.useEffect(() => {
+    if (!isAddModalOpen) {
+      setExistingCustomerHints([]);
+      return;
+    }
+    const q = activeAddNameQuery.trim();
+    if (!q) {
+      setExistingCustomerHints([]);
+      return;
+    }
+    let cancelled = false;
+    setIsSearchingExistingCust(true);
+    const timer = setTimeout(() => {
+      getCustomers({ search: q, status: "ALL", pageSize: 30 })
+        .then((res) => {
+          if (cancelled) return;
+          if (res.success && res.data) {
+            setExistingCustomerHints(
+              res.data.items.map((c) => ({
+                id: c.id,
+                name: c.business_name || c.contact_name || "Customer",
+                phone: c.phone || null,
+                subtitle: c.address || null,
+              }))
+            );
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (!cancelled) setIsSearchingExistingCust(false);
+        });
+    }, 150);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [isAddModalOpen, activeAddNameQuery]);
   const [showAddAdvanced, setShowAddAdvanced] = React.useState(false);
   const [addFormErrors, setAddFormErrors] = React.useState<{
     businessName?: string;
@@ -2398,6 +2441,12 @@ export default function CustomersPage() {
                         error={addFormErrors.businessName}
                         className="text-xs"
                       />
+                      <ExistingNameHint
+                        query={addBusinessName}
+                        items={existingCustomerHints}
+                        isLoading={isSearchingExistingCust}
+                        entityLabel="customer"
+                      />
                     </div>
                   )}
 
@@ -2420,6 +2469,14 @@ export default function CustomersPage() {
                         error={addFormErrors.contactName}
                         className="text-xs"
                       />
+                      {addCustomerType !== "B2B" && (
+                        <ExistingNameHint
+                          query={addContactName}
+                          items={existingCustomerHints}
+                          isLoading={isSearchingExistingCust}
+                          entityLabel="customer"
+                        />
+                      )}
                     </div>
 
                     <div className="space-y-1">

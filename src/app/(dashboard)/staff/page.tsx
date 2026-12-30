@@ -44,6 +44,7 @@ import {
 } from "@/modules/staff/staff.service";
 import { getOrders, executeDeliveryStop, assignOrderStaff } from "@/modules/orders/order.service";
 import { returnStaffJarsToStock } from "@/modules/jars/jar.service";
+import { ExistingNameHint } from "@/components/forms/ExistingNameHint";
 import { OrderRecord } from "@/modules/orders/order.schema";
 import { formatCurrency } from "@/lib/utils";
 import { formatISTTime, getISTDateString } from "@/lib/ist";
@@ -1845,6 +1846,16 @@ export default function StaffManagementPage() {
                     }}
                     error={createErrors.fullName}
                     className="text-xs"
+                  />
+                  <ExistingNameHint
+                    query={newFullName}
+                    items={staffList.map((st) => ({
+                      id: st.id,
+                      name: st.full_name || "Staff",
+                      phone: st.phone || null,
+                      subtitle: st.role || null,
+                    }))}
+                    entityLabel="staff"
                   />
                 </div>
 

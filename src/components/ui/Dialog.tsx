@@ -37,15 +37,36 @@ export function Dialog({
   }, [isOpen, onClose]);
 
   const [mounted, setMounted] = React.useState(false);
+  const [viewportHeight, setViewportHeight] = React.useState<number | null>(null);
 
   React.useEffect(() => {
     setMounted(true);
   }, []);
 
+  // Track visualViewport height so modals shrink cleanly above mobile virtual keyboard
+  React.useEffect(() => {
+    if (!isOpen || typeof window === "undefined" || !window.visualViewport) return;
+    const vv = window.visualViewport;
+    const update = () => {
+      setViewportHeight(Math.round(vv.height));
+    };
+    update();
+    vv.addEventListener("resize", update);
+    vv.addEventListener("scroll", update);
+    return () => {
+      vv.removeEventListener("resize", update);
+      vv.removeEventListener("scroll", update);
+      setViewportHeight(null);
+    };
+  }, [isOpen]);
+
   if (!isOpen || !mounted) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div
+      className="fixed inset-x-0 top-0 z-[100] flex items-start pt-2 sm:pt-0 sm:items-center justify-center p-2 sm:p-4"
+      style={viewportHeight ? { height: `${viewportHeight}px` } : { bottom: 0 }}
+    >
       {/* Crisp high-contrast backdrop */}
       <div
         className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-150"
@@ -55,7 +76,7 @@ export function Dialog({
       {/* Keyboard-safe Mobile Sheet / Desktop Modal Card (Rich Sky-Blue Canvas) */}
       <div
         className={cn(
-          "relative z-50 w-full max-w-lg max-h-[92dvh] sm:max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-t-3xl sm:rounded-2xl border-2 border-sky-400/80 dark:border-sky-500/60 bg-gradient-to-b from-sky-100 via-blue-50/95 to-indigo-100/85 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/70 p-4 pb-6 sm:p-6 shadow-2xl shadow-blue-950/25 scroll-pb-24 animate-in slide-in-from-bottom-6 sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200",
+          "relative z-50 w-full max-w-lg max-h-[calc(100%-0.5rem)] sm:max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-2xl border-2 border-sky-400/80 dark:border-sky-500/60 bg-gradient-to-b from-sky-100 via-blue-50/95 to-indigo-100/85 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/70 p-4 pb-6 sm:p-6 shadow-2xl shadow-blue-950/25 scroll-pb-16 animate-in slide-in-from-top-4 sm:slide-in-from-top-0 sm:zoom-in-95 duration-200",
           className
         )}
       >
