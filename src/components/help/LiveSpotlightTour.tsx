@@ -30,11 +30,55 @@ interface ResolvedStep {
   step: SpotlightStep;
 }
 
+const BUTTON_BENGALI_HINTS: Array<{
+  match: RegExp;
+  titleBn: string;
+  hint: string;
+  hintBn: string;
+}> = [
+  { match: /new order|\+ order|book/i, titleBn: "নতুন অর্ডার লিখুন", hint: "Book a regular or one-time order for the selected date.", hintBn: "বাছাই করা তারিখের জন্য নিয়মিত বা একবারের অর্ডার লিখুন।" },
+  { match: /new customer|\+ customer|add customer/i, titleBn: "নতুন কাস্টমার যোগ করুন", hint: "Add a customer. Type 1 letter first to avoid duplicates.", hintBn: "নতুন কাস্টমার যোগ করুন। ১ অক্ষর লিখলেই আগের নাম দেখাবে।" },
+  { match: /due only/i, titleBn: "শুধু বাকি দেখুন", hint: "Show all customers who have pending due (including one-time dues).", hintBn: "যাদের বাকি আছে সবাইকে দেখুন (একবারের অর্ডার সহ)।" },
+  { match: /collect ₹|receive money|collect due/i, titleBn: "বাকি টাকা জমা নিন", hint: "Record money received. Updates Orders & Khata everywhere.", hintBn: "টাকা জমা নিন। সব পেজে বাকি কমে যাবে ও PAID হবে।" },
+  { match: /prev\.? due/i, titleBn: "আগের বাকি যোগ করুন", hint: "Add old pending balance from before starting this app.", hintBn: "অ্যাপ শুরুর আগের বাকি অডিট লগ সহ যোগ করুন।" },
+  { match: /deposit/i, titleBn: "জারের জামানত (₹150)", hint: "Take or refund refundable jar security deposit (separate from bill).", hintBn: "ফেরতযোগ্য জারের জামানত রাখুন বা ফেরত দিন।" },
+  { match: /refill/i, titleBn: "খালি → ভর্তি রিফিল", hint: "Move Empty jars to Filled stock, pick vendor, and log salary.", hintBn: "খালি জার ভর্তি করুন, ভেন্ডর বাছুন — বেতন ও খাতায় যোগ হবে।" },
+  { match: /add stock/i, titleBn: "স্টক যোগ করুন", hint: "Add or adjust Filled, Empty, or Customer jars.", hintBn: "ভর্তি, খালি বা কাস্টমারের জার স্টক বাড়ান বা ঠিক করুন।" },
+  { match: /add prev\.? jars|jars/i, titleBn: "কাস্টমারের জার দেখুন/যোগ করুন", hint: "Add, remove, or set 20L local jars held by this customer.", hintBn: "কাস্টমারের কাছে থাকা জার যোগ, বাদ বা ঠিক করুন।" },
+  { match: /collect jar|return/i, titleBn: "জার / মাল ফেরত নিন", hint: "Returned jars go into EMPTY stock; returned items auto-adjust bill.", hintBn: "ফেরত আসা জার খালি স্টকে জমা হয় ও বিল ঠিক হয়।" },
+  { match: /new po|add product/i, titleBn: "নতুন মাল কিনুন", hint: "Record wholesale stock bought from this vendor.", hintBn: "ভেন্ডর থেকে কেনা নতুন মালের হিসাব লিখুন।" },
+  { match: /audit/i, titleBn: "ভেন্ডর খাতা ও রিফিল", hint: "Open full vendor khata — view, edit or revert jar fill-ups.", hintBn: "ভেন্ডরের খাতা দেখুন; ভুল রিফিল এডিট বা বাতিল করুন।" },
+  { match: /log work/i, titleBn: "কাজের সংখ্যা লিখুন", hint: "Add or edit Jar Delivery, Petty Delivery, Refilling & Vendor.", hintBn: "জার, পেটি ডেলিভারি, রিফিল ও ভেন্ডর যোগ বা ঠিক করুন।" },
+  { match: /advance/i, titleBn: "অগ্রিম দিন বা ফেরত নিন", hint: "Give staff advance or record cash returned by staff.", hintBn: "স্টাফকে অগ্রিম দিন অথবা ফেরত এলে Return Advance চাপুন।" },
+  { match: /pay staff/i, titleBn: "বেতন পরিশোধ করুন", hint: "Pay salary — any open advance is automatically deducted.", hintBn: "বেতন দিন — বাকি অগ্রিম নিজে থেকেই কেটে নেবে।" },
+  { match: /^pay\b/i, titleBn: "বাকি টাকা পরিশোধ", hint: "Pay pending due and update the ledger immediately.", hintBn: "বাকি টাকা শোধ করুন, সাথে সাথে খাতা আপডেট হবে।" },
+  { match: /khata/i, titleBn: "সম্পূর্ণ খাতা দেখুন", hint: "Open the full transaction, order, payment & jar ledger.", hintBn: "সব লেনদেন, অর্ডার, পেমেন্ট ও জারের পুরো খাতা দেখুন।" },
+  { match: /edit/i, titleBn: "ভুল সংশোধন করুন", hint: "Fix mistakes in quantity, price, vendor, or payment status.", hintBn: "ভুল সংখ্যা, দাম, ভেন্ডর বা Paid/Unpaid ঠিক করুন।" },
+  { match: /delete|revert/i, titleBn: "বাতিল বা মুছে ফেলুন", hint: "Remove a mistaken entry safely (logged in Audit History).", hintBn: "ভুল এন্ট্রি বাতিল করুন (অডিট লগে সেভ থাকবে)।" },
+  { match: /refresh/i, titleBn: "নতুন ডেটা লোড করুন", hint: "Reload the latest live numbers from the database.", hintBn: "নতুন হিসাব ও তথ্য আবার লোড করুন।" },
+  { match: /search/i, titleBn: "খুঁজে বের করুন", hint: "Type a name, phone number, or order number to filter.", hintBn: "নাম, ফোন বা অর্ডার নম্বর লিখে দ্রুত খুঁজুন।" },
+  { match: /filter|paid|all|pending|done|one-time/i, titleBn: "ফিল্টার করুন", hint: "Tap to filter which items are shown on screen.", hintBn: "স্ক্রিনে কোন হিসাব দেখতে চান তা বেছে নিন।" },
+];
+
+function getButtonHint(label: string, isInput: boolean) {
+  const found = BUTTON_BENGALI_HINTS.find((h) => h.match.test(label));
+  if (found) return found;
+  return {
+    titleBn: isInput ? "এখানে লিখুন বা বাছুন" : "এই বাটনে চাপুন",
+    hint: isInput
+      ? "Type or pick a value here."
+      : "Tap this button to use it on this page.",
+    hintBn: isInput
+      ? "তথ্য লিখতে বা তারিখ বাছতে এখানে চাপুন।"
+      : "এই কাজটি করতে স্ক্রিনের এই বাটনে চাপুন।",
+  };
+}
+
 /**
  * Discovers visible tour targets on the live page.
- * Uses curated `steps` first; if none match (e.g. secondary pages), falls back
- * to highlighting actual visible buttons/tabs/inputs inside `<main>` so every
- * page always gets a real on-screen spotlight tour!
+ * Uses curated `steps` first; if none match, automatically highlights every
+ * distinct visible button, tab, and search input inside `<main>` (up to 18)
+ * with plain English + Bengali descriptions.
  */
 function resolveVisibleSteps(curated: SpotlightStep[]): ResolvedStep[] {
   if (typeof document === "undefined") return [];
@@ -71,7 +115,7 @@ function resolveVisibleSteps(curated: SpotlightStep[]): ResolvedStep[] {
     );
     const seenLabels = new Set<string>();
     for (const el of candidates) {
-      if (found.length >= 6) break;
+      if (found.length >= 18) break;
       if (!isElVisible(el)) continue;
       if (el.closest("[data-tour-ignore]")) continue;
       const text = (
@@ -87,18 +131,15 @@ function resolveVisibleSteps(curated: SpotlightStep[]): ResolvedStep[] {
       if (seenLabels.has(key)) continue;
       seenLabels.add(key);
       const isInput = el.tagName.toLowerCase() === "input";
+      const info = getButtonHint(text, isInput);
       found.push({
         el,
         step: {
           selector: "",
           title: text,
-          titleBn: isInput ? "এখানে লিখুন বা খুঁজুন" : "এই বাটনে চাপুন",
-          hint: isInput
-            ? "Type here to search or enter information."
-            : "Tap this real button on the screen to use it.",
-          hintBn: isInput
-            ? "খুঁজতে বা তথ্য লিখতে এখানে টাইপ করুন।"
-            : "কাজটি করতে স্ক্রিনের এই আসল বাটনে চাপুন।",
+          titleBn: info.titleBn,
+          hint: info.hint,
+          hintBn: info.hintBn,
         },
       });
     }
