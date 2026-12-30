@@ -1599,6 +1599,151 @@ export async function updateSupplierJarFillUp(input: {
 }
 
 /**
+ * Revert / delete a mistaken vendor Jar Fill-up entry.
+ * Removes it from the supplier khata, moves jars back Filled -> Empty in store
+ * stock, reduces the staff's daily refilling_count on that IST date, and writes
+ * a REVERT record into audit_logs.
+ */
+export async function revertSupplierJarFillUp(input: {
+  movementId: string;
+  reason?: string;
+}): Promise<ActionResponse<{ revertedQty: number; supplierId: string | null }>> {
+  try {
+    const supabase = await createClient();
+    const userId = await getVerifiedUserId(supabase);
+    if (!userId) return { success: false, error: "Authentication required." };
+
+    const admin = createAdminClient();
+    const { data: existing, error: exErr } = await admin
+      .from("jar_custody_movements")
+      .select("id, product_id, quantity, reference_id, notes, created_by, created_at")
+      .eq("id", input.movementId)
+      .eq("movement_type", "FILLING_CYCLE_CLEAN_TO_FULL")
+      .maybeSingle();
+
+    if (exErr || !existing) {
+      return { success: false, error: exErr?.message || "Jar fill-up entry not found." };
+    }
+
+    const qty = Math.max(0, Number(existing.quantity || 0));
+
+    // 1. Reverse inventory balances: Filled -> Empty
+    if (qty > 0 && existing.product_id) {
+      const { data: wh } = await admin
+        .from("warehouses")
+        .select("id")
+        .order("is_default", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (wh?.id) {
+        const { data: bal } = await admin
+          .from("inventory_balances")
+          .select("id, quantity_on_hand, empty_quantity")
+          .eq("warehouse_id", wh.id)
+          .eq("product_id", existing.product_id)
+          .maybeSingle();
+
+        if (bal?.id) {
+          const curFilled = Math.max(0, Number(bal.quantity_on_hand || 0));
+          const curEmpty = Math.max(0, Number(bal.empty_quantity || 0));
+          await admin
+            .from("inventory_balances")
+            .update({
+              quantity_on_hand: Math.max(0, curFilled - qty),
+              empty_quantity: curEmpty + qty,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", bal.id);
+        }
+      }
+    }
+
+    // 2. Best-effort decrement of staff's daily refilling_count on that IST date
+    if (qty > 0 && existing.created_by && existing.created_at) {
+      try {
+        const { getISTDateString } = await import("@/lib/ist");
+        const workDate = getISTDateString(new Date(existing.created_at));
+        const { data: workLog } = await admin
+          .from("staff_work_logs")
+          .select("id, refilling_count")
+          .eq("staff_id", existing.created_by)
+          .eq("work_date", workDate)
+          .maybeSingle();
+
+        if (workLog?.id) {
+          const nextRef = Math.max(0, Number(workLog.refilling_count || 0) - qty);
+          await admin
+            .from("staff_work_logs")
+            .update({
+              refilling_count: nextRef,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", workLog.id);
+        }
+      } catch {
+        // Non-fatal
+      }
+    }
+
+    // 3. Look up vendor name for audit log readability
+    let supplierName: string | null = null;
+    if (existing.reference_id) {
+      const { data: sup } = await admin
+        .from("suppliers")
+        .select("name")
+        .eq("id", existing.reference_id)
+        .maybeSingle();
+      supplierName = sup?.name || null;
+    }
+
+    // 4. Write explicit REVERT audit log before deleting
+    try {
+      await admin.from("audit_logs").insert({
+        table_name: "jar_custody_movements",
+        record_id: existing.id,
+        action: "DELETE",
+        old_data: {
+          quantity: qty,
+          supplier_id: existing.reference_id,
+          supplier_name: supplierName,
+          staff_id: existing.created_by,
+          notes: existing.notes,
+          created_at: existing.created_at,
+        },
+        new_data: {
+          reverted: true,
+          reason: input.reason?.trim() || "Reverted mistaken jar fill-up entry",
+        },
+        performed_by: userId,
+      });
+    } catch {
+      // Non-fatal
+    }
+
+    // 5. Remove the mistaken entry from jar_custody_movements (removes it from vendor khata)
+    const { error: delErr } = await admin
+      .from("jar_custody_movements")
+      .delete()
+      .eq("id", existing.id);
+
+    if (delErr) {
+      return { success: false, error: delErr.message };
+    }
+
+    return {
+      success: true,
+      data: { revertedQty: qty, supplierId: existing.reference_id || null },
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Failed to revert jar fill-up entry.",
+    };
+  }
+}
+
+/**
  * Refill Empty 20L local jars -> Filled sellable stock.
  * Moves quantity from `empty_quantity` to `quantity_on_hand`, records a
  * custody movement (optionally linked to a vendor/supplier khata), and

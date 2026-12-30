@@ -46,6 +46,7 @@ import { PurchaseRecord, SupplierPaymentRecord } from "@/modules/purchases/purch
 import {
   getSupplierJarFillUps,
   updateSupplierJarFillUp,
+  revertSupplierJarFillUp,
   SupplierJarFillUpEntry,
 } from "@/modules/jars/jar.service";
 import { formatCurrency } from "@/lib/utils";
@@ -141,7 +142,42 @@ export default function SuppliersPage() {
   const [editFillNotes, setEditFillNotes] = React.useState("");
   const [isSavingFillUp, setIsSavingFillUp] = React.useState(false);
 
+  // Revert / Delete mistaken Jar Fill-up Modal
+  const [revertingFillUp, setRevertingFillUp] = React.useState<SupplierJarFillUpEntry | null>(null);
+  const [revertReason, setRevertReason] = React.useState("");
+  const [isRevertingFillUp, setIsRevertingFillUp] = React.useState(false);
+
   useSubmitLoadingSync(isSavingFillUp, "Updating Jar Fill-up...", "জার রিফিল আপডেট হচ্ছে...");
+  useSubmitLoadingSync(isRevertingFillUp, "Reverting Jar Fill-up...", "ভুল রিফিল বাতিল হচ্ছে...");
+
+  const handleConfirmRevertFillUp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!revertingFillUp) return;
+    setIsRevertingFillUp(true);
+    try {
+      const res = await revertSupplierJarFillUp({
+        movementId: revertingFillUp.id,
+        reason: revertReason.trim() || undefined,
+      });
+      if (!res.success || !res.data) {
+        addToast({ type: "error", title: "Revert Failed", message: res.error || "Could not revert jar fill-up." });
+        return;
+      }
+      addToast({
+        type: "success",
+        title: "Jar Fill-up Reverted",
+        message: `Removed ${res.data.revertedQty} jar fill-up, moved back to Empty stock, updated work log, and saved to Audit Trail.`,
+      });
+      setRevertingFillUp(null);
+      setRevertReason("");
+      await loadData(true);
+      if (selectedSupplierForHistory) {
+        await handleOpenHistory(selectedSupplierForHistory);
+      }
+    } finally {
+      setIsRevertingFillUp(false);
+    }
+  };
 
   const handleConfirmEditFillUp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1237,6 +1273,18 @@ export default function SuppliersPage() {
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRevertingFillUp(f);
+                              setRevertReason("");
+                            }}
+                            className="h-9 w-9 rounded-xl border border-rose-200 dark:border-rose-700 bg-white dark:bg-slate-800 text-rose-600 dark:text-rose-400 flex items-center justify-center hover:bg-rose-50 cursor-pointer"
+                            title="Revert / Remove mistaken Jar Fill-up"
+                            aria-label="Revert Jar Fill-up"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
                         </div>
                       </div>
                     ))}
@@ -1522,6 +1570,48 @@ export default function SuppliersPage() {
               className="h-10 px-4 rounded-xl bg-gradient-to-r from-indigo-500 to-blue-600 text-white text-xs font-black cursor-pointer"
             >
               {isSavingFillUp ? "Saving..." : "Save Changes"}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+
+      {/* Revert / Remove Mistaken Jar Fill-up Dialog */}
+      <Dialog
+        isOpen={Boolean(revertingFillUp)}
+        onClose={() => !isRevertingFillUp && setRevertingFillUp(null)}
+        title="Revert Jar Fill-up (ভুল রিফিল বাতিল)"
+        description="Removes this entry from vendor khata, moves jars back Filled → Empty, lowers staff work log count, and logs the revert in Audit Trail."
+      >
+        <form onSubmit={handleConfirmRevertFillUp} className="space-y-3">
+          {revertingFillUp && (
+            <div className="rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/30 p-3 text-xs font-bold text-rose-900 dark:text-rose-200">
+              Revert <strong>{revertingFillUp.quantity} jar fill-up</strong>
+              {revertingFillUp.staff_name ? ` logged by ${revertingFillUp.staff_name}` : ""}?
+            </div>
+          )}
+          <Input
+            label="Reason (Optional)"
+            value={revertReason}
+            onChange={(e) => setRevertReason(e.target.value)}
+            placeholder="e.g. Entered wrong vendor or duplicate entry"
+          />
+          <div className="flex justify-end gap-2 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setRevertingFillUp(null)}
+              disabled={isRevertingFillUp}
+              className="h-10 px-4 rounded-xl text-xs font-bold"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={isRevertingFillUp}
+              className="h-10 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black gap-1.5 cursor-pointer"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              {isRevertingFillUp ? "Reverting..." : "Revert & Log"}
             </Button>
           </div>
         </form>
