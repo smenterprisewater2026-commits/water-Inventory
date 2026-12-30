@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { parseWalkInOrder } from "@/lib/walkin";
+import { getISTDateString } from "@/lib/ist";
 import {
   DollarSign,
   Clock,
@@ -110,7 +111,7 @@ export default function DashboardPage() {
   const [ordersList, setOrdersList] = React.useState<OrderRecord[]>([]);
   const [ordersLoading, setOrdersLoading] = React.useState<boolean>(false);
   const [orderSearchQuery, setOrderSearchQuery] = React.useState<string>("");
-  const [orderDatePreset, setOrderDatePreset] = React.useState<"ALL" | "TODAY" | "YESTERDAY" | "THIS_WEEK" | "THIS_MONTH">("ALL");
+  const [orderDatePreset, setOrderDatePreset] = React.useState<"ALL" | "TODAY" | "YESTERDAY" | "THIS_WEEK" | "THIS_MONTH">("TODAY");
   const [orderStatusFilter, setOrderStatusFilter] = React.useState<"ALL" | "PENDING" | "ASSIGNED" | "DELIVERED">("ALL");
   const [orderPaymentFilter, setOrderPaymentFilter] = React.useState<"ALL" | "PAID" | "DUE">("ALL");
   const ordersInFlightRef = React.useRef(false);
@@ -241,15 +242,12 @@ export default function DashboardPage() {
   }, [fetchSummary, dateRange, customFrom, customTo, fetchOrders]);
 
   const filteredDashboardOrders = React.useMemo(() => {
-    const today = new Date().toISOString().split("T")[0];
-    const yesterdayDate = new Date();
-    yesterdayDate.setDate(yesterdayDate.getDate() - 1);
-    const yesterday = yesterdayDate.toISOString().split("T")[0];
-    const weekAgoDate = new Date();
-    weekAgoDate.setDate(weekAgoDate.getDate() - 7);
-    const weekAgo = weekAgoDate.toISOString().split("T")[0];
-    const monthStartDate = new Date();
-    const monthStart = new Date(monthStartDate.getFullYear(), monthStartDate.getMonth(), 1).toISOString().split("T")[0];
+    const today = getISTDateString();
+    const yesterday = getISTDateString(new Date(Date.now() - 86400000));
+    const weekAgo = getISTDateString(new Date(Date.now() - 7 * 86400000));
+    const monthStart = `${today.slice(0, 7)}-01`;
+    const activeTopDate = dateRange === "custom" && customFrom ? customFrom : today;
+    const activeTopEndDate = dateRange === "custom" && customTo ? customTo : activeTopDate;
 
     return ordersList.filter((o) => {
       // 1. Search Query
@@ -275,16 +273,22 @@ export default function DashboardPage() {
       if (orderPaymentFilter === "PAID" && o.payment_status !== "PAID") return false;
       if (orderPaymentFilter === "DUE" && o.payment_status === "PAID") return false;
 
-      // 4. Date Filter
-      const dDate = o.delivery_date || (o.created_at ? o.created_at.split("T")[0] : "");
-      if (orderDatePreset === "TODAY" && dDate !== today) return false;
+      // 4. Date Filter (default "TODAY" follows the top Dashboard date picker in IST)
+      const dDate = o.delivery_date || (o.created_at ? getISTDateString(new Date(o.created_at)) : "");
+      if (orderDatePreset === "TODAY") {
+        if (dateRange === "custom" && customFrom) {
+          if (dDate < activeTopDate || dDate > activeTopEndDate) return false;
+        } else if (dDate !== today) {
+          return false;
+        }
+      }
       if (orderDatePreset === "YESTERDAY" && dDate !== yesterday) return false;
       if (orderDatePreset === "THIS_WEEK" && (dDate < weekAgo || dDate > today)) return false;
       if (orderDatePreset === "THIS_MONTH" && dDate < monthStart) return false;
 
       return true;
     });
-  }, [ordersList, orderSearchQuery, orderStatusFilter, orderPaymentFilter, orderDatePreset]);
+  }, [ordersList, orderSearchQuery, orderStatusFilter, orderPaymentFilter, orderDatePreset, dateRange, customFrom, customTo]);
 
   const getProductIcon = (item: { product_name?: string; is_reusable_jar?: boolean }) => {
     if (item.is_reusable_jar) return "💧";
@@ -474,8 +478,8 @@ export default function DashboardPage() {
   const totalDeliveries = kpis.completedDeliveries + kpis.awaitingDeliveryCount;
   const deliveryPct = totalDeliveries > 0 ? Math.round((kpis.completedDeliveries / totalDeliveries) * 100) : 100;
 
-  // Format selected or today's date for header
-  const todayIso = new Date().toISOString().split("T")[0];
+  // Format selected or today's date for header (in IST)
+  const todayIso = getISTDateString();
   const selectedIso = dateRange === "custom" && customFrom ? customFrom : todayIso;
   const isViewingToday = selectedIso === todayIso;
   const todayFormatted = new Intl.DateTimeFormat("en-IN", {
@@ -771,7 +775,7 @@ export default function DashboardPage() {
                 type="button"
                 onClick={() => {
                   setOrderStatusFilter("ALL");
-                  setOrderDatePreset("ALL");
+                  setOrderDatePreset("TODAY");
                   setOrderPaymentFilter("ALL");
                 }}
                 className={`py-2 px-1 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
@@ -786,7 +790,7 @@ export default function DashboardPage() {
                 type="button"
                 onClick={() => {
                   setOrderStatusFilter("PENDING");
-                  setOrderDatePreset("ALL");
+                  setOrderDatePreset("TODAY");
                   setOrderPaymentFilter("ALL");
                 }}
                 className={`py-2 px-1 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
@@ -801,7 +805,7 @@ export default function DashboardPage() {
                 type="button"
                 onClick={() => {
                   setOrderStatusFilter("DELIVERED");
-                  setOrderDatePreset("ALL");
+                  setOrderDatePreset("TODAY");
                   setOrderPaymentFilter("ALL");
                 }}
                 className={`py-2 px-1 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
