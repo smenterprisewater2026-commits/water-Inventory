@@ -1,13 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { Droplets, ArrowRight, CheckCircle2 } from "lucide-react";
+import { Droplets, ArrowRight, CheckCircle2, Building2 } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { useSubmitLoadingSync } from "@/components/providers/SubmitOverlayProvider";
-import { refillLocalJars } from "@/modules/jars/jar.service";
+import { refillLocalJars, getRefillVendors } from "@/modules/jars/jar.service";
 
 interface RefillJarsModalProps {
   isOpen: boolean;
@@ -35,6 +35,9 @@ export function RefillJarsModal({
   const [logToWorkLog, setLogToWorkLog] = React.useState(defaultLogToWorkLog);
   const [notes, setNotes] = React.useState("");
   const [isSaving, setIsSaving] = React.useState(false);
+  const [vendors, setVendors] = React.useState<Array<{ id: string; name: string }>>([]);
+  const [selectedSupplierId, setSelectedSupplierId] = React.useState("");
+  const [isLoadingVendors, setIsLoadingVendors] = React.useState(false);
 
   useSubmitLoadingSync(
     isSaving,
@@ -47,6 +50,25 @@ export function RefillJarsModal({
     setQty(emptyCount > 0 ? Math.min(emptyCount, 1) : 1);
     setLogToWorkLog(defaultLogToWorkLog);
     setNotes("");
+    setSelectedSupplierId("");
+
+    let active = true;
+    setIsLoadingVendors(true);
+    getRefillVendors()
+      .then((res) => {
+        if (active && res.success && res.data) {
+          setVendors(res.data);
+        }
+      })
+      .catch(() => {
+        // Non-fatal
+      })
+      .finally(() => {
+        if (active) setIsLoadingVendors(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [isOpen, emptyCount, defaultLogToWorkLog]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -73,6 +95,7 @@ export function RefillJarsModal({
       const res = await refillLocalJars({
         quantity: qty,
         productId,
+        supplierId: selectedSupplierId || undefined,
         logToWorkLog,
         notes: notes.trim() || undefined,
       });
@@ -86,10 +109,13 @@ export function RefillJarsModal({
         return;
       }
 
+      const vendorLabel = res.data.supplierName
+        ? ` Added to ${res.data.supplierName} khata.`
+        : "";
       addToast({
         type: "success",
         title: "Refill Complete! (রিফিল সম্পন্ন)",
-        message: `${res.data.refilled} jars moved to Filled stock. Filled: ${res.data.filled}, Empty: ${res.data.empty}.${logToWorkLog ? " Added to Refilling salary log." : ""}`,
+        message: `${res.data.refilled} jars moved to Filled stock. Filled: ${res.data.filled}, Empty: ${res.data.empty}.${vendorLabel}${logToWorkLog ? " Added to Refilling salary log." : ""}`,
       });
       onClose();
       await onSuccess();
@@ -205,6 +231,35 @@ export function RefillJarsModal({
               <span>Empty {emptyCount} → {nextEmpty}</span>
               <ArrowRight className="h-3.5 w-3.5 text-emerald-600" />
               <span>Filled {filledCount} → {nextFilled}</span>
+            </div>
+
+            {/* Vendor / Plant Selection (adds jar fill-up count to vendor khata) */}
+            <div className="rounded-xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/70 dark:bg-indigo-950/30 p-2.5 space-y-1.5">
+              <label className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-indigo-900 dark:text-indigo-200">
+                <Building2 className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+                <span>Vendor / Plant (ভেন্ডর বেছে নিন)</span>
+              </label>
+              <select
+                value={selectedSupplierId}
+                onChange={(e) => setSelectedSupplierId(e.target.value)}
+                disabled={isLoadingVendors}
+                className="w-full h-10 px-3 rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900 text-sm font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              >
+                <option value="">
+                  {isLoadingVendors ? "Loading vendors..." : "— Select Vendor (Optional) —"}
+                </option>
+                {vendors.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name}
+                  </option>
+                ))}
+              </select>
+              {selectedSupplierId && (
+                <p className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300">
+                  +{safeQty} jar fill-up will be added to{" "}
+                  {vendors.find((v) => v.id === selectedSupplierId)?.name || "vendor"}&apos;s khata.
+                </p>
+              )}
             </div>
 
             <label className="flex items-center gap-2 p-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/60 cursor-pointer text-xs font-bold text-sky-900 dark:text-sky-200">

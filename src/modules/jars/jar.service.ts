@@ -1342,17 +1342,138 @@ export async function getLocalJarBalances(): Promise<
   }
 }
 
+export interface SupplierJarFillUpEntry {
+  id: string;
+  supplier_id: string;
+  quantity: number;
+  created_at: string;
+  staff_name?: string;
+  notes?: string;
+}
+
+/**
+ * Fetch active vendors/suppliers for the Refill Jars modal dropdown.
+ * Uses admin client so staff profiles can choose a vendor even if direct
+ * suppliers table access is restricted by RLS.
+ */
+export async function getRefillVendors(): Promise<
+  ActionResponse<Array<{ id: string; name: string }>>
+> {
+  try {
+    const supabase = await createClient();
+    const userId = await getVerifiedUserId(supabase);
+    if (!userId) return { success: false, error: "Authentication required." };
+
+    const admin = createAdminClient();
+    const { data, error } = await admin
+      .from("suppliers")
+      .select("id, name")
+      .eq("is_active", true)
+      .order("name", { ascending: true });
+
+    if (error) return { success: false, error: error.message };
+    return {
+      success: true,
+      data: (data || []).map((s) => ({ id: s.id, name: s.name })),
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Failed to load vendors.",
+    };
+  }
+}
+
+/**
+ * Fetch jar fill-up entries linked to vendors (suppliers) from jar_custody_movements.
+ * Strictly tracks the number of jars filled per vendor — zero money/price impact.
+ */
+export async function getSupplierJarFillUps(supplierId?: string): Promise<
+  ActionResponse<{
+    entries: SupplierJarFillUpEntry[];
+    totalBySupplier: Record<string, number>;
+    totalFillUps: number;
+  }>
+> {
+  try {
+    const supabase = await createClient();
+    const userId = await getVerifiedUserId(supabase);
+    if (!userId) return { success: false, error: "Authentication required." };
+
+    const admin = createAdminClient();
+    let query = admin
+      .from("jar_custody_movements")
+      .select("id, reference_id, quantity, notes, created_by, created_at")
+      .eq("movement_type", "FILLING_CYCLE_CLEAN_TO_FULL")
+      .not("reference_id", "is", null)
+      .order("created_at", { ascending: false })
+      .limit(500);
+
+    if (supplierId) {
+      query = query.eq("reference_id", supplierId);
+    }
+
+    const { data: rows, error } = await query;
+    if (error) return { success: false, error: error.message };
+
+    const staffIds = Array.from(
+      new Set((rows || []).map((r) => r.created_by).filter(Boolean) as string[])
+    );
+    const staffNameMap = new Map<string, string>();
+    if (staffIds.length > 0) {
+      const { data: profiles } = await admin
+        .from("profiles")
+        .select("id, full_name")
+        .in("id", staffIds);
+      (profiles || []).forEach((p) => {
+        if (p.id && p.full_name) staffNameMap.set(p.id, p.full_name);
+      });
+    }
+
+    const totalBySupplier: Record<string, number> = {};
+    let totalFillUps = 0;
+    const entries: SupplierJarFillUpEntry[] = (rows || []).map((r) => {
+      const qty = Number(r.quantity || 0);
+      const supId = String(r.reference_id);
+      totalBySupplier[supId] = (totalBySupplier[supId] || 0) + qty;
+      totalFillUps += qty;
+      return {
+        id: r.id,
+        supplier_id: supId,
+        quantity: qty,
+        created_at: r.created_at,
+        staff_name: r.created_by ? staffNameMap.get(r.created_by) : undefined,
+        notes: r.notes || undefined,
+      };
+    });
+
+    return {
+      success: true,
+      data: { entries, totalBySupplier, totalFillUps },
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Failed to load vendor jar fill-ups.",
+    };
+  }
+}
+
 /**
  * Refill Empty 20L local jars -> Filled sellable stock.
  * Moves quantity from `empty_quantity` to `quantity_on_hand`, records a
- * custody movement, and optionally auto-logs refilling count in staff_work_logs.
+ * custody movement (optionally linked to a vendor/supplier khata), and
+ * optionally auto-logs refilling count in staff_work_logs.
  */
 export async function refillLocalJars(input: {
   quantity: number;
   productId?: string;
+  supplierId?: string;
   logToWorkLog?: boolean;
   notes?: string;
-}): Promise<ActionResponse<{ filled: number; empty: number; refilled: number }>> {
+}): Promise<
+  ActionResponse<{ filled: number; empty: number; refilled: number; supplierName?: string }>
+> {
   try {
     const supabase = await createClient();
     const userId = await getVerifiedUserId(supabase);
@@ -1410,6 +1531,21 @@ export async function refillLocalJars(input: {
       };
     }
 
+    // Look up selected vendor/supplier name if provided
+    let supplierId: string | null = null;
+    let supplierName: string | undefined;
+    if (input.supplierId) {
+      const { data: sup } = await admin
+        .from("suppliers")
+        .select("id, name")
+        .eq("id", input.supplierId)
+        .maybeSingle();
+      if (sup?.id) {
+        supplierId = sup.id;
+        supplierName = sup.name;
+      }
+    }
+
     const newEmpty = currentEmpty - qty;
     const newFilled = currentFilled + qty;
 
@@ -1426,9 +1562,18 @@ export async function refillLocalJars(input: {
       return { success: false, error: updateErr.message };
     }
 
-    // Best-effort audit movement log
+    // Best-effort audit movement log (linked to vendor via reference_id when chosen)
     try {
       if (wh.location_id) {
+        const defaultNote = supplierName
+          ? `Jar fill-up from ${supplierName} (${qty} jars)`
+          : `Refilled ${qty} empty 20L local jars into filled stock`;
+        const finalNote = input.notes?.trim()
+          ? supplierName
+            ? `Jar fill-up from ${supplierName} • ${input.notes.trim()}`
+            : input.notes.trim()
+          : defaultNote;
+
         await admin.from("jar_custody_movements").insert({
           product_id: prodId,
           source_location_id: wh.location_id,
@@ -1438,7 +1583,8 @@ export async function refillLocalJars(input: {
           quantity: qty,
           movement_type: "FILLING_CYCLE_CLEAN_TO_FULL",
           reference_type: "MANUAL_ADJUSTMENT",
-          notes: input.notes?.trim() || `Refilled ${qty} empty 20L local jars into filled stock`,
+          reference_id: supplierId,
+          notes: finalNote,
           created_by: userId,
         });
       }
@@ -1473,7 +1619,7 @@ export async function refillLocalJars(input: {
             delivery_count: 0,
             petty_delivery_count: 0,
             refilling_count: qty,
-            notes: `Auto-logged from Refill Jars (+${qty})`,
+            notes: `Auto-logged from Refill Jars (+${qty})${supplierName ? ` • ${supplierName}` : ""}`,
             created_by: userId,
           });
         }
@@ -1484,7 +1630,7 @@ export async function refillLocalJars(input: {
 
     return {
       success: true,
-      data: { filled: newFilled, empty: newEmpty, refilled: qty },
+      data: { filled: newFilled, empty: newEmpty, refilled: qty, supplierName },
     };
   } catch (err: unknown) {
     return {

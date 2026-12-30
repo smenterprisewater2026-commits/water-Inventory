@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Pencil,
   Trash2,
+  Droplets,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
@@ -42,7 +43,9 @@ import {
 } from "@/modules/purchases/purchase.service";
 import { Wallet } from "lucide-react";
 import { PurchaseRecord, SupplierPaymentRecord } from "@/modules/purchases/purchase.schema";
+import { getSupplierJarFillUps, SupplierJarFillUpEntry } from "@/modules/jars/jar.service";
 import { formatCurrency } from "@/lib/utils";
+import { formatISTDateTime } from "@/lib/ist";
 
 const SUPPLIERS_STORAGE_KEY = "aquatrack_suppliers_cache_v2";
 
@@ -123,6 +126,8 @@ export default function SuppliersPage() {
     React.useState<SupplierRecord | null>(null);
   const [historyPurchases, setHistoryPurchases] = React.useState<PurchaseRecord[]>([]);
   const [historyPayments, setHistoryPayments] = React.useState<SupplierPaymentRecord[]>([]);
+  const [historyFillUps, setHistoryFillUps] = React.useState<SupplierJarFillUpEntry[]>([]);
+  const [fillUpsBySupplier, setFillUpsBySupplier] = React.useState<Record<string, number>>({});
   const [isLoadingHistory, setIsLoadingHistory] = React.useState(false);
 
   // Pay Supplier Modal
@@ -222,10 +227,11 @@ export default function SuppliersPage() {
     setLoadError(null);
 
     try {
-      const [res, purRes, payRes] = await Promise.all([
+      const [res, purRes, payRes, fillRes] = await Promise.all([
         getSuppliers({ pageSize: 100 }),
         getPurchases(),
         getSupplierPayments(),
+        getSupplierJarFillUps(),
       ]);
       if (!res.success) {
         throw new Error(res.error || "Failed to retrieve suppliers.");
@@ -234,6 +240,7 @@ export default function SuppliersPage() {
       setSuppliers(items);
       if (purRes.success && purRes.data) setAllPurchases(purRes.data);
       if (payRes.success && payRes.data) setAllPayments(payRes.data);
+      if (fillRes.success && fillRes.data) setFillUpsBySupplier(fillRes.data.totalBySupplier);
       const freshCache = { items, timestamp: Date.now() };
       cachedSuppliersState = freshCache;
       if (typeof window !== "undefined") {
@@ -414,9 +421,10 @@ export default function SuppliersPage() {
     setSelectedSupplierForHistory(s);
     setIsLoadingHistory(true);
     try {
-      const [purchasesRes, paymentsRes] = await Promise.all([
+      const [purchasesRes, paymentsRes, fillUpsRes] = await Promise.all([
         getPurchases({ supplierId: s.id }),
         getSupplierPayments({ supplierId: s.id }),
+        getSupplierJarFillUps(s.id),
       ]);
 
       if (purchasesRes.success && purchasesRes.data) {
@@ -430,9 +438,16 @@ export default function SuppliersPage() {
       } else {
         setHistoryPayments([]);
       }
+
+      if (fillUpsRes.success && fillUpsRes.data) {
+        setHistoryFillUps(fillUpsRes.data.entries);
+      } else {
+        setHistoryFillUps([]);
+      }
     } catch {
       setHistoryPurchases([]);
       setHistoryPayments([]);
+      setHistoryFillUps([]);
     } finally {
       setIsLoadingHistory(false);
     }
@@ -691,6 +706,11 @@ export default function SuppliersPage() {
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white dark:bg-slate-800 border border-amber-200 dark:border-amber-700/50 font-bold text-amber-700 dark:text-amber-300">
                     <RotateCcw className="h-3 w-3 shrink-0" />
                     {s.jars_in_custody || 0} Jars
+                  </span>
+
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-700/60 font-black text-indigo-700 dark:text-indigo-300">
+                    <Droplets className="h-3 w-3 shrink-0" />
+                    {fillUpsBySupplier[s.id] || 0} Fill-ups
                   </span>
 
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white dark:bg-slate-800 border border-sky-200 dark:border-sky-700/50 font-bold text-sky-700 dark:text-sky-300">
@@ -1081,7 +1101,7 @@ export default function SuppliersPage() {
           ) : (
             <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-1">
               {/* Complete Financial Audit Snapshot */}
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <div className="rounded-xl border border-sky-200 dark:border-sky-800/60 bg-sky-50/70 dark:bg-sky-950/30 p-2.5 text-center">
                   <span className="text-[9px] uppercase font-black text-sky-700 dark:text-sky-300 block">
                     Total Bought
@@ -1106,6 +1126,58 @@ export default function SuppliersPage() {
                     {formatCurrency(selectedSupplierForHistory?.current_payable || 0)}
                   </span>
                 </div>
+                <div className="rounded-xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/70 dark:bg-indigo-950/30 p-2.5 text-center">
+                  <span className="text-[9px] uppercase font-black text-indigo-700 dark:text-indigo-300 block">
+                    Jar Fill-ups
+                  </span>
+                  <span className="text-sm font-black text-indigo-700 dark:text-indigo-300 tabular-nums">
+                    {historyFillUps.reduce((sum, f) => sum + Number(f.quantity || 0), 0)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Jar Fill-ups Section (Count Only) */}
+              <div className="space-y-2 pt-2 border-t border-border">
+                <h4 className="text-xs font-black uppercase tracking-wider text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
+                  <Droplets className="h-3.5 w-3.5" />
+                  Jar Fill-ups ({historyFillUps.reduce((sum, f) => sum + Number(f.quantity || 0), 0)})
+                </h4>
+                {historyFillUps.length === 0 ? (
+                  <p className="text-xs text-muted-foreground italic">No jar fill-ups recorded for this vendor yet.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {historyFillUps.map((f) => (
+                      <div
+                        key={f.id}
+                        className="p-3 rounded-xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/50 dark:bg-indigo-950/20 flex items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-black text-indigo-900 dark:text-indigo-200">
+                              Jar Fill-up
+                            </span>
+                            {f.staff_name && (
+                              <span className="px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-indigo-200 dark:border-indigo-700 text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
+                                by {f.staff_name}
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[11px] text-muted-foreground block mt-0.5">
+                            {formatISTDateTime(f.created_at)}
+                          </span>
+                          {f.notes && (
+                            <span className="text-[11px] text-slate-600 dark:text-slate-400 block mt-0.5 truncate">
+                              {f.notes}
+                            </span>
+                          )}
+                        </div>
+                        <span className="shrink-0 inline-flex items-center justify-center min-w-[44px] h-9 px-2.5 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 text-white font-black text-sm tabular-nums shadow-xs">
+                          {f.quantity}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Purchase Orders Audit with Items & Inline Pay */}
