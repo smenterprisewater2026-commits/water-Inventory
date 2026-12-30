@@ -45,6 +45,7 @@ import {
 import { getOrders, executeDeliveryStop, assignOrderStaff } from "@/modules/orders/order.service";
 import { returnStaffJarsToStock } from "@/modules/jars/jar.service";
 import { ExistingNameHint } from "@/components/forms/ExistingNameHint";
+import PayrollPage from "@/app/(dashboard)/payroll/page";
 import { OrderRecord } from "@/modules/orders/order.schema";
 import { formatCurrency } from "@/lib/utils";
 import { formatISTTime, getISTDateString } from "@/lib/ist";
@@ -85,7 +86,7 @@ export default function StaffManagementPage() {
   const { addToast } = useToast();
   const initialData = React.useMemo(() => getInitialStaffData(), []);
 
-  const [activeTab, setActiveTab] = React.useState<"deliveries" | "directory">("deliveries");
+  const [activeTab, setActiveTab] = React.useState<"deliveries" | "directory" | "payroll">("deliveries");
   const [staffList, setStaffList] = React.useState<StaffRecord[]>(() => initialData.staffList || []);
   const [isLoadingStaff, setIsLoadingStaff] = React.useState<boolean>(() => initialData.staffList.length === 0);
   const [selectedStaff, setSelectedStaff] = React.useState<StaffRecord | null>(null);
@@ -699,19 +700,19 @@ export default function StaffManagementPage() {
         </div>
       </div>
 
-      {/* Main Tab Switcher */}
-      <div className="flex items-center gap-2 p-1 rounded-2xl bg-muted/50 border border-border w-fit select-none">
+      {/* Main 3-Tab Switcher: Deliveries | Staff Accounts | Work & Payroll */}
+      <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-muted/50 border border-border overflow-x-auto max-w-full select-none scrollbar-none">
         <button
           type="button"
           onClick={() => setActiveTab("deliveries")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer active:scale-95 ${
+          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer active:scale-95 whitespace-nowrap shrink-0 ${
             activeTab === "deliveries"
               ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-md shadow-sky-500/25"
               : "text-muted-foreground hover:text-foreground"
           }`}
         >
           <Truck className="h-4 w-4" />
-          <span>Daily Deliveries & Stops (দৈনিক ডেলিভারি)</span>
+          <span>Deliveries & Stops (ডেলিভারি)</span>
           {dailyOrders.length > 0 && (
             <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white/20 text-white font-mono">
               {dailyOrders.length}
@@ -722,17 +723,30 @@ export default function StaffManagementPage() {
         <button
           type="button"
           onClick={() => setActiveTab("directory")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer active:scale-95 ${
+          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer active:scale-95 whitespace-nowrap shrink-0 ${
             activeTab === "directory"
               ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-md shadow-sky-500/25"
               : "text-muted-foreground hover:text-foreground"
           }`}
         >
           <UserCheck className="h-4 w-4" />
-          <span>Staff Accounts & Access (স্টাফ তালিকা)</span>
+          <span>Staff Accounts (স্টাফ তালিকা)</span>
           <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-muted text-muted-foreground font-mono">
             {staffList.length}
           </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("payroll")}
+          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer active:scale-95 whitespace-nowrap shrink-0 ${
+            activeTab === "payroll"
+              ? "bg-gradient-to-r from-purple-500 to-indigo-600 text-white shadow-md shadow-purple-500/25"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <DollarSign className="h-4 w-4" />
+          <span>Work & Payroll (কাজ ও বেতন)</span>
         </button>
       </div>
 
@@ -1409,6 +1423,15 @@ export default function StaffManagementPage() {
               })}
             </div>
           )}
+        </div>
+      )}
+
+      {/* =========================================================================
+          TAB 3: WORK & PAYROLL (Full Piece-Rate Ledger, Advances & Payouts)
+          ========================================================================= */}
+      {activeTab === "payroll" && (
+        <div className="pt-1">
+          <PayrollPage />
         </div>
       )}
 
