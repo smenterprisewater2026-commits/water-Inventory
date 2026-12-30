@@ -593,6 +593,126 @@ export async function giveStaffAdvance(input: {
   }
 }
 
+/**
+ * Record cash/UPI returned by a staff member to pay back an open salary advance.
+ * FIFO-settles open salary_advances rows and inserts an immutable ADVANCE_RETURN
+ * entry in salary_payments so both the Admin Khata and Staff Salary Ledger show it.
+ */
+export async function returnStaffAdvance(input: {
+  staffId: string;
+  amount: number;
+  paymentMethod: "CASH" | "UPI" | "BANK_TRANSFER";
+  returnDate: string;
+  notes?: string;
+}): Promise<ActionResponse<{ voucherNumber: string; returnedAmount: number; remainingAdvance: number }>> {
+  try {
+    const supabase = await createClient();
+    const userId = await getVerifiedUserId(supabase);
+    if (!userId) return { success: false, error: "Authentication required." };
+
+    const auth = await requirePayrollAdmin(userId);
+    if (!auth.ok) return { success: false, error: auth.error || "Permission denied." };
+
+    const returnAmount = Math.round((Number(input.amount) || 0) * 100) / 100;
+    if (returnAmount <= 0) {
+      return { success: false, error: "Return amount must be greater than zero." };
+    }
+
+    const { data: openAdvances, error: fetchErr } = await auth.admin
+      .from("salary_advances")
+      .select("id, amount, amount_deducted, advance_date")
+      .eq("staff_id", input.staffId)
+      .eq("is_settled", false)
+      .order("advance_date", { ascending: true });
+
+    if (fetchErr) return { success: false, error: fetchErr.message };
+
+    const totalOpen = Math.round(
+      (openAdvances || []).reduce((sum, adv) => {
+        const openAmt = Math.max(0, Number(adv.amount || 0) - Number(adv.amount_deducted || 0));
+        return sum + openAmt;
+      }, 0) * 100
+    ) / 100;
+
+    if (totalOpen <= 0) {
+      return { success: false, error: "This staff member has no open advance balance to return." };
+    }
+    if (returnAmount > totalOpen) {
+      return {
+        success: false,
+        error: `Return amount (₹${returnAmount}) cannot exceed open advance (₹${totalOpen}).`,
+      };
+    }
+
+    const voucher = `ADV-RET-${input.returnDate.replace(/-/g, "")}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+
+    // Insert immutable ADVANCE_RETURN audit record (amount_paid = 0 so salary paid is unaffected)
+    const { data: insertedRet, error: retErr } = await auth.admin
+      .from("salary_payments")
+      .insert({
+        voucher_number: voucher,
+        staff_id: input.staffId,
+        period_month: "ADVANCE_RETURN",
+        base_salary: 0,
+        advance_deducted: returnAmount,
+        other_deductions: 0,
+        net_payable: 0,
+        amount_paid: 0,
+        net_paid: 0,
+        payment_method: input.paymentMethod,
+        payment_date: input.returnDate,
+        notes: input.notes?.trim() || `Advance returned by staff (₹${returnAmount})`,
+        created_by: userId,
+      })
+      .select("id")
+      .single();
+
+    if (retErr || !insertedRet?.id) {
+      return { success: false, error: retErr?.message || "Failed to record advance return." };
+    }
+
+    // FIFO-settle open advances
+    let remaining = returnAmount;
+    for (const adv of openAdvances || []) {
+      if (remaining <= 0) break;
+      const advAmt = Number(adv.amount || 0);
+      const alreadyDed = Number(adv.amount_deducted || 0);
+      const openAmt = Math.max(0, Math.round((advAmt - alreadyDed) * 100) / 100);
+      if (openAmt <= 0) continue;
+
+      const apply = Math.min(remaining, openAmt);
+      const newDed = Math.round((alreadyDed + apply) * 100) / 100;
+      const fullySettled = newDed >= advAmt;
+
+      await auth.admin
+        .from("salary_advances")
+        .update({
+          amount_deducted: newDed,
+          is_deducted: fullySettled,
+          is_settled: fullySettled,
+          deducted_in_payment_id: insertedRet.id,
+        })
+        .eq("id", adv.id);
+
+      remaining = Math.round((remaining - apply) * 100) / 100;
+    }
+
+    return {
+      success: true,
+      data: {
+        voucherNumber: voucher,
+        returnedAmount: returnAmount,
+        remainingAdvance: Math.max(0, Math.round((totalOpen - returnAmount) * 100) / 100),
+      },
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Failed to record advance return.",
+    };
+  }
+}
+
 export async function payPieceRateSalary(input: {
   staffId: string;
   amount: number;

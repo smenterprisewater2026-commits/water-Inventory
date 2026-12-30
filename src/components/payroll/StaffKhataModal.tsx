@@ -545,6 +545,51 @@ export function StaffKhataModal({
                   );
                 }
 
+                const isAdvanceReturn =
+                  entry.period === "ADVANCE_RETURN" ||
+                  entry.voucher?.startsWith("ADV-RET-");
+
+                if (isAdvanceReturn) {
+                  return (
+                    <div
+                      key={entry.id}
+                      className="rounded-2xl border border-teal-300 dark:border-teal-700/60 border-l-4 border-l-teal-500 bg-teal-50/50 dark:bg-teal-950/20 p-3 shadow-xs flex items-start justify-between gap-2"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-teal-100 text-teal-800 dark:bg-teal-900/50 dark:text-teal-300 text-[10px] font-black">
+                            <ArrowDownLeft className="h-3 w-3" />
+                            Advance Returned (অগ্রিম ফেরত)
+                          </span>
+                          <span className="text-xs font-black text-slate-900 dark:text-white">
+                            {formatPrettyDate(entry.date)}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 text-[10px] font-bold text-slate-500 dark:text-slate-400 flex-wrap">
+                          <span className="font-mono bg-white dark:bg-slate-800 px-1.5 py-0.5 rounded">
+                            {entry.voucher}
+                          </span>
+                          <span>{entry.method}</span>
+                        </div>
+                        {entry.notes && (
+                          <p className="text-[11px] text-slate-600 dark:text-slate-400 italic truncate">
+                            &ldquo;{entry.notes}&rdquo;
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="text-right shrink-0">
+                        <div className="text-sm font-black text-teal-700 dark:text-teal-300 tabular-nums">
+                          +{formatCurrency(entry.advanceDeducted)}
+                        </div>
+                        <div className="text-[9px] font-bold text-slate-400 tabular-nums">
+                          Bal: {entry.runningBalance < 0 ? `−${formatCurrency(Math.abs(entry.runningBalance))}` : formatCurrency(entry.runningBalance)}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }
+
                 return (
                   <div
                     key={entry.id}

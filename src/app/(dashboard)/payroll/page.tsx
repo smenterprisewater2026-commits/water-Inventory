@@ -32,6 +32,7 @@ import {
   updateStaffWorkRates,
   upsertStaffWorkLog,
   giveStaffAdvance,
+  returnStaffAdvance,
   payPieceRateSalary,
 } from "@/modules/worklogs/worklog.service";
 import { formatCurrency } from "@/lib/utils";
@@ -92,8 +93,9 @@ export default function PieceRatePayrollPage() {
   const [logRef, setLogRef] = React.useState(0);
   const [logNotes, setLogNotes] = React.useState("");
 
-  // Give advance modal
+  // Give / Return advance modal
   const [advStaff, setAdvStaff] = React.useState<StaffPayrollRow | null>(null);
+  const [advMode, setAdvMode] = React.useState<"GIVE" | "RETURN">("GIVE");
   const [advAmount, setAdvAmount] = React.useState("");
   const [advMethod, setAdvMethod] = React.useState<"CASH" | "UPI" | "BANK_TRANSFER">("CASH");
   const [advDate, setAdvDate] = React.useState(todayStr);
@@ -222,9 +224,57 @@ export default function PieceRatePayrollPage() {
     if (!advStaff) return;
     const amt = Number(advAmount) || 0;
     if (amt <= 0) {
-      addToast({ type: "error", title: "Invalid Amount", message: "Please enter a valid advance amount." });
+      addToast({ type: "error", title: "Invalid Amount", message: "Please enter a valid amount." });
       return;
     }
+
+    if (advMode === "RETURN") {
+      if (advStaff.pendingAdvance <= 0) {
+        addToast({
+          type: "error",
+          title: "No Open Advance",
+          message: `${advStaff.fullName} has no pending advance to return.`,
+        });
+        return;
+      }
+      if (amt > advStaff.pendingAdvance) {
+        addToast({
+          type: "error",
+          title: "Amount Too High",
+          message: `Cannot return more than open advance (${formatCurrency(advStaff.pendingAdvance)}).`,
+        });
+        return;
+      }
+      setIsSaving(true);
+      try {
+        const res = await returnStaffAdvance({
+          staffId: advStaff.staffId,
+          amount: amt,
+          paymentMethod: advMethod,
+          returnDate: advDate,
+          notes: advNotes.trim() || `Advance returned by ${advStaff.fullName}`,
+        });
+        if (!res.success || !res.data) {
+          addToast({
+            type: "error",
+            title: "Advance Return Failed",
+            message: res.error || "Could not record advance return.",
+          });
+          return;
+        }
+        addToast({
+          type: "success",
+          title: "Advance Returned! (অগ্রিম ফেরত)",
+          message: `${formatCurrency(res.data.returnedAmount)} returned by ${advStaff.fullName}. Remaining advance: ${formatCurrency(res.data.remainingAdvance)}.`,
+        });
+        setAdvStaff(null);
+        await loadData(startDate, endDate);
+      } finally {
+        setIsSaving(false);
+      }
+      return;
+    }
+
     setIsSaving(true);
     try {
       const res = await giveStaffAdvance({
@@ -564,6 +614,7 @@ export default function PieceRatePayrollPage() {
                   size="sm"
                   onClick={() => {
                     setAdvStaff(row);
+                    setAdvMode("GIVE");
                     setAdvAmount("");
                     setAdvDate(todayStr);
                     setAdvNotes("");
@@ -766,32 +817,97 @@ export default function PieceRatePayrollPage() {
         </form>
       </Dialog>
 
-      {/* Modal 5: Give Staff Advance */}
+      {/* Modal 5: Give / Return Staff Advance */}
       <Dialog
         isOpen={Boolean(advStaff)}
         onClose={() => !isSaving && setAdvStaff(null)}
-        title={advStaff ? `Give Advance — ${advStaff.fullName}` : "Give Advance"}
-        description="Shows as negative balance (−₹) and auto-deducts from future salary"
+        title={
+          advStaff
+            ? advMode === "RETURN"
+              ? `Return Advance — ${advStaff.fullName}`
+              : `Give Advance — ${advStaff.fullName}`
+            : "Staff Advance"
+        }
+        description={
+          advMode === "RETURN"
+            ? "Record advance money returned by staff and update their ledger"
+            : "Shows as negative balance (−₹) and auto-deducts from future salary"
+        }
       >
         <form onSubmit={handleGiveAdvance} className="space-y-3">
+          {/* Mode Toggle: Give vs Return */}
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-muted">
+            <button
+              type="button"
+              onClick={() => {
+                setAdvMode("GIVE");
+                setAdvAmount("");
+              }}
+              className={`h-9 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                advMode === "GIVE"
+                  ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              + Give Advance
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAdvMode("RETURN");
+                setAdvAmount(
+                  advStaff && advStaff.pendingAdvance > 0
+                    ? String(advStaff.pendingAdvance)
+                    : ""
+                );
+              }}
+              className={`h-9 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                advMode === "RETURN"
+                  ? "bg-gradient-to-r from-teal-500 to-emerald-600 text-white shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              ↩ Return Advance
+            </button>
+          </div>
+
           {advStaff && (
-            <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/30 p-2.5 text-xs flex justify-between font-bold text-amber-900 dark:text-amber-200">
+            <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/30 p-2.5 text-xs flex items-center justify-between font-bold text-amber-900 dark:text-amber-200">
               <span>Current Open Advance:</span>
-              <span>{formatCurrency(advStaff.pendingAdvance)}</span>
+              <div className="flex items-center gap-2">
+                <span>{formatCurrency(advStaff.pendingAdvance)}</span>
+                {advMode === "RETURN" && advStaff.pendingAdvance > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setAdvAmount(String(advStaff.pendingAdvance))}
+                    className="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-black cursor-pointer"
+                  >
+                    Full
+                  </button>
+                )}
+              </div>
             </div>
           )}
+
+          {advMode === "RETURN" && advStaff && advStaff.pendingAdvance <= 0 && (
+            <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-3 text-xs font-bold text-muted-foreground text-center">
+              No pending advance to return for {advStaff.fullName}.
+            </div>
+          )}
+
           <Input
-            label="Advance Amount (₹)"
+            label={advMode === "RETURN" ? "Return Amount (₹)" : "Advance Amount (₹)"}
             type="number"
             step="0.01"
             min="1"
-            placeholder="e.g. 500"
+            max={advMode === "RETURN" && advStaff ? advStaff.pendingAdvance : undefined}
+            placeholder={advMode === "RETURN" ? "e.g. 5000" : "e.g. 500"}
             value={advAmount}
             onChange={(e) => setAdvAmount(e.target.value)}
             required
           />
           <Input
-            label="Advance Date"
+            label={advMode === "RETURN" ? "Return Date" : "Advance Date"}
             type="date"
             value={advDate}
             onChange={(e) => setAdvDate(e.target.value)}
@@ -815,10 +931,19 @@ export default function PieceRatePayrollPage() {
             label="Reason / Notes (Optional)"
             value={advNotes}
             onChange={(e) => setAdvNotes(e.target.value)}
-            placeholder="e.g. Personal advance"
+            placeholder={advMode === "RETURN" ? "e.g. Returned in cash" : "e.g. Personal advance"}
           />
-          <Button type="submit" disabled={isSaving} className="w-full h-11 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-black gap-1.5 cursor-pointer">
-            <Banknote className="h-4 w-4" /> Record Advance
+          <Button
+            type="submit"
+            disabled={isSaving || (advMode === "RETURN" && Boolean(advStaff && advStaff.pendingAdvance <= 0))}
+            className={`w-full h-11 rounded-xl text-white font-black gap-1.5 cursor-pointer ${
+              advMode === "RETURN"
+                ? "bg-gradient-to-r from-teal-500 to-emerald-600"
+                : "bg-gradient-to-r from-amber-500 to-orange-500"
+            }`}
+          >
+            <Banknote className="h-4 w-4" />
+            {advMode === "RETURN" ? "Record Advance Return" : "Record Advance"}
           </Button>
         </form>
       </Dialog>
