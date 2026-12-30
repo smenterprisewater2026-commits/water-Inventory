@@ -18,6 +18,7 @@ import {
   User,
   Check,
   TrendingUp,
+  BookOpen,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/Toast";
@@ -129,6 +130,15 @@ const DESTINATIONS: DestinationItem[] = [
   },
 
   // System
+  {
+    title: "App Guide",
+    titleBn: "ব্যবহার সহায়িকা",
+    href: "/guide",
+    description: "Easy step-by-step tutorial",
+    icon: BookOpen,
+    badge: "Help",
+    category: "system",
+  },
   {
     title: "Business Settings",
     titleBn: "সেটিংস",
