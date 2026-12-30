@@ -37,6 +37,8 @@ import {
   adjustStock,
 } from "@/modules/inventory/inventory.service";
 import { deleteProduct } from "@/modules/products/product.service";
+import { adjustEmptyJarStock, adjustCustomerJars } from "@/modules/jars/jar.service";
+import { getCustomers } from "@/modules/customers/customer.service";
 import {
   InventoryItemRecord,
   InventoryMovementRecord,
@@ -144,6 +146,41 @@ export default function SingleWarehouseInventoryPage() {
   const [isAdjustModalOpen, setIsAdjustModalOpen] = React.useState(false);
   const [selectedProduct, setSelectedProduct] = React.useState<InventoryItemRecord | null>(null);
   const [stockMode, setStockMode] = React.useState<"add" | "remove">("add");
+  const [jarBucket, setJarBucket] = React.useState<"FILLED" | "EMPTY" | "CUSTOMERS">("FILLED");
+  const [invCustomers, setInvCustomers] = React.useState<
+    Array<{ id: string; contact_name: string; business_name: string | null; total_jars: number }>
+  >([]);
+  const [selectedInvCustomerId, setSelectedInvCustomerId] = React.useState("");
+
+  const isSelectedLocalJar = Boolean(
+    selectedProduct &&
+      selectedProduct.is_reusable_jar &&
+      selectedProduct.category !== "EMPTY_JAR_ASSET" &&
+      !selectedProduct.name.toLowerCase().includes("bisleri")
+  );
+
+  const ensureInvCustomersLoaded = React.useCallback(async () => {
+    if (invCustomers.length > 0) return;
+    try {
+      const res = await getCustomers({ status: "ACTIVE", pageSize: 500 });
+      if (res.success && res.data?.items) {
+        const list = res.data.items
+          .map((c) => ({
+            id: c.id,
+            contact_name: c.contact_name || "Customer",
+            business_name: c.business_name || null,
+            total_jars: Number(c.total_full_jars_holding || 0) + Number(c.total_empty_jars_holding || 0),
+          }))
+          .sort((a, b) => a.contact_name.localeCompare(b.contact_name));
+        setInvCustomers(list);
+        if (list.length > 0 && !selectedInvCustomerId) {
+          setSelectedInvCustomerId(list[0].id);
+        }
+      }
+    } catch {
+      // Non-fatal
+    }
+  }, [invCustomers.length, selectedInvCustomerId]);
   const [qtyString, setQtyString] = React.useState<string>("");
   const [qtyError, setQtyError] = React.useState<string>("");
   const [unitCostStr, setUnitCostStr] = React.useState<string>("");
@@ -219,6 +256,7 @@ export default function SingleWarehouseInventoryPage() {
   const openAdjustStockModal = (product: InventoryItemRecord, mode: "add" | "remove") => {
     setSelectedProduct(product);
     setStockMode(mode);
+    setJarBucket("FILLED");
     setQtyString("");
     setQtyError("");
     setUnitCostStr(mode === "add" && product.cost_price > 0 ? String(product.cost_price) : "");
@@ -226,6 +264,13 @@ export default function SingleWarehouseInventoryPage() {
     setAdjustReason("");
     setAdjustType(mode === "add" ? "PURCHASE_RECEIPT" : "DAMAGE_WRITEOFF");
     setIsAdjustModalOpen(true);
+    if (
+      product.is_reusable_jar &&
+      product.category !== "EMPTY_JAR_ASSET" &&
+      !product.name.toLowerCase().includes("bisleri")
+    ) {
+      void ensureInvCustomersLoaded();
+    }
   };
 
   const loadData = React.useCallback(async (forceRefresh = false) => {
@@ -333,6 +378,81 @@ export default function SingleWarehouseInventoryPage() {
         title: "Invalid Quantity",
         message: "Please enter a valid positive quantity.",
       });
+      return;
+    }
+
+    // Handle EMPTY jar bucket update for 20ltr local jar
+    if (isSelectedLocalJar && jarBucket === "EMPTY") {
+      const currentEmpty = Number(selectedProduct.empty_quantity ?? 0);
+      if (stockMode === "remove" && parsedQty > currentEmpty) {
+        const msg = `Cannot remove ${parsedQty} empty jars. Only ${currentEmpty} in store.`;
+        setQtyError(msg);
+        addToast({ type: "error", title: "Insufficient Empty Jars", message: msg });
+        return;
+      }
+      setQtyError("");
+      setIsSubmitting(true);
+      try {
+        const res = await adjustEmptyJarStock({
+          productId: selectedProduct.product_id,
+          mode: stockMode === "add" ? "ADD" : "SUBTRACT",
+          quantity: parsedQty,
+          notes: adjustReason.trim() || undefined,
+        });
+        if (!res.success || !res.data) {
+          addToast({ type: "error", title: "Update Failed", message: res.error || "Could not update empty jars." });
+          return;
+        }
+        addToast({
+          type: "success",
+          title: stockMode === "add" ? "Empty Jars Added! (খালি জার যোগ)" : "Empty Jars Removed!",
+          message: `${selectedProduct.name}: Empty ${res.data.previousEmpty} → ${res.data.newEmpty} jars.`,
+        });
+        setIsAdjustModalOpen(false);
+        setQtyString("");
+        setAdjustReason("");
+        await loadData(true);
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
+    // Handle CUSTOMERS jar bucket update for 20ltr local jar
+    if (isSelectedLocalJar && jarBucket === "CUSTOMERS") {
+      if (!selectedInvCustomerId) {
+        addToast({ type: "error", title: "Select Customer", message: "Please select a customer first." });
+        return;
+      }
+      const targetCust = invCustomers.find((c) => c.id === selectedInvCustomerId);
+      setQtyError("");
+      setIsSubmitting(true);
+      try {
+        const res = await adjustCustomerJars({
+          customer_id: selectedInvCustomerId,
+          mode: stockMode === "add" ? "ADD" : "SUBTRACT",
+          quantity: parsedQty,
+          notes: adjustReason.trim() || "Adjusted from Inventory Add Stock",
+        });
+        if (!res.success || !res.data) {
+          addToast({ type: "error", title: "Update Failed", message: res.error || "Could not update customer jars." });
+          return;
+        }
+        setInvCustomers((prev) =>
+          prev.map((c) => (c.id === selectedInvCustomerId ? { ...c, total_jars: res.data!.new_jars } : c))
+        );
+        addToast({
+          type: "success",
+          title: "Customer Jars Updated! (গ্রাহকের জার আপডেট)",
+          message: `${targetCust?.contact_name || "Customer"}: ${res.data.previous_jars} → ${res.data.new_jars} jars.`,
+        });
+        setIsAdjustModalOpen(false);
+        setQtyString("");
+        setAdjustReason("");
+        await loadData(true);
+      } finally {
+        setIsSubmitting(false);
+      }
       return;
     }
 
@@ -1395,6 +1515,77 @@ export default function SingleWarehouseInventoryPage() {
               </button>
             </div>
 
+            {/* 20L Local Jar Bucket Selector: Filled | Empty | Customers */}
+            {isSelectedLocalJar && (
+              <div className="space-y-2 p-2.5 rounded-2xl bg-sky-50/90 dark:bg-sky-950/30 border-2 border-sky-200 dark:border-sky-800/60">
+                <div className="text-[10px] font-black uppercase tracking-wider text-sky-900 dark:text-sky-200">
+                  Which Jar Stock? (কোন স্টক আপডেট করবেন?)
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setJarBucket("FILLED")}
+                    className={`py-2 px-1.5 rounded-xl text-center transition-all cursor-pointer ${
+                      jarBucket === "FILLED"
+                        ? "bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-sm ring-2 ring-sky-300"
+                        : "bg-white dark:bg-slate-900 text-sky-800 dark:text-sky-200 border border-sky-200 dark:border-sky-800"
+                    }`}
+                  >
+                    <span className="text-[10px] font-black block">Filled (ভর্তি)</span>
+                    <span className="text-sm font-black tabular-nums">{selectedProduct.available_stock}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setJarBucket("EMPTY")}
+                    className={`py-2 px-1.5 rounded-xl text-center transition-all cursor-pointer ${
+                      jarBucket === "EMPTY"
+                        ? "bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-sm ring-2 ring-amber-300"
+                        : "bg-white dark:bg-slate-900 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800"
+                    }`}
+                  >
+                    <span className="text-[10px] font-black block">Empty (খালি)</span>
+                    <span className="text-sm font-black tabular-nums">{selectedProduct.empty_quantity ?? 0}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setJarBucket("CUSTOMERS");
+                      void ensureInvCustomersLoaded();
+                    }}
+                    className={`py-2 px-1.5 rounded-xl text-center transition-all cursor-pointer ${
+                      jarBucket === "CUSTOMERS"
+                        ? "bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm ring-2 ring-emerald-300"
+                        : "bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800"
+                    }`}
+                  >
+                    <span className="text-[10px] font-black block">Customers</span>
+                    <span className="text-sm font-black tabular-nums">{selectedProduct.customer_holding_jars ?? 0}</span>
+                  </button>
+                </div>
+
+                {jarBucket === "CUSTOMERS" && (
+                  <div className="pt-1 space-y-1">
+                    <label className="text-[10px] font-black uppercase text-emerald-800 dark:text-emerald-200 block">
+                      Select Customer (কাস্টমার বেছে নিন)
+                    </label>
+                    <select
+                      value={selectedInvCustomerId}
+                      onChange={(e) => setSelectedInvCustomerId(e.target.value)}
+                      className="w-full h-10 rounded-xl border-2 border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-900 px-2.5 text-xs font-bold text-foreground"
+                    >
+                      {invCustomers.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.business_name || c.contact_name} (Now: {c.total_jars} jars)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Product Summary Card */}
             <div className="p-3.5 rounded-2xl bg-muted/40 dark:bg-slate-950 border-2 border-border dark:border-slate-800 space-y-2">
               <div className="flex items-center justify-between">
@@ -1404,9 +1595,22 @@ export default function SingleWarehouseInventoryPage() {
                   <div className="text-[11px] font-mono text-muted-foreground dark:text-slate-400">{selectedProduct.sku}</div>
                 </div>
                 <div className="text-right">
-                  <span className="text-[10px] font-bold text-muted-foreground dark:text-slate-400 uppercase tracking-wider block">Current Stock</span>
+                  <span className="text-[10px] font-bold text-muted-foreground dark:text-slate-400 uppercase tracking-wider block">
+                    {isSelectedLocalJar && jarBucket === "EMPTY"
+                      ? "Current Empty"
+                      : isSelectedLocalJar && jarBucket === "CUSTOMERS"
+                      ? "Customer Jars"
+                      : isSelectedLocalJar
+                      ? "Current Filled"
+                      : "Current Stock"}
+                  </span>
                   <div className="text-xl font-black text-primary dark:text-cyan-300">
-                    {selectedProduct.available_stock} <span className="text-xs font-normal text-muted-foreground dark:text-slate-400">{selectedProduct.unit_of_measure}</span>
+                    {isSelectedLocalJar && jarBucket === "EMPTY"
+                      ? selectedProduct.empty_quantity ?? 0
+                      : isSelectedLocalJar && jarBucket === "CUSTOMERS"
+                      ? invCustomers.find((c) => c.id === selectedInvCustomerId)?.total_jars ?? 0
+                      : selectedProduct.available_stock}{" "}
+                    <span className="text-xs font-normal text-muted-foreground dark:text-slate-400">{selectedProduct.unit_of_measure}</span>
                   </div>
                 </div>
               </div>
