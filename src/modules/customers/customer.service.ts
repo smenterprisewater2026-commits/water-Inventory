@@ -704,6 +704,52 @@ export async function returnCustomerJars(
           })
           .eq("id", cust.id);
 
+        // Route returned jars strictly into EMPTY stock (empty_quantity) of 20ltr local jar
+        // so they only enter Filled stock when refilled.
+        let newEmptyStore = 0;
+        try {
+          const admin = createAdminClient();
+          const { data: wh } = await admin
+            .from("warehouses")
+            .select("id")
+            .order("is_default", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+
+          const { data: jarProd } = await admin
+            .from("products")
+            .select("id")
+            .eq("is_active", true)
+            .eq("is_reusable_jar", true)
+            .neq("category", "EMPTY_JAR_ASSET")
+            .not("name", "ilike", "%bisleri%")
+            .order("name", { ascending: true })
+            .limit(1)
+            .maybeSingle();
+
+          if (wh?.id && jarProd?.id) {
+            const { data: bal } = await admin
+              .from("inventory_balances")
+              .select("id, empty_quantity")
+              .eq("warehouse_id", wh.id)
+              .eq("product_id", jarProd.id)
+              .maybeSingle();
+
+            if (bal?.id) {
+              newEmptyStore = Math.max(0, Number(bal.empty_quantity || 0)) + qty;
+              await admin
+                .from("inventory_balances")
+                .update({
+                  empty_quantity: newEmptyStore,
+                  updated_at: new Date().toISOString(),
+                })
+                .eq("id", bal.id);
+            }
+          }
+        } catch {
+          // Non-fatal
+        }
+
         return {
           success: true,
           data: {
@@ -712,8 +758,8 @@ export async function returnCustomerJars(
             previous_jars: totalHolding,
             returned_quantity: qty,
             remaining_jars: newEmpty + newFull,
-            inventory_quantity_on_hand: 0,
-            message: `Successfully returned ${qty} jars. Remaining at house: ${newEmpty + newFull}.`,
+            inventory_quantity_on_hand: newEmptyStore,
+            message: `Returned ${qty} jars to Empty 20L local jar stock. Refill them to move to Filled stock. Remaining at house: ${newEmpty + newFull}.`,
           },
         };
       }

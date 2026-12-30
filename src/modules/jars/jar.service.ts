@@ -1111,7 +1111,9 @@ export async function returnStaffJarsToStock(input: {
       data: {
         success: true,
         returned_quantity: input.quantity,
-        message: data?.message || `Successfully returned ${input.quantity} jars to godown stock.`,
+        message:
+          data?.message ||
+          `Returned ${input.quantity} jars to Empty 20L local jar stock. Refill them to add to Filled stock.`,
       },
     };
   } catch (err: unknown) {
