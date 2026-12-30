@@ -50,6 +50,7 @@ import {
   updateCustomerSecurityDeposit,
 } from "@/modules/customers/customer.service";
 import { getOrders } from "@/modules/orders/order.service";
+import { getWalkInDueOrders, WalkInDueOrderItem } from "@/modules/orders/walkin.service";
 import { getProducts } from "@/modules/products/product.service";
 import { ProductRecord } from "@/modules/products/product.schema";
 import { getOperationalStaffList } from "@/modules/staff/staff.service";
@@ -121,6 +122,8 @@ export default function CustomersPage() {
   const [customers, setCustomers] = React.useState<CustomerRecord[]>(() => {
     return initialData.items || [];
   });
+  const [walkInCustomer, setWalkInCustomer] = React.useState<CustomerRecord | null>(null);
+  const [walkInDueOrders, setWalkInDueOrders] = React.useState<WalkInDueOrderItem[]>([]);
   const [selectedCustomer, setSelectedCustomer] = React.useState<CustomerRecord | null>(() => {
     return initialData.items?.[0] || null;
   });
@@ -457,14 +460,22 @@ export default function CustomersPage() {
       setIsLoading(true);
     }
     try {
-      const res = await getCustomers({
-        search: debouncedSearchQuery.trim() || undefined,
-        customerType: typeFilter === "ALL" ? undefined : typeFilter,
-        status: statusFilter,
-        hasOutstandingBalance: hasBalanceFilter ? true : undefined,
-        page: targetPage,
-        pageSize: 10,
-      });
+      const [res, walkInRes] = await Promise.all([
+        getCustomers({
+          search: debouncedSearchQuery.trim() || undefined,
+          customerType: typeFilter === "ALL" ? undefined : typeFilter,
+          status: statusFilter,
+          hasOutstandingBalance: hasBalanceFilter ? true : undefined,
+          page: targetPage,
+          pageSize: 10,
+        }),
+        getWalkInDueOrders(),
+      ]);
+
+      if (walkInRes.success && walkInRes.data) {
+        setWalkInCustomer(walkInRes.data.walkInCustomer);
+        setWalkInDueOrders(walkInRes.data.orders);
+      }
 
       if (res.success && res.data) {
         setCustomers(res.data.items);
@@ -1085,22 +1096,137 @@ export default function CustomersPage() {
           </div>
 
           <div className="space-y-3 max-h-[720px] overflow-y-auto pr-1">
-            {isLoading ? (
-              <div className="p-12 text-center text-xs text-muted-foreground flex flex-col items-center justify-center gap-2 bg-card rounded-2xl border border-border">
-                <RefreshCw className="h-6 w-6 animate-spin text-primary" />
-                <span className="font-semibold">Loading customer cards...</span>
-              </div>
-            ) : customers.length === 0 ? (
-              <div className="p-12 text-center text-xs text-muted-foreground space-y-3 bg-card rounded-2xl border border-border">
-                <Users className="h-10 w-10 mx-auto text-muted-foreground/40" />
-                <p className="font-bold text-foreground text-sm">No customers found</p>
-                <p className="text-[11px] text-muted-foreground max-w-xs mx-auto">
-                  {searchQuery || typeFilter !== "ALL" || hasBalanceFilter
-                    ? "Try clearing or modifying your search and filter criteria."
-                    : "Click '+ New Customer' above to register your first client account."}
-                </p>
-              </div>
-            ) : (
+            {/* One-Time Walk-In Due Orders (shown directly under Customers & Due) */}
+            {(() => {
+              const q = debouncedSearchQuery.trim().toLowerCase();
+              const visibleWalkInDues = walkInDueOrders.filter((wo) => {
+                if (typeFilter === "B2B") return false;
+                if (statusFilter === "INACTIVE") return false;
+                if (!q) return true;
+                return (
+                  wo.guest_name.toLowerCase().includes(q) ||
+                  (wo.guest_phone || "").toLowerCase().includes(q) ||
+                  wo.order_number.toLowerCase().includes(q) ||
+                  "one-time".includes(q) ||
+                  "walk-in".includes(q)
+                );
+              });
+
+              const showWalkInSection = visibleWalkInDues.length > 0 && walkInCustomer;
+
+              return (
+                <>
+                  {showWalkInSection && (
+                    <div className="space-y-2 pb-1">
+                      <div className="flex items-center justify-between px-1">
+                        <span className="text-[11px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+                          <Zap className="h-3.5 w-3.5" />
+                          One-Time Order Dues ({visibleWalkInDues.length})
+                        </span>
+                        <span className="text-xs font-black text-rose-600 dark:text-rose-400">
+                          Total Due: {formatCurrency(visibleWalkInDues.reduce((s, o) => s + o.balance_due, 0))}
+                        </span>
+                      </div>
+                      {visibleWalkInDues.map((wo) => (
+                        <div
+                          key={wo.id}
+                          className="rounded-2xl p-3.5 border-2 border-amber-400 dark:border-amber-600/80 bg-gradient-to-b from-amber-50 via-white to-rose-50/70 dark:from-amber-950/40 dark:via-slate-900 dark:to-rose-950/30 shadow-sm space-y-2.5"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-white">
+                                  ONE-TIME
+                                </span>
+                                <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-gradient-to-r from-rose-500 to-red-600 text-white">
+                                  {wo.payment_status === "PARTIALLY_PAID" ? "Partial Due" : "Unpaid"}
+                                </span>
+                              </div>
+                              <h3 className="text-base font-black text-slate-900 dark:text-white tracking-tight truncate mt-1">
+                                {wo.guest_name}
+                              </h3>
+                              <div className="flex items-center gap-2 flex-wrap text-[11px] font-bold text-slate-600 dark:text-slate-300 mt-0.5">
+                                <span className="font-mono text-sky-700 dark:text-sky-300">{wo.order_number}</span>
+                                <span>• {wo.delivery_date}</span>
+                                {wo.guest_phone && (
+                                  <span className="inline-flex items-center gap-0.5">
+                                    <Phone className="h-3 w-3 text-emerald-600" />
+                                    {wo.guest_phone}
+                                  </span>
+                                )}
+                              </div>
+                              {wo.clean_notes && (
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                                  {wo.clean_notes}
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="text-right shrink-0 rounded-xl bg-rose-100 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 px-2.5 py-1.5">
+                              <span className="text-[9px] font-black uppercase text-rose-700 dark:text-rose-300 block">
+                                Due (বাকি)
+                              </span>
+                              <span className="text-sm font-black text-rose-700 dark:text-rose-300 tabular-nums">
+                                {formatCurrency(wo.balance_due)}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 pt-0.5">
+                            <Button
+                              size="sm"
+                              onClick={() => {
+                                openDirectPaymentModal(
+                                  walkInCustomer,
+                                  wo.invoice_id || undefined,
+                                  wo.balance_due
+                                );
+                                setPaymentNotes(
+                                  `One-time order ${wo.order_number} - ${wo.guest_name}`
+                                );
+                              }}
+                              className="flex-1 h-9 text-xs font-black rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white cursor-pointer gap-1"
+                            >
+                              <DollarSign className="h-3.5 w-3.5" />
+                              Collect {formatCurrency(wo.balance_due)}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setSelectedCustomer(walkInCustomer);
+                                setMobileView("detail");
+                              }}
+                              className="h-9 px-3 text-xs font-bold rounded-xl border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 text-amber-800 dark:text-amber-300 cursor-pointer"
+                            >
+                              Khata
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {isLoading ? (
+                    <div className="p-12 text-center text-xs text-muted-foreground flex flex-col items-center justify-center gap-2 bg-card rounded-2xl border border-border">
+                      <RefreshCw className="h-6 w-6 animate-spin text-primary" />
+                      <span className="font-semibold">Loading customer cards...</span>
+                    </div>
+                  ) : customers.length === 0 && !showWalkInSection ? (
+                    <div className="p-12 text-center text-xs text-muted-foreground space-y-3 bg-card rounded-2xl border border-border">
+                      <Users className="h-10 w-10 mx-auto text-muted-foreground/40" />
+                      <p className="font-bold text-foreground text-sm">No customers found</p>
+                      <p className="text-[11px] text-muted-foreground max-w-xs mx-auto">
+                        {searchQuery || typeFilter !== "ALL" || hasBalanceFilter
+                          ? "Try clearing or modifying your search and filter criteria."
+                          : "Click '+ New Customer' above to register your first client account."}
+                      </p>
+                    </div>
+                  ) : null}
+                </>
+              );
+            })()}
+            {!isLoading && customers.length > 0 && (
               customers.map((cust) => {
                 const isSelected = selectedCustomer?.id === cust.id;
                 const totalCustody =
