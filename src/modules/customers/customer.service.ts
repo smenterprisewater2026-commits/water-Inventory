@@ -480,7 +480,7 @@ export async function recordDirectCustomerPayment(
         })
         .eq("id", invoiceData.id);
 
-      // If associated with order, update order payment_status
+      // If associated with order, update order payment_status & delivery_stops
       const orderId = invoiceData.order_id || validated.order_id;
       if (orderId && newStatus === "PAID") {
         await dbClient
@@ -499,9 +499,26 @@ export async function recordDirectCustomerPayment(
           })
           .eq("id", orderId);
       }
+      if (orderId) {
+        const { data: stopRow } = await dbClient
+          .from("delivery_stops")
+          .select("id, payment_collected")
+          .eq("order_id", orderId)
+          .maybeSingle();
+        if (stopRow?.id) {
+          await dbClient
+            .from("delivery_stops")
+            .update({
+              payment_collected: Math.round((Number(stopRow.payment_collected || 0) + validated.amount) * 100) / 100,
+              payment_method: validated.payment_method,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", stopRow.id);
+        }
+      }
     } else if (validated.order_id) {
       // No invoice record exists (e.g., One-Time Walk-In order): directly
-      // reconcile order payment_status from all customer_payments for this order.
+      // reconcile order payment_status & delivery_stops from all customer_payments for this order.
       const [{ data: ordRow }, { data: ordPays }] = await Promise.all([
         dbClient
           .from("orders")
@@ -527,13 +544,23 @@ export async function recordDirectCustomerPayment(
             ? "PARTIALLY_PAID"
             : "UNPAID";
 
-        await dbClient
-          .from("orders")
-          .update({
-            payment_status: nextOrderPayStatus,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", ordRow.id);
+        await Promise.all([
+          dbClient
+            .from("orders")
+            .update({
+              payment_status: nextOrderPayStatus,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", ordRow.id),
+          dbClient
+            .from("delivery_stops")
+            .update({
+              payment_collected: Math.round(totalPaidForOrder * 100) / 100,
+              payment_method: validated.payment_method,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("order_id", ordRow.id),
+        ]);
       }
     }
 
