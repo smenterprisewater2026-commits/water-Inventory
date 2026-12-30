@@ -87,6 +87,7 @@ export default function StaffPortalPage() {
     empty: number;
   } | null>(null);
   const [isRefillModalOpen, setIsRefillModalOpen] = React.useState(false);
+  const [workLogRefreshKey, setWorkLogRefreshKey] = React.useState(0);
 
   // Return Jars to Stock Modal State
   const [isReturnModalOpen, setIsReturnModalOpen] = React.useState(false);
@@ -941,7 +942,7 @@ export default function StaffPortalPage() {
           /* ============================================================ */
           <div className="space-y-4">
             <StaffSalaryLedgerView />
-            <StaffDailyWorkLogCard />
+            <StaffDailyWorkLogCard refreshKey={workLogRefreshKey} />
           </div>
         )}
       </main>
@@ -1511,7 +1512,10 @@ export default function StaffPortalPage() {
         filledCount={localJarBal?.filled ?? 0}
         emptyCount={localJarBal?.empty ?? 0}
         defaultLogToWorkLog={true}
-        onSuccess={() => loadData(selectedDate)}
+        onSuccess={async () => {
+          setWorkLogRefreshKey((k) => k + 1);
+          await loadData(selectedDate);
+        }}
       />
 
       {/* STANDALONE DUE COLLECTION MODAL */}

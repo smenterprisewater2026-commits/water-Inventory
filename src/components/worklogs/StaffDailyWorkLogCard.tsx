@@ -9,10 +9,11 @@ import {
   getMyWorkLogForDate,
   upsertStaffWorkLog,
 } from "@/modules/worklogs/worklog.service";
+import { getISTDateString } from "@/lib/ist";
 
-export function StaffDailyWorkLogCard() {
+export function StaffDailyWorkLogCard({ refreshKey = 0 }: { refreshKey?: number }) {
   const { addToast } = useToast();
-  const todayStr = React.useMemo(() => new Date().toISOString().split("T")[0], []);
+  const todayStr = React.useMemo(() => getISTDateString(), []);
   const [workDate, setWorkDate] = React.useState(todayStr);
   const [jarDeliveryCount, setJarDeliveryCount] = React.useState(0);
   const [pettyDeliveryCount, setPettyDeliveryCount] = React.useState(0);
@@ -40,7 +41,7 @@ export function StaffDailyWorkLogCard() {
 
   React.useEffect(() => {
     void loadLog(workDate);
-  }, [workDate, loadLog]);
+  }, [workDate, refreshKey, loadLog]);
 
   const handleSave = async () => {
     setIsSaving(true);
