@@ -619,6 +619,7 @@ export default function StaffPortalPage() {
             <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
+                data-tour="sp-jar-delivery"
                 onClick={() => setQuickWorkKind("JAR_DELIVERY")}
                 className="rounded-2xl bg-gradient-to-br from-sky-500 to-blue-600 text-white p-2.5 shadow-sm active:scale-95 transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5"
               >
@@ -631,6 +632,7 @@ export default function StaffPortalPage() {
 
               <button
                 type="button"
+                data-tour="sp-petty-delivery"
                 onClick={() => setQuickWorkKind("PETTY_DELIVERY")}
                 className="rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 text-white p-2.5 shadow-sm active:scale-95 transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5"
               >
@@ -643,6 +645,7 @@ export default function StaffPortalPage() {
 
               <button
                 type="button"
+                data-tour="sp-refill-jars"
                 onClick={() => setIsRefillModalOpen(true)}
                 className="rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white p-2.5 shadow-sm active:scale-95 transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5"
               >
@@ -972,6 +975,7 @@ export default function StaffPortalPage() {
             <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
+                data-tour="sp-jar-delivery"
                 onClick={() => setQuickWorkKind("JAR_DELIVERY")}
                 className="rounded-2xl bg-gradient-to-br from-sky-500 to-blue-600 text-white p-3 shadow-sm active:scale-95 transition-all cursor-pointer flex flex-col items-center justify-center gap-1"
               >
@@ -984,6 +988,7 @@ export default function StaffPortalPage() {
 
               <button
                 type="button"
+                data-tour="sp-petty-delivery"
                 onClick={() => setQuickWorkKind("PETTY_DELIVERY")}
                 className="rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 text-white p-3 shadow-sm active:scale-95 transition-all cursor-pointer flex flex-col items-center justify-center gap-1"
               >
@@ -996,6 +1001,7 @@ export default function StaffPortalPage() {
 
               <button
                 type="button"
+                data-tour="sp-refill-jars"
                 onClick={() => setIsRefillModalOpen(true)}
                 className="rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white p-3 shadow-sm active:scale-95 transition-all cursor-pointer flex flex-col items-center justify-center gap-1"
               >
@@ -1032,6 +1038,7 @@ export default function StaffPortalPage() {
               <button
                 key={tab.id}
                 type="button"
+                data-tour={`sp-nav-${tab.id}`}
                 onClick={() => setActiveSection(tab.id)}
                 className={`relative flex flex-1 flex-col items-center justify-center py-1 px-1 min-h-[52px] rounded-2xl transition-all duration-200 touch-manipulation cursor-pointer active:scale-90 ${
                   isActive ? "text-white font-black" : "text-sky-100 hover:text-white"

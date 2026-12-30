@@ -704,6 +704,7 @@ export default function StaffManagementPage() {
       <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-muted/50 border border-border overflow-x-auto max-w-full select-none scrollbar-none">
         <button
           type="button"
+          data-tour="staff-tab-deliveries"
           onClick={() => setActiveTab("deliveries")}
           className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer active:scale-95 whitespace-nowrap shrink-0 ${
             activeTab === "deliveries"
@@ -722,6 +723,7 @@ export default function StaffManagementPage() {
 
         <button
           type="button"
+          data-tour="staff-tab-directory"
           onClick={() => setActiveTab("directory")}
           className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer active:scale-95 whitespace-nowrap shrink-0 ${
             activeTab === "directory"
@@ -738,6 +740,7 @@ export default function StaffManagementPage() {
 
         <button
           type="button"
+          data-tour="staff-tab-payroll"
           onClick={() => setActiveTab("payroll")}
           className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer active:scale-95 whitespace-nowrap shrink-0 ${
             activeTab === "payroll"
