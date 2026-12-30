@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { createProduct, updateProduct } from "@/modules/products/product.service";
+import { adjustStock } from "@/modules/inventory/inventory.service";
+import { adjustEmptyJarStock } from "@/modules/jars/jar.service";
 import { InventoryItemRecord } from "@/modules/inventory/inventory.schema";
 import { z } from "zod";
 import { ProductCategoryEnum } from "@/modules/products/product.schema";
@@ -47,7 +49,17 @@ export function SkuFormModal({
   const [costPrice, setCostPrice] = React.useState("");
   const [reorderLevel, setReorderLevel] = React.useState("20");
   const [isReusableJar, setIsReusableJar] = React.useState(false);
+  const [filledStockInput, setFilledStockInput] = React.useState("0");
+  const [emptyStockInput, setEmptyStockInput] = React.useState("0");
   const [isSaving, setIsSaving] = React.useState(false);
+
+  const isLocalTrackedJar = Boolean(
+    isEdit &&
+      editingItem &&
+      (isReusableJar || editingItem.is_reusable_jar) &&
+      category !== "EMPTY_JAR_ASSET" &&
+      !name.toLowerCase().includes("bisleri")
+  );
 
   React.useEffect(() => {
     if (!isOpen) return;
@@ -60,6 +72,8 @@ export function SkuFormModal({
       setCostPrice(editingItem.cost_price > 0 ? String(editingItem.cost_price) : "");
       setReorderLevel(String(editingItem.reorder_level ?? 20));
       setIsReusableJar(Boolean(editingItem.is_reusable_jar));
+      setFilledStockInput(String(editingItem.current_stock ?? editingItem.available_stock ?? 0));
+      setEmptyStockInput(String(editingItem.empty_quantity ?? 0));
     } else {
       setName("");
       setSku("");
@@ -69,6 +83,8 @@ export function SkuFormModal({
       setCostPrice("");
       setReorderLevel("20");
       setIsReusableJar(true);
+      setFilledStockInput("0");
+      setEmptyStockInput("0");
     }
   }, [isOpen, editingItem]);
 
@@ -130,9 +146,50 @@ export function SkuFormModal({
           });
           return;
         }
+
+        // Update Filled Stock if changed
+        const oldFilled = Number(editingItem.current_stock ?? editingItem.available_stock ?? 0);
+        const newFilled = Math.max(0, parseInt(filledStockInput || "0", 10) || 0);
+        if (newFilled !== oldFilled) {
+          const adjRes = await adjustStock({
+            product_id: editingItem.product_id,
+            quantity_delta: newFilled - oldFilled,
+            reason: `Updated from Edit SKU (${oldFilled} → ${newFilled})`,
+          });
+          if (!adjRes.success) {
+            addToast({
+              type: "error",
+              title: "Filled Stock Update Failed",
+              message: adjRes.error || "Could not update filled stock.",
+            });
+            return;
+          }
+        }
+
+        // Update Empty Jar Stock if changed (for 20L local jar)
+        if (isLocalTrackedJar) {
+          const oldEmpty = Number(editingItem.empty_quantity ?? 0);
+          const newEmpty = Math.max(0, parseInt(emptyStockInput || "0", 10) || 0);
+          if (newEmpty !== oldEmpty) {
+            const empRes = await adjustEmptyJarStock({
+              productId: editingItem.product_id,
+              mode: "SET",
+              quantity: newEmpty,
+            });
+            if (!empRes.success) {
+              addToast({
+                type: "error",
+                title: "Empty Stock Update Failed",
+                message: empRes.error || "Could not update empty jar stock.",
+              });
+              return;
+            }
+          }
+        }
+
         addToast({
           type: "success",
-          title: "SKU Updated",
+          title: "SKU & Stock Updated",
           message: `Updated "${trimmedName}" successfully.`,
         });
       } else {
@@ -299,6 +356,62 @@ export function SkuFormModal({
               Reusable returnable jar
             </label>
           </div>
+
+          {/* Direct Stock Fields when Editing */}
+          {isEdit && editingItem && (
+            <div className="sm:col-span-2 rounded-2xl border-2 border-sky-200 dark:border-sky-800/60 bg-sky-50/70 dark:bg-sky-950/30 p-3 space-y-2.5">
+              <div className="text-[11px] font-black uppercase tracking-wider text-sky-800 dark:text-sky-200">
+                Stock Counts (স্টক সংখ্যা পরিবর্তন)
+              </div>
+              <div className={`grid gap-2.5 ${isLocalTrackedJar ? "grid-cols-3" : "grid-cols-1"}`}>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black uppercase text-sky-700 dark:text-sky-300 block">
+                    {isLocalTrackedJar ? "Filled (ভর্তি)" : "In Stock"}
+                  </label>
+                  <Input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={filledStockInput}
+                    onChange={(e) => setFilledStockInput(e.target.value)}
+                    className="h-10 text-center text-sm font-black bg-white dark:bg-[#111827]"
+                  />
+                </div>
+
+                {isLocalTrackedJar && (
+                  <>
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-black uppercase text-amber-700 dark:text-amber-300 block">
+                        Empty (খালি)
+                      </label>
+                      <Input
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={emptyStockInput}
+                        onChange={(e) => setEmptyStockInput(e.target.value)}
+                        className="h-10 text-center text-sm font-black bg-white dark:bg-[#111827]"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-black uppercase text-emerald-700 dark:text-emerald-300 block">
+                        Customers
+                      </label>
+                      <div className="h-10 rounded-md border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center text-sm font-black text-emerald-700 dark:text-emerald-300 tabular-nums">
+                        {editingItem.customer_holding_jars ?? 0}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+              {isLocalTrackedJar && (
+                <p className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+                  Tip: To add/edit individual customer jars, go to <strong>Bottle Tracking (Jars)</strong> → <strong>Add Prev. Jars</strong>.
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">

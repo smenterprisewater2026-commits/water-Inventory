@@ -875,15 +875,20 @@ export default function SingleWarehouseInventoryPage() {
                             </div>
                           </div>
 
-                          {/* Box 2: Empty Stock (খালি) */}
-                          <div className="rounded-xl p-2 bg-gradient-to-br from-amber-500 to-orange-500 shadow-xs">
+                          {/* Box 2: Empty Stock (খালি) — Tap to Edit */}
+                          <button
+                            type="button"
+                            onClick={() => openEditSkuModal(item)}
+                            className="rounded-xl p-2 bg-gradient-to-br from-amber-500 to-orange-500 shadow-xs text-white cursor-pointer active:scale-95 transition-all"
+                            title="Tap to edit Empty jar stock"
+                          >
                             <span className="text-[9px] font-black uppercase tracking-wider block text-amber-100">
                               Empty (খালি)
                             </span>
                             <div className="text-xl font-black leading-tight tabular-nums mt-0.5">
                               {item.empty_quantity ?? 0}
                             </div>
-                          </div>
+                          </button>
 
                           {/* Box 3: With Customers */}
                           <div className="rounded-xl p-2 bg-gradient-to-br from-emerald-500 to-teal-600 shadow-xs">
