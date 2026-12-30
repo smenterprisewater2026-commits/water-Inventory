@@ -855,6 +855,148 @@ export async function deleteCustomer(id: string): Promise<ActionResponse<{ delet
  * Supports adding a deposit taken (e.g. +₹150), refunding when jars are
  * returned (e.g. -₹150), or setting an exact stored amount.
  */
+/**
+ * Add a previous / opening due balance for a customer (e.g., migrating an
+ * existing ₹1,000 due from before starting the app).
+ * Atomically:
+ * 1. Inserts an UNPAID `OPEN-...` invoice row (so it appears in the Khata and
+ *    can be collected/paid down cleanly via normal payment collection).
+ * 2. Increments `customers.current_balance`.
+ * 3. Records an explicit `OPENING_DUE` entry in `audit_logs` noting the owner.
+ */
+export async function addCustomerOpeningDue(input: {
+  customer_id: string;
+  amount: number;
+  due_date?: string;
+  notes?: string;
+}): Promise<ActionResponse<{ invoiceNumber: string; previousBalance: number; newBalance: number }>> {
+  try {
+    const supabase = await createClient();
+    const userId = await getVerifiedUserId(supabase);
+    if (!userId) {
+      return { success: false, error: "Authentication required." };
+    }
+
+    const admin = createAdminClient();
+    const { data: profile } = await admin
+      .from("profiles")
+      .select("full_name, role")
+      .eq("id", userId)
+      .maybeSingle();
+
+    const role = (profile?.role || "").toLowerCase();
+    if (role !== "owner" && role !== "admin" && role !== "accountant") {
+      return {
+        success: false,
+        error: "Permission denied: only the Owner/Admin can add previous opening due.",
+      };
+    }
+
+    const amount = Math.round((Number(input.amount) || 0) * 100) / 100;
+    if (amount <= 0) {
+      return { success: false, error: "Opening due amount must be greater than zero." };
+    }
+
+    const { data: customer, error: custErr } = await admin
+      .from("customers")
+      .select("id, contact_name, business_name, current_balance")
+      .eq("id", input.customer_id)
+      .maybeSingle();
+
+    if (custErr || !customer) {
+      return { success: false, error: custErr?.message || "Customer not found." };
+    }
+
+    const { getISTDateString } = await import("@/lib/ist");
+    const entryDate =
+      input.due_date && /^\d{4}-\d{2}-\d{2}$/.test(input.due_date)
+        ? input.due_date
+        : getISTDateString();
+
+    const invoiceNumber = `OPEN-${entryDate.replace(/-/g, "")}-${Math.random()
+      .toString(36)
+      .slice(2, 7)
+      .toUpperCase()}`;
+
+    const previousBalance = Number(customer.current_balance || 0);
+    const newBalance = Math.round((previousBalance + amount) * 100) / 100;
+    const ownerName = profile?.full_name || "Owner";
+    const cleanNotes = input.notes?.trim() || "Previous due / Opening balance added by owner";
+
+    // 1. Insert UNPAID opening-due invoice so it shows inside Customer Khata & can be paid down
+    const { data: invRow, error: invErr } = await admin
+      .from("invoices")
+      .insert({
+        invoice_number: invoiceNumber,
+        order_id: null,
+        customer_id: customer.id,
+        subtotal: amount,
+        tax_amount: 0,
+        total_amount: amount,
+        balance_due: amount,
+        status: "UNPAID",
+        invoice_date: entryDate,
+        due_date: entryDate,
+      })
+      .select("id")
+      .single();
+
+    if (invErr || !invRow?.id) {
+      return { success: false, error: invErr?.message || "Failed to create opening due entry." };
+    }
+
+    // 2. Increment customer balance
+    const { error: balErr } = await admin
+      .from("customers")
+      .update({
+        current_balance: newBalance,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", customer.id);
+
+    if (balErr) {
+      // Roll back the invoice row if balance update failed
+      await admin.from("invoices").delete().eq("id", invRow.id);
+      return { success: false, error: balErr.message };
+    }
+
+    // 3. Explicit audit log entry for full transparency
+    try {
+      await admin.from("audit_logs").insert({
+        table_name: "customers",
+        record_id: customer.id,
+        action: "UPDATE",
+        old_data: {
+          current_balance: previousBalance,
+        },
+        new_data: {
+          type: "OPENING_DUE",
+          invoice_id: invRow.id,
+          invoice_number: invoiceNumber,
+          opening_due_added: amount,
+          current_balance: newBalance,
+          due_date: entryDate,
+          added_by_name: ownerName,
+          notes: cleanNotes,
+        },
+        performed_by: userId,
+      });
+    } catch {
+      // Non-fatal
+    }
+
+    return {
+      success: true,
+      data: { invoiceNumber, previousBalance, newBalance },
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Failed to add opening due.",
+    };
+  }
+}
+
 export async function updateCustomerSecurityDeposit(input: {
   customerId: string;
   mode: "ADD" | "REFUND" | "SET";

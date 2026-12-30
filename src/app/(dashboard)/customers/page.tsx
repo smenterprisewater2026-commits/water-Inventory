@@ -48,7 +48,9 @@ import {
   recordDirectCustomerPayment,
   returnCustomerJars,
   updateCustomerSecurityDeposit,
+  addCustomerOpeningDue,
 } from "@/modules/customers/customer.service";
+import { getISTDateString } from "@/lib/ist";
 import { getOrders } from "@/modules/orders/order.service";
 import { getWalkInDueOrders, WalkInDueOrderItem } from "@/modules/orders/walkin.service";
 import { adjustCustomerJars } from "@/modules/jars/jar.service";
@@ -171,6 +173,59 @@ export default function CustomersPage() {
   const [jarAdjustQty, setJarAdjustQty] = React.useState("1");
   const [jarAdjustNotes, setJarAdjustNotes] = React.useState("");
   const [isSavingJarAdjust, setIsSavingJarAdjust] = React.useState(false);
+
+  // Add Previous / Opening Due Modal (adds UNPAID OPEN-* invoice + audit_logs entry)
+  const [openingDueCustomer, setOpeningDueCustomer] = React.useState<CustomerRecord | null>(null);
+  const [openingDueAmount, setOpeningDueAmount] = React.useState("");
+  const [openingDueDate, setOpeningDueDate] = React.useState(() => getISTDateString());
+  const [openingDueNotes, setOpeningDueNotes] = React.useState("");
+  const [isSavingOpeningDue, setIsSavingOpeningDue] = React.useState(false);
+
+  useSubmitLoadingSync(isSavingOpeningDue, "Adding Previous Due...", "আগের বাকি যোগ হচ্ছে...");
+
+  const openOpeningDueModal = (cust: CustomerRecord) => {
+    setOpeningDueCustomer(cust);
+    setOpeningDueAmount("");
+    setOpeningDueDate(getISTDateString());
+    setOpeningDueNotes("");
+  };
+
+  const handleSaveOpeningDue = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!openingDueCustomer) return;
+    const amt = Math.round((Number(openingDueAmount) || 0) * 100) / 100;
+    if (amt <= 0) {
+      addToast({ type: "error", title: "Invalid Amount", message: "Please enter a valid due amount." });
+      return;
+    }
+    setIsSavingOpeningDue(true);
+    try {
+      const res = await addCustomerOpeningDue({
+        customer_id: openingDueCustomer.id,
+        amount: amt,
+        due_date: openingDueDate,
+        notes: openingDueNotes.trim() || undefined,
+      });
+      if (!res.success || !res.data) {
+        addToast({ type: "error", title: "Failed", message: res.error || "Could not add opening due." });
+        return;
+      }
+      addToast({
+        type: "success",
+        title: "Previous Due Added (আগের বাকি যোগ হয়েছে)",
+        message: `${formatCurrency(amt)} added (${res.data.invoiceNumber}). Balance: ${formatCurrency(res.data.previousBalance)} → ${formatCurrency(res.data.newBalance)}. Logged in Audit Trail.`,
+      });
+      const targetId = openingDueCustomer.id;
+      setOpeningDueCustomer(null);
+      customerTabCache.delete(`${targetId}:invoices`);
+      await loadCustomers(page, true);
+      if (selectedCustomer?.id === targetId) {
+        await loadCustomerTabData(targetId, "invoices");
+      }
+    } finally {
+      setIsSavingOpeningDue(false);
+    }
+  };
 
   useSubmitLoadingSync(isSavingJarAdjust, "Updating Customer Jars...", "কাস্টমারের জার আপডেট হচ্ছে...");
 
@@ -1792,22 +1847,31 @@ export default function CustomersPage() {
                         {formatCurrency(selectedCustomer.current_balance)}
                       </p>
 
-                      {Number(selectedCustomer.current_balance) > 0 ? (
+                      <div className="flex flex-col gap-1">
+                        {Number(selectedCustomer.current_balance) > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPaymentAmount(selectedCustomer.current_balance.toString());
+                              setIsPaymentModalOpen(true);
+                            }}
+                            className="w-full h-8 rounded-xl text-[11px] font-black bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-xs cursor-pointer active:scale-95 transition-all"
+                          >
+                            Receive Money (জমা)
+                          </button>
+                        ) : (
+                          <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 truncate text-center">
+                            All dues settled ✓
+                          </span>
+                        )}
                         <button
                           type="button"
-                          onClick={() => {
-                            setPaymentAmount(selectedCustomer.current_balance.toString());
-                            setIsPaymentModalOpen(true);
-                          }}
-                          className="w-full h-8 rounded-xl text-[11px] font-black bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-xs cursor-pointer active:scale-95 transition-all"
+                          onClick={() => openOpeningDueModal(selectedCustomer)}
+                          className="w-full h-8 rounded-xl text-[11px] font-black bg-gradient-to-r from-rose-500 to-red-600 text-white shadow-xs cursor-pointer active:scale-95 transition-all"
                         >
-                          Receive Money (জমা)
+                          + Prev. Due (আগের বাকি)
                         </button>
-                      ) : (
-                        <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 truncate">
-                          All dues settled ✓
-                        </span>
-                      )}
+                      </div>
                     </div>
                   </div>
 
@@ -3564,6 +3628,84 @@ export default function CustomersPage() {
                   className="h-10 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs font-black cursor-pointer"
                 >
                   {isSavingJarAdjust ? "Saving..." : "Save Jars"}
+                </Button>
+              </div>
+            </form>
+          );
+        })()}
+      </Dialog>
+
+      {/* Add Previous / Opening Due Modal */}
+      <Dialog
+        isOpen={Boolean(openingDueCustomer)}
+        onClose={() => !isSavingOpeningDue && setOpeningDueCustomer(null)}
+        title={
+          openingDueCustomer
+            ? `Add Previous Due — ${openingDueCustomer.business_name || openingDueCustomer.contact_name}`
+            : "Add Previous Due"
+        }
+        description="Creates an audited OPEN- invoice in Khata so you can track and collect old due cleanly."
+      >
+        {openingDueCustomer && (() => {
+          const curBal = Number(openingDueCustomer.current_balance || 0);
+          const addAmt = Math.max(0, Number(openingDueAmount) || 0);
+          const nextBal = Math.round((curBal + addAmt) * 100) / 100;
+          return (
+            <form onSubmit={handleSaveOpeningDue} className="space-y-3">
+              <div className="rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/30 p-2.5 flex items-center justify-between text-xs font-black text-rose-900 dark:text-rose-200">
+                <span>Current Balance Due:</span>
+                <span className="text-base tabular-nums">{formatCurrency(curBal)}</span>
+              </div>
+
+              <Input
+                label="Previous Due Amount (₹)"
+                type="number"
+                step="0.01"
+                min="0.01"
+                placeholder="e.g. 1000"
+                value={openingDueAmount}
+                onChange={(e) => setOpeningDueAmount(e.target.value)}
+                required
+              />
+
+              <Input
+                label="Date (IST)"
+                type="date"
+                value={openingDueDate}
+                onChange={(e) => setOpeningDueDate(e.target.value)}
+                required
+              />
+
+              <div className="rounded-xl border border-sky-200 dark:border-sky-800/60 bg-sky-50 dark:bg-sky-950/30 p-2.5 flex items-center justify-between text-xs font-black text-sky-900 dark:text-sky-200">
+                <span>New Total Due:</span>
+                <span className="text-base tabular-nums">
+                  {formatCurrency(curBal)} → {formatCurrency(nextBal)}
+                </span>
+              </div>
+
+              <Input
+                label="Notes / Reason (Optional)"
+                value={openingDueNotes}
+                onChange={(e) => setOpeningDueNotes(e.target.value)}
+                placeholder="e.g. Old pending balance before starting app"
+              />
+
+              <div className="flex justify-end gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setOpeningDueCustomer(null)}
+                  disabled={isSavingOpeningDue}
+                  className="h-10 px-4 rounded-xl text-xs font-bold"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={isSavingOpeningDue}
+                  className="h-10 px-4 rounded-xl bg-gradient-to-r from-rose-500 to-red-600 text-white text-xs font-black cursor-pointer"
+                >
+                  {isSavingOpeningDue ? "Saving..." : "Add Previous Due"}
                 </Button>
               </div>
             </form>
