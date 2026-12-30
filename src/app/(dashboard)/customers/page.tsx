@@ -51,6 +51,7 @@ import {
 } from "@/modules/customers/customer.service";
 import { getOrders } from "@/modules/orders/order.service";
 import { getWalkInDueOrders, WalkInDueOrderItem } from "@/modules/orders/walkin.service";
+import { adjustCustomerJars } from "@/modules/jars/jar.service";
 import { getProducts } from "@/modules/products/product.service";
 import { ProductRecord } from "@/modules/products/product.schema";
 import { getOperationalStaffList } from "@/modules/staff/staff.service";
@@ -163,6 +164,59 @@ export default function CustomersPage() {
   const [depositMode, setDepositMode] = React.useState<"ADD" | "REFUND" | "SET">("ADD");
   const [depositAmountInput, setDepositAmountInput] = React.useState("150");
   const [isSavingDeposit, setIsSavingDeposit] = React.useState(false);
+
+  // Inline Customer Jar Adjust Modal (Add / Subtract / Set jars directly from Card or Khata)
+  const [jarAdjustCustomer, setJarAdjustCustomer] = React.useState<CustomerRecord | null>(null);
+  const [jarAdjustMode, setJarAdjustMode] = React.useState<"ADD" | "SUBTRACT" | "SET">("ADD");
+  const [jarAdjustQty, setJarAdjustQty] = React.useState("1");
+  const [jarAdjustNotes, setJarAdjustNotes] = React.useState("");
+  const [isSavingJarAdjust, setIsSavingJarAdjust] = React.useState(false);
+
+  useSubmitLoadingSync(isSavingJarAdjust, "Updating Customer Jars...", "কাস্টমারের জার আপডেট হচ্ছে...");
+
+  const openJarAdjustModal = (cust: CustomerRecord, mode: "ADD" | "SUBTRACT" | "SET" = "ADD") => {
+    setJarAdjustCustomer(cust);
+    setJarAdjustMode(mode);
+    setJarAdjustQty("1");
+    setJarAdjustNotes("");
+  };
+
+  const handleSaveJarAdjust = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!jarAdjustCustomer) return;
+    const qty = Math.round(Number(jarAdjustQty));
+    if (Number.isNaN(qty) || qty < 0 || (jarAdjustMode !== "SET" && qty <= 0)) {
+      addToast({ type: "error", title: "Invalid Quantity", message: "Please enter a valid jar count." });
+      return;
+    }
+    setIsSavingJarAdjust(true);
+    try {
+      const res = await adjustCustomerJars({
+        customer_id: jarAdjustCustomer.id,
+        mode: jarAdjustMode,
+        quantity: qty,
+        notes: jarAdjustNotes.trim() || undefined,
+      });
+      if (!res.success || !res.data) {
+        addToast({ type: "error", title: "Jar Update Failed", message: res.error || "Could not update jars." });
+        return;
+      }
+      addToast({
+        type: "success",
+        title: "Customer Jars Updated (জার আপডেট হয়েছে)",
+        message: `${jarAdjustCustomer.contact_name}: ${res.data.previous_jars} → ${res.data.new_jars} jars. Logged in Jar History.`,
+      });
+      const targetId = jarAdjustCustomer.id;
+      setJarAdjustCustomer(null);
+      customerTabCache.delete(`${targetId}:jars`);
+      await loadCustomers(page, true);
+      if (selectedCustomer?.id === targetId) {
+        await loadCustomerTabData(targetId, "jars");
+      }
+    } finally {
+      setIsSavingJarAdjust(false);
+    }
+  };
 
   useSubmitLoadingSync(isSavingDeposit, "Updating Security Deposit...", "জারের জামানত আপডেট হচ্ছে...");
 
@@ -1449,6 +1503,19 @@ export default function CustomersPage() {
                         <span>Collect ₹</span>
                       </button>
 
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openJarAdjustModal(cust, "ADD");
+                        }}
+                        className="h-9 px-2.5 rounded-xl text-xs font-black bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-sm inline-flex items-center justify-center gap-1 transition-colors cursor-pointer active:scale-95 whitespace-nowrap shrink-0"
+                        title="Add or edit customer jars"
+                      >
+                        <Droplets className="h-3.5 w-3.5" />
+                        <span>Jars</span>
+                      </button>
+
                       <Link
                         href={`/orders?new=true`}
                         onClick={(e) => e.stopPropagation()}
@@ -1662,19 +1729,28 @@ export default function CustomersPage() {
                         </span>
                       </div>
 
-                      {((selectedCustomer.total_full_jars_holding || 0) + (selectedCustomer.total_empty_jars_holding || 0)) > 0 ? (
+                      <div className="flex flex-col gap-1">
                         <button
                           type="button"
-                          onClick={() => openCollectJarsModal(selectedCustomer)}
-                          className="w-full h-8 rounded-xl text-[11px] font-black bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs cursor-pointer active:scale-95 transition-all"
+                          onClick={() => openJarAdjustModal(selectedCustomer, "ADD")}
+                          className="w-full h-8 rounded-xl text-[11px] font-black bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-xs cursor-pointer active:scale-95 transition-all"
                         >
-                          Collect Jars (ফেরত)
+                          + / − Edit Jars (জার)
                         </button>
-                      ) : (
-                        <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate">
-                          No jars pending
-                        </span>
-                      )}
+                        {((selectedCustomer.total_full_jars_holding || 0) + (selectedCustomer.total_empty_jars_holding || 0)) > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => openCollectJarsModal(selectedCustomer)}
+                            className="w-full h-8 rounded-xl text-[11px] font-black bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs cursor-pointer active:scale-95 transition-all"
+                          >
+                            Collect Jars (ফেরত)
+                          </button>
+                        ) : (
+                          <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate text-center">
+                            No jars pending
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     {/* 2. Pending Udhaari */}
@@ -3390,6 +3466,110 @@ export default function CustomersPage() {
               }
             }}
           />
+
+      {/* Inline Customer Jar Adjust Modal (Add / Subtract / Set Exact) */}
+      <Dialog
+        isOpen={Boolean(jarAdjustCustomer)}
+        onClose={() => !isSavingJarAdjust && setJarAdjustCustomer(null)}
+        title={
+          jarAdjustCustomer
+            ? `Manage Jars — ${jarAdjustCustomer.business_name || jarAdjustCustomer.contact_name}`
+            : "Manage Customer Jars"
+        }
+        description="Add previous jars or adjust holding. Logged automatically in this customer's Khata."
+      >
+        {jarAdjustCustomer && (() => {
+          const curHolding =
+            (jarAdjustCustomer.total_full_jars_holding || 0) +
+            (jarAdjustCustomer.total_empty_jars_holding || 0);
+          const q = Math.max(0, Math.round(Number(jarAdjustQty) || 0));
+          const nextHolding =
+            jarAdjustMode === "ADD"
+              ? curHolding + q
+              : jarAdjustMode === "SUBTRACT"
+              ? Math.max(0, curHolding - q)
+              : q;
+
+          return (
+            <form onSubmit={handleSaveJarAdjust} className="space-y-3">
+              <div className="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/30 p-2.5 flex items-center justify-between text-xs font-black text-amber-900 dark:text-amber-200">
+                <span>Current Jars at House:</span>
+                <span className="text-base tabular-nums">{curHolding}</span>
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-muted">
+                {(
+                  [
+                    { id: "ADD", label: "+ Add" },
+                    { id: "SUBTRACT", label: "− Remove" },
+                    { id: "SET", label: "= Set Exact" },
+                  ] as const
+                ).map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setJarAdjustMode(m.id)}
+                    className={`h-9 rounded-lg text-xs font-black cursor-pointer transition-all ${
+                      jarAdjustMode === m.id
+                        ? m.id === "SUBTRACT"
+                          ? "bg-rose-600 text-white shadow-xs"
+                          : m.id === "SET"
+                          ? "bg-indigo-600 text-white shadow-xs"
+                          : "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+
+              <Input
+                label="Jar Quantity (সংখ্যা)"
+                type="number"
+                min={jarAdjustMode === "SET" ? "0" : "1"}
+                step="1"
+                value={jarAdjustQty}
+                onChange={(e) => setJarAdjustQty(e.target.value)}
+                required
+              />
+
+              <div className="rounded-xl border border-sky-200 dark:border-sky-800/60 bg-sky-50 dark:bg-sky-950/30 p-2.5 flex items-center justify-between text-xs font-black text-sky-900 dark:text-sky-200">
+                <span>New Jars at House:</span>
+                <span className="text-base tabular-nums">
+                  {curHolding} → {nextHolding}
+                </span>
+              </div>
+
+              <Input
+                label="Notes (Optional)"
+                value={jarAdjustNotes}
+                onChange={(e) => setJarAdjustNotes(e.target.value)}
+                placeholder="e.g. Previous jars already at customer's house"
+              />
+
+              <div className="flex justify-end gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setJarAdjustCustomer(null)}
+                  disabled={isSavingJarAdjust}
+                  className="h-10 px-4 rounded-xl text-xs font-bold"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={isSavingJarAdjust}
+                  className="h-10 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs font-black cursor-pointer"
+                >
+                  {isSavingJarAdjust ? "Saving..." : "Save Jars"}
+                </Button>
+              </div>
+            </form>
+          );
+        })()}
+      </Dialog>
     </div>
   );
 }
