@@ -36,6 +36,11 @@ interface HelpSlide {
   shortHint: string;
   shortHintBn: string;
   screenTitle: string;
+  /** Optional mini visual calendar grid showing how to tap a date to book */
+  mockCalendar?: {
+    month: string;
+    days: Array<{ num: string; target?: boolean; hasOrders?: boolean }>;
+  };
   /** Mini visual mockup row representing what the user sees on the phone */
   mockTop?: Array<{ label: string; value: string; color: string }>;
   mockButtons: MockButton[];
@@ -59,55 +64,83 @@ const ADMIN_PAGE_HELP: Record<string, PageHelpConfig> = {
     icon: Truck,
     slides: [
       {
-        stepTitle: "Book a Normal Order",
-        stepTitleBn: "নতুন অর্ডার লিখুন",
-        shortHint: "Tap + New Order, pick customer, item & staff.",
-        shortHintBn: "+ New Order চাপুন → কাস্টমার, মাল ও স্টাফ বাছুন।",
-        screenTitle: "Orders Page",
+        stepTitle: "1. Tap a Date on the Calendar",
+        stepTitleBn: "ক্যালেন্ডারে তারিখ বেছে নিন",
+        shortHint: "Tap any date (e.g. 31) on the calendar, then tap '+ Book for this Date'.",
+        shortHintBn: "ক্যালেন্ডারে যেকোনো তারিখে (যেমন ৩১) চাপুন, তারপর '+ Book' বাটনে চাপুন।",
+        screenTitle: "Orders Calendar (IST)",
+        mockCalendar: {
+          month: "December 2026",
+          days: [
+            { num: "28" },
+            { num: "29", hasOrders: true },
+            { num: "30", hasOrders: true },
+            { num: "31", target: true, hasOrders: true },
+            { num: "1" },
+            { num: "2" },
+            { num: "3" },
+          ],
+        },
         mockButtons: [
-          { label: "+ New Order", color: "bg-sky-600", target: true },
-          { label: "Calendar", color: "bg-slate-400" },
+          { label: "+ Book for 31 Dec", color: "bg-sky-600", target: true },
         ],
-        resultText: "Order shows on Today (IST) calendar.",
-        resultTextBn: "আজকের (IST) তারিখে অর্ডার চলে আসবে।",
+        resultText: "Sets the new order directly for that exact date!",
+        resultTextBn: "নতুন অর্ডারটি ঠিক সেই তারিখেই বুক হয়ে যাবে।",
       },
       {
-        stepTitle: "One-Time Guest Order",
-        stepTitleBn: "একবারের (One-Time) অর্ডার",
-        shortHint: "Toggle 'One-Time', type guest name & phone.",
-        shortHintBn: "One-Time বাছুন → গেস্টের নাম ও ফোন লিখুন।",
-        screenTitle: "Create Order Popup",
+        stepTitle: "2. Regular or One-Time Order",
+        stepTitleBn: "নিয়মিত বা একবারের (One-Time) অর্ডার",
+        shortHint: "Pick 'Regular' for saved customer, or 'One-Time' for guest name & phone.",
+        shortHintBn: "আগের কাস্টমারের জন্য Regular, নতুন গেস্টের জন্য One-Time বাছুন।",
+        screenTitle: "Order Popup Top",
         mockButtons: [
-          { label: "Regular", color: "bg-slate-400" },
-          { label: "One-Time", color: "bg-amber-500", target: true },
+          { label: "Regular Customer", color: "bg-sky-600" },
+          { label: "One-Time Guest", color: "bg-amber-500", target: true },
         ],
-        resultText: "Unpaid one-time due shows on Customers page.",
-        resultTextBn: "বাকি থাকলে Customers পেজে দেখাবে।",
+        resultText: "Unpaid one-time orders appear under Customers → Due Only.",
+        resultTextBn: "বাকি থাকলে Customers → Due Only-তে দেখাবে।",
       },
       {
-        stepTitle: "Find Paid or Due Orders",
+        stepTitle: "3. Add Items, Staff & Save",
+        stepTitleBn: "মাল, সংখ্যা ও স্টাফ দিয়ে সেভ করুন",
+        shortHint: "Tap products (+ / − qty), pick a delivery staff, and tap Confirm.",
+        shortHintBn: "পণ্য ও সংখ্যা লিখুন, ডেলিভারি স্টাফ বাছুন এবং Confirm চাপুন।",
+        screenTitle: "Order Items & Staff",
+        mockTop: [
+          { label: "20L Local Jar", value: "× 2", color: "bg-blue-600" },
+          { label: "Staff", value: "Joy da", color: "bg-indigo-600" },
+        ],
+        mockButtons: [
+          { label: "Confirm & Dispatch", color: "bg-emerald-600", target: true },
+        ],
+        resultText: "Shows immediately on that date & inside the staff's phone!",
+        resultTextBn: "সাথে সাথে সেই তারিখে ও স্টাফের ফোনে চলে যাবে।",
+      },
+      {
+        stepTitle: "4. Find Paid or Due Orders",
         stepTitleBn: "বাকি বা শোধ অর্ডার খুঁজুন",
-        shortHint: "Tap any filter pill or search customer name.",
-        shortHintBn: "Paid, Due বা Delivered বাটনে চাপুন।",
+        shortHint: "Tap a filter pill (Due / Paid / Done / One-Time) or search name.",
+        shortHintBn: "Due, Paid, Delivered বা One-Time ফিল্টার চাপুন।",
         screenTitle: "Orders Filters",
         mockButtons: [
           { label: "All", color: "bg-slate-400" },
           { label: "Due", color: "bg-rose-500", target: true },
           { label: "Paid", color: "bg-emerald-500" },
+          { label: "One-Time", color: "bg-amber-500" },
         ],
       },
       {
-        stepTitle: "Fix Mistake or Return Items",
+        stepTitle: "5. Edit Mistake or Return Items",
         stepTitleBn: "ভুল ঠিক করুন বা মাল ফেরত নিন",
-        shortHint: "Tap Edit to fix, or Return if bottles came back.",
-        shortHintBn: "ভুল হলে Edit, মাল ফেরত এলে Return চাপুন।",
+        shortHint: "Tap 'Edit' to change qty/staff/Paid-Unpaid, or 'Return' for returned bottles.",
+        shortHintBn: "ভুল হলে Edit, কিছু মাল ফেরত এলে Return বাটনে চাপুন।",
         screenTitle: "Delivered Order Card",
         mockButtons: [
           { label: "Edit", color: "bg-amber-500" },
           { label: "Return", color: "bg-emerald-600", target: true },
         ],
-        resultText: "Stock & money update automatically!",
-        resultTextBn: "স্টক ও টাকা নিজে থেকেই ঠিক হয়ে যাবে।",
+        resultText: "Stock, customer balance & sales update automatically!",
+        resultTextBn: "স্টক, বাকি ও বিক্রির হিসাব নিজেই ঠিক হয়ে যাবে।",
       },
     ],
   },
@@ -603,6 +636,42 @@ export function PageHelpButton({
               </span>
               <span className="h-1.5 w-10 rounded-full bg-slate-300 dark:bg-slate-700" />
             </div>
+
+            {current.mockCalendar && (
+              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-2.5 space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-black text-slate-800 dark:text-slate-100">
+                  <span>‹</span>
+                  <span>{current.mockCalendar.month}</span>
+                  <span>›</span>
+                </div>
+                <div className="grid grid-cols-7 gap-1 text-center">
+                  {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
+                    <span key={i} className="text-[9px] font-bold text-slate-400">
+                      {d}
+                    </span>
+                  ))}
+                  {current.mockCalendar.days.map((day) => (
+                    <div
+                      key={day.num}
+                      className={`relative h-9 rounded-lg flex flex-col items-center justify-center text-xs font-black ${
+                        day.target
+                          ? "bg-sky-600 text-white ring-4 ring-amber-400 animate-pulse shadow-md"
+                          : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
+                      }`}
+                    >
+                      <span>{day.num}</span>
+                      {day.hasOrders && (
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full mt-0.5 ${
+                            day.target ? "bg-amber-300" : "bg-sky-500"
+                          }`}
+                        />
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {current.mockTop && (
               <div
