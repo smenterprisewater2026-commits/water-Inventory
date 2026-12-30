@@ -41,12 +41,9 @@ function formatPrettyDate(isoDate: string): string {
   });
 }
 
-export function StaffSalaryLedgerView() {
-  const todayStr = React.useMemo(() => toIso(new Date()), []);
-  const monthStartStr = React.useMemo(() => {
-    const d = new Date();
-    return toIso(new Date(d.getFullYear(), d.getMonth(), 1));
-  }, []);
+export function StaffSalaryLedgerView({ refreshKey = 0 }: { refreshKey?: number }) {
+  const todayStr = React.useMemo(() => getISTDateString(), []);
+  const monthStartStr = React.useMemo(() => `${todayStr.slice(0, 7)}-01`, [todayStr]);
 
   const [startDate, setStartDate] = React.useState(monthStartStr);
   const [endDate, setEndDate] = React.useState(todayStr);
@@ -75,7 +72,7 @@ export function StaffSalaryLedgerView() {
 
   React.useEffect(() => {
     void loadLedger(startDate, endDate);
-  }, [startDate, endDate, loadLedger]);
+  }, [startDate, endDate, refreshKey, loadLedger]);
 
   const applyPreset = (p: "TODAY" | "7D" | "MONTH") => {
     setPreset(p);

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   Truck,
   Droplets,
+  Package,
   RotateCcw,
   DollarSign,
   Phone,
@@ -37,7 +38,7 @@ import { StaffCustomerKhataModal } from "@/components/staff/StaffCustomerKhataMo
 import { StaffSalaryLedgerView } from "@/components/staff/StaffSalaryLedgerView";
 import { returnStaffJarsToStock, getLocalJarBalances } from "@/modules/jars/jar.service";
 import { RefillJarsModal } from "@/components/jars/RefillJarsModal";
-import { StaffDailyWorkLogCard } from "@/components/worklogs/StaffDailyWorkLogCard";
+import { QuickWorkCountModal, QuickWorkKind } from "@/components/worklogs/QuickWorkCountModal";
 import { OrderRecord } from "@/modules/orders/order.schema";
 import { StaffRecord } from "@/modules/staff/staff.schema";
 import { formatCurrency } from "@/lib/utils";
@@ -88,6 +89,7 @@ export default function StaffPortalPage() {
   } | null>(null);
   const [isRefillModalOpen, setIsRefillModalOpen] = React.useState(false);
   const [workLogRefreshKey, setWorkLogRefreshKey] = React.useState(0);
+  const [quickWorkKind, setQuickWorkKind] = React.useState<QuickWorkKind | null>(null);
 
   // Return Jars to Stock Modal State
   const [isReturnModalOpen, setIsReturnModalOpen] = React.useState(false);
@@ -925,8 +927,46 @@ export default function StaffPortalPage() {
           /* SECTION 3: PIECE-RATE SALARY & KHATA LEDGER (From -> To)     */
           /* ============================================================ */
           <div className="space-y-4">
-            <StaffSalaryLedgerView />
-            <StaffDailyWorkLogCard refreshKey={workLogRefreshKey} />
+            {/* 3 Simple Quick Entry Buttons: Jar Delivery | Petty Delivery | Refilling */}
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => setQuickWorkKind("JAR_DELIVERY")}
+                className="rounded-2xl bg-gradient-to-br from-sky-500 to-blue-600 text-white p-3 shadow-sm active:scale-95 transition-all cursor-pointer flex flex-col items-center justify-center gap-1"
+              >
+                <Truck className="h-5 w-5" />
+                <span className="text-[11px] font-black leading-tight text-center">
+                  Jar Delivery
+                </span>
+                <span className="text-[9px] font-bold text-sky-100">জার ডেলিভারি</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setQuickWorkKind("PETTY_DELIVERY")}
+                className="rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 text-white p-3 shadow-sm active:scale-95 transition-all cursor-pointer flex flex-col items-center justify-center gap-1"
+              >
+                <Package className="h-5 w-5" />
+                <span className="text-[11px] font-black leading-tight text-center">
+                  Petty Delivery
+                </span>
+                <span className="text-[9px] font-bold text-amber-100">পেটি ডেলিভারি</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsRefillModalOpen(true)}
+                className="rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white p-3 shadow-sm active:scale-95 transition-all cursor-pointer flex flex-col items-center justify-center gap-1"
+              >
+                <Droplets className="h-5 w-5" />
+                <span className="text-[11px] font-black leading-tight text-center">
+                  Refilling
+                </span>
+                <span className="text-[9px] font-bold text-emerald-100">রিফিলিং</span>
+              </button>
+            </div>
+
+            <StaffSalaryLedgerView refreshKey={workLogRefreshKey} />
           </div>
         )}
       </main>
@@ -1500,6 +1540,14 @@ export default function StaffPortalPage() {
           setWorkLogRefreshKey((k) => k + 1);
           await loadData(selectedDate);
         }}
+      />
+
+      {/* QUICK NUMBER-ONLY POPUP: Jar Delivery or Petty Delivery */}
+      <QuickWorkCountModal
+        isOpen={Boolean(quickWorkKind)}
+        onClose={() => setQuickWorkKind(null)}
+        kind={quickWorkKind || "JAR_DELIVERY"}
+        onSuccess={() => setWorkLogRefreshKey((k) => k + 1)}
       />
 
       {/* STANDALONE DUE COLLECTION MODAL */}
