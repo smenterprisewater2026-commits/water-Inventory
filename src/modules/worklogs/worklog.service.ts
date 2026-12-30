@@ -287,6 +287,7 @@ export async function upsertStaffWorkLog(input: {
   jarDeliveryCount: number;
   pettyDeliveryCount: number;
   refillingCount: number;
+  supplierId?: string;
   notes?: string | null;
 }): Promise<ActionResponse<StaffWorkLogRow>> {
   try {
@@ -298,6 +299,17 @@ export async function upsertStaffWorkLog(input: {
     const deliveryCount = Math.max(0, Math.round(Number(input.jarDeliveryCount) || 0));
     const pettyDeliveryCount = Math.max(0, Math.round(Number(input.pettyDeliveryCount) || 0));
     const refillingCount = Math.max(0, Math.round(Number(input.refillingCount) || 0));
+
+    const admin = createAdminClient();
+    const { data: prev } = await admin
+      .from("staff_work_logs")
+      .select("id, delivery_count, petty_delivery_count, refilling_count, notes")
+      .eq("staff_id", targetStaffId)
+      .eq("work_date", input.workDate)
+      .maybeSingle();
+
+    const prevRefill = Number(prev?.refilling_count || 0);
+    const refillDelta = refillingCount - prevRefill;
 
     const { data, error } = await supabase
       .from("staff_work_logs")
@@ -317,6 +329,88 @@ export async function upsertStaffWorkLog(input: {
       .single();
 
     if (error) return { success: false, error: error.message };
+
+    // If a vendor was chosen and refilling increased, also enroll the delta in that vendor's khata
+    if (input.supplierId && refillDelta > 0) {
+      try {
+        const [{ data: sup }, { data: wh }, { data: jarProd }] = await Promise.all([
+          admin.from("suppliers").select("id, name").eq("id", input.supplierId).maybeSingle(),
+          admin
+            .from("warehouses")
+            .select("id, location_id")
+            .order("is_default", { ascending: false })
+            .limit(1)
+            .maybeSingle(),
+          admin
+            .from("products")
+            .select("id")
+            .eq("is_active", true)
+            .eq("is_reusable_jar", true)
+            .neq("category", "EMPTY_JAR_ASSET")
+            .not("name", "ilike", "%bisleri%")
+            .limit(1)
+            .maybeSingle(),
+        ]);
+
+        if (sup?.id && wh?.location_id && jarProd?.id) {
+          const noteText = input.notes?.trim()
+            ? `Jar fill-up from ${sup.name} • ${input.notes.trim()}`
+            : `Jar fill-up from ${sup.name} (${refillDelta} jars) • Work Log ${input.workDate}`;
+
+          await admin.from("jar_custody_movements").insert({
+            product_id: jarProd.id,
+            source_location_id: wh.location_id,
+            destination_location_id: wh.location_id,
+            condition_from: "EMPTY_CLEAN",
+            condition_to: "FULL_USABLE",
+            quantity: refillDelta,
+            movement_type: "FILLING_CYCLE_CLEAN_TO_FULL",
+            reference_type: "MANUAL_ADJUSTMENT",
+            reference_id: sup.id,
+            notes: noteText,
+            created_by: targetStaffId,
+          });
+        }
+      } catch {
+        // Non-fatal — work log is already saved
+      }
+    }
+
+    // Write explicit audit log when editing an existing work log entry
+    if (prev?.id) {
+      const changed =
+        Number(prev.delivery_count || 0) !== deliveryCount ||
+        Number(prev.petty_delivery_count || 0) !== pettyDeliveryCount ||
+        prevRefill !== refillingCount ||
+        (prev.notes || null) !== (input.notes?.trim() || null);
+      if (changed) {
+        try {
+          await admin.from("audit_logs").insert({
+            table_name: "staff_work_logs",
+            record_id: data.id,
+            action: "UPDATE",
+            old_data: {
+              work_date: input.workDate,
+              delivery_count: Number(prev.delivery_count || 0),
+              petty_delivery_count: Number(prev.petty_delivery_count || 0),
+              refilling_count: prevRefill,
+              notes: prev.notes,
+            },
+            new_data: {
+              work_date: input.workDate,
+              delivery_count: deliveryCount,
+              petty_delivery_count: pettyDeliveryCount,
+              refilling_count: refillingCount,
+              supplier_id: input.supplierId || null,
+              notes: input.notes?.trim() || null,
+            },
+            performed_by: userId,
+          });
+        } catch {
+          // Non-fatal
+        }
+      }
+    }
 
     return {
       success: true,

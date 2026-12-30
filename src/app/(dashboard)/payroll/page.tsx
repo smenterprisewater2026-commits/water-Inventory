@@ -35,6 +35,7 @@ import {
   returnStaffAdvance,
   payPieceRateSalary,
 } from "@/modules/worklogs/worklog.service";
+import { getRefillVendors } from "@/modules/jars/jar.service";
 import { formatCurrency } from "@/lib/utils";
 import { getISTDateString } from "@/lib/ist";
 
@@ -91,7 +92,22 @@ export default function PieceRatePayrollPage() {
   const [logJar, setLogJar] = React.useState(0);
   const [logPetty, setLogPetty] = React.useState(0);
   const [logRef, setLogRef] = React.useState(0);
+  const [logInitialRef, setLogInitialRef] = React.useState(0);
+  const [logSupplierId, setLogSupplierId] = React.useState("");
   const [logNotes, setLogNotes] = React.useState("");
+  const [vendors, setVendors] = React.useState<Array<{ id: string; name: string }>>([]);
+
+  React.useEffect(() => {
+    let active = true;
+    getRefillVendors()
+      .then((res) => {
+        if (active && res.success && res.data) setVendors(res.data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Give / Return advance modal
   const [advStaff, setAdvStaff] = React.useState<StaffPayrollRow | null>(null);
@@ -205,14 +221,22 @@ export default function PieceRatePayrollPage() {
         jarDeliveryCount: logJar,
         pettyDeliveryCount: logPetty,
         refillingCount: logRef,
+        supplierId: logSupplierId || undefined,
         notes: logNotes,
       });
       if (!res.success) {
         addToast({ type: "error", title: "Save Failed", message: res.error || "Could not save work log." });
         return;
       }
-      addToast({ type: "success", title: "Work Log Saved", message: `Updated ${logStaff.fullName}'s work for ${logDate}.` });
+      const refillDelta = Math.max(0, logRef - logInitialRef);
+      const vendorName = vendors.find((v) => v.id === logSupplierId)?.name;
+      const vendorMsg =
+        logSupplierId && refillDelta > 0 && vendorName
+          ? ` +${refillDelta} added to ${vendorName} khata.`
+          : "";
+      addToast({ type: "success", title: "Work Log Saved", message: `Updated ${logStaff.fullName}'s work for ${logDate}.${vendorMsg}` });
       setLogStaff(null);
+      setLogSupplierId("");
       await loadData(startDate, endDate);
     } finally {
       setIsSaving(false);
@@ -634,6 +658,8 @@ export default function PieceRatePayrollPage() {
                     setLogJar(existingToday?.delivery_count ?? 0);
                     setLogPetty(existingToday?.petty_delivery_count ?? 0);
                     setLogRef(existingToday?.refilling_count ?? 0);
+                    setLogInitialRef(existingToday?.refilling_count ?? 0);
+                    setLogSupplierId("");
                     setLogNotes(existingToday?.notes ?? "");
                   }}
                   className="h-9 px-2.5 text-xs font-black rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 text-white gap-1 cursor-pointer"
@@ -739,6 +765,30 @@ export default function PieceRatePayrollPage() {
               </div>
             </div>
           ))}
+          {/* Vendor selection for refilling */}
+          <div className="rounded-xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/70 dark:bg-indigo-950/30 p-2.5 space-y-1">
+            <label className="block text-[10px] font-black uppercase tracking-wider text-indigo-900 dark:text-indigo-200">
+              Refill Vendor / Plant (ভেন্ডর বেছে নিন)
+            </label>
+            <select
+              value={logSupplierId}
+              onChange={(e) => setLogSupplierId(e.target.value)}
+              className="w-full h-10 px-2.5 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900 text-xs font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+              <option value="">— Select Vendor (Optional) —</option>
+              {vendors.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                </option>
+              ))}
+            </select>
+            {logSupplierId && logRef > logInitialRef && (
+              <p className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
+                +{logRef - logInitialRef} jar fill-up will be added to{" "}
+                {vendors.find((v) => v.id === logSupplierId)?.name || "vendor"}&apos;s khata.
+              </p>
+            )}
+          </div>
           <Input label="Notes (Optional)" value={logNotes} onChange={(e) => setLogNotes(e.target.value)} placeholder="Any remarks" />
           <Button type="submit" disabled={isSaving} className="w-full h-11 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-black gap-1.5 cursor-pointer">
             <Save className="h-4 w-4" /> Save Work Log

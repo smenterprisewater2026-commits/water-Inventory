@@ -1462,6 +1462,143 @@ export async function getSupplierJarFillUps(supplierId?: string): Promise<
 }
 
 /**
+ * Edit an existing vendor Jar Fill-up entry (mistake correction).
+ * Adjusts quantity/vendor/notes, keeps store Filled/Empty counts in sync by
+ * the delta, and writes an explicit audit_logs record.
+ */
+export async function updateSupplierJarFillUp(input: {
+  movementId: string;
+  supplierId: string;
+  quantity: number;
+  notes?: string;
+}): Promise<ActionResponse<{ id: string; quantity: number; supplierId: string; delta: number }>> {
+  try {
+    const supabase = await createClient();
+    const userId = await getVerifiedUserId(supabase);
+    if (!userId) return { success: false, error: "Authentication required." };
+
+    const newQty = Math.round(Number(input.quantity) || 0);
+    if (newQty <= 0) {
+      return { success: false, error: "Quantity must be at least 1." };
+    }
+    if (!input.supplierId) {
+      return { success: false, error: "Please select a vendor." };
+    }
+
+    const admin = createAdminClient();
+    const { data: existing, error: exErr } = await admin
+      .from("jar_custody_movements")
+      .select("id, product_id, quantity, reference_id, notes, created_by")
+      .eq("id", input.movementId)
+      .eq("movement_type", "FILLING_CYCLE_CLEAN_TO_FULL")
+      .maybeSingle();
+
+    if (exErr || !existing) {
+      return { success: false, error: exErr?.message || "Jar fill-up entry not found." };
+    }
+
+    const { data: sup } = await admin
+      .from("suppliers")
+      .select("id, name")
+      .eq("id", input.supplierId)
+      .maybeSingle();
+
+    if (!sup?.id) {
+      return { success: false, error: "Selected vendor not found." };
+    }
+
+    const oldQty = Math.max(0, Number(existing.quantity || 0));
+    const delta = newQty - oldQty;
+
+    // Adjust inventory Filled/Empty balances by delta if quantity changed
+    if (delta !== 0 && existing.product_id) {
+      const { data: wh } = await admin
+        .from("warehouses")
+        .select("id")
+        .order("is_default", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (wh?.id) {
+        const { data: bal } = await admin
+          .from("inventory_balances")
+          .select("id, quantity_on_hand, empty_quantity")
+          .eq("warehouse_id", wh.id)
+          .eq("product_id", existing.product_id)
+          .maybeSingle();
+
+        if (bal?.id) {
+          const curFilled = Math.max(0, Number(bal.quantity_on_hand || 0));
+          const curEmpty = Math.max(0, Number(bal.empty_quantity || 0));
+          const nextFilled = Math.max(0, curFilled + delta);
+          const nextEmpty = Math.max(0, curEmpty - delta);
+
+          await admin
+            .from("inventory_balances")
+            .update({
+              quantity_on_hand: nextFilled,
+              empty_quantity: nextEmpty,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", bal.id);
+        }
+      }
+    }
+
+    const cleanNote = input.notes?.trim()
+      ? input.notes.trim()
+      : `Jar fill-up from ${sup.name} (${newQty} jars)`;
+
+    const { error: updErr } = await admin
+      .from("jar_custody_movements")
+      .update({
+        quantity: newQty,
+        reference_id: sup.id,
+        notes: cleanNote,
+      })
+      .eq("id", existing.id);
+
+    if (updErr) {
+      return { success: false, error: updErr.message };
+    }
+
+    // Write explicit audit log entry (best-effort)
+    try {
+      await admin.from("audit_logs").insert({
+        table_name: "jar_custody_movements",
+        record_id: existing.id,
+        action: "UPDATE",
+        old_data: {
+          quantity: oldQty,
+          supplier_id: existing.reference_id,
+          notes: existing.notes,
+        },
+        new_data: {
+          quantity: newQty,
+          supplier_id: sup.id,
+          supplier_name: sup.name,
+          delta,
+          notes: cleanNote,
+        },
+        performed_by: userId,
+      });
+    } catch {
+      // Non-fatal
+    }
+
+    return {
+      success: true,
+      data: { id: existing.id, quantity: newQty, supplierId: sup.id, delta },
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Failed to update jar fill-up entry.",
+    };
+  }
+}
+
+/**
  * Refill Empty 20L local jars -> Filled sellable stock.
  * Moves quantity from `empty_quantity` to `quantity_on_hand`, records a
  * custody movement (optionally linked to a vendor/supplier khata), and

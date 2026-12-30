@@ -43,7 +43,11 @@ import {
 } from "@/modules/purchases/purchase.service";
 import { Wallet } from "lucide-react";
 import { PurchaseRecord, SupplierPaymentRecord } from "@/modules/purchases/purchase.schema";
-import { getSupplierJarFillUps, SupplierJarFillUpEntry } from "@/modules/jars/jar.service";
+import {
+  getSupplierJarFillUps,
+  updateSupplierJarFillUp,
+  SupplierJarFillUpEntry,
+} from "@/modules/jars/jar.service";
 import { formatCurrency } from "@/lib/utils";
 import { formatISTDateTime } from "@/lib/ist";
 
@@ -129,6 +133,50 @@ export default function SuppliersPage() {
   const [historyFillUps, setHistoryFillUps] = React.useState<SupplierJarFillUpEntry[]>([]);
   const [fillUpsBySupplier, setFillUpsBySupplier] = React.useState<Record<string, number>>({});
   const [isLoadingHistory, setIsLoadingHistory] = React.useState(false);
+
+  // Edit Jar Fill-up Modal
+  const [editingFillUp, setEditingFillUp] = React.useState<SupplierJarFillUpEntry | null>(null);
+  const [editFillSupplierId, setEditFillSupplierId] = React.useState("");
+  const [editFillQty, setEditFillQty] = React.useState("1");
+  const [editFillNotes, setEditFillNotes] = React.useState("");
+  const [isSavingFillUp, setIsSavingFillUp] = React.useState(false);
+
+  useSubmitLoadingSync(isSavingFillUp, "Updating Jar Fill-up...", "জার রিফিল আপডেট হচ্ছে...");
+
+  const handleConfirmEditFillUp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingFillUp) return;
+    const qty = Math.round(Number(editFillQty) || 0);
+    if (qty <= 0) {
+      addToast({ type: "error", title: "Invalid Quantity", message: "Quantity must be at least 1." });
+      return;
+    }
+    setIsSavingFillUp(true);
+    try {
+      const res = await updateSupplierJarFillUp({
+        movementId: editingFillUp.id,
+        supplierId: editFillSupplierId,
+        quantity: qty,
+        notes: editFillNotes.trim() || undefined,
+      });
+      if (!res.success) {
+        addToast({ type: "error", title: "Update Failed", message: res.error || "Could not update jar fill-up." });
+        return;
+      }
+      addToast({
+        type: "success",
+        title: "Jar Fill-up Updated",
+        message: "Updated quantity/vendor and saved to Audit Trail.",
+      });
+      setEditingFillUp(null);
+      await loadData(true);
+      if (selectedSupplierForHistory) {
+        await handleOpenHistory(selectedSupplierForHistory);
+      }
+    } finally {
+      setIsSavingFillUp(false);
+    }
+  };
 
   // Pay Supplier Modal
   const [paySupplier, setPaySupplier] = React.useState<SupplierRecord | null>(null);
@@ -1171,9 +1219,25 @@ export default function SuppliersPage() {
                             </span>
                           )}
                         </div>
-                        <span className="shrink-0 inline-flex items-center justify-center min-w-[44px] h-9 px-2.5 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 text-white font-black text-sm tabular-nums shadow-xs">
-                          {f.quantity}
-                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="inline-flex items-center justify-center min-w-[44px] h-9 px-2.5 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 text-white font-black text-sm tabular-nums shadow-xs">
+                            {f.quantity}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingFillUp(f);
+                              setEditFillSupplierId(f.supplier_id);
+                              setEditFillQty(String(f.quantity));
+                              setEditFillNotes(f.notes || "");
+                            }}
+                            className="h-9 w-9 rounded-xl border border-indigo-200 dark:border-indigo-700 bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 flex items-center justify-center hover:bg-indigo-100 cursor-pointer"
+                            title="Edit Jar Fill-up"
+                            aria-label="Edit Jar Fill-up"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -1400,6 +1464,67 @@ export default function SuppliersPage() {
             </Button>
           </div>
         </div>
+      </Dialog>
+
+      {/* Edit Jar Fill-up Dialog */}
+      <Dialog
+        isOpen={Boolean(editingFillUp)}
+        onClose={() => !isSavingFillUp && setEditingFillUp(null)}
+        title="Edit Jar Fill-up (ভুল সংশোধন)"
+        description="Correct vendor or jar count. Changes are synced with stock and logged in Audit Trail."
+      >
+        <form onSubmit={handleConfirmEditFillUp} className="space-y-3">
+          <div className="space-y-1">
+            <label className="block text-[11px] font-black uppercase tracking-wider text-blue-900 dark:text-sky-200">
+              Vendor / Plant
+            </label>
+            <select
+              value={editFillSupplierId}
+              onChange={(e) => setEditFillSupplierId(e.target.value)}
+              className="w-full h-11 rounded-xl border-2 border-sky-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-sm font-bold"
+              required
+            >
+              {suppliers.map((sup) => (
+                <option key={sup.id} value={sup.id}>
+                  {sup.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <Input
+            label="Jar Fill-up Quantity"
+            type="number"
+            min="1"
+            step="1"
+            value={editFillQty}
+            onChange={(e) => setEditFillQty(e.target.value)}
+            required
+          />
+          <Input
+            label="Notes (Optional)"
+            value={editFillNotes}
+            onChange={(e) => setEditFillNotes(e.target.value)}
+            placeholder="Reason for correction"
+          />
+          <div className="flex justify-end gap-2 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setEditingFillUp(null)}
+              disabled={isSavingFillUp}
+              className="h-10 px-4 rounded-xl text-xs font-bold"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={isSavingFillUp}
+              className="h-10 px-4 rounded-xl bg-gradient-to-r from-indigo-500 to-blue-600 text-white text-xs font-black cursor-pointer"
+            >
+              {isSavingFillUp ? "Saving..." : "Save Changes"}
+            </Button>
+          </div>
+        </form>
       </Dialog>
     </div>
   );
