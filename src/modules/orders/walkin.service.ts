@@ -154,7 +154,7 @@ export async function getWalkInDueOrders(): Promise<ActionResponse<WalkInDueOrde
       };
     }
 
-    const [ordersRes, invRes] = await Promise.all([
+    const [ordersRes, invRes, payRes] = await Promise.all([
       admin
         .from("orders")
         .select("id, order_number, delivery_date, status, payment_status, total_amount, notes, created_at")
@@ -169,6 +169,11 @@ export async function getWalkInDueOrders(): Promise<ActionResponse<WalkInDueOrde
         .select("id, order_id, total_amount, amount_paid, balance_due, status")
         .eq("customer_id", walkInCust.id)
         .neq("status", "CANCELLED"),
+      admin
+        .from("customer_payments")
+        .select("order_id, amount")
+        .eq("customer_id", walkInCust.id)
+        .not("order_id", "is", null),
     ]);
 
     if (ordersRes.error) {
@@ -189,6 +194,16 @@ export async function getWalkInDueOrders(): Promise<ActionResponse<WalkInDueOrde
       }
     });
 
+    const paidByOrderId = new Map<string, number>();
+    (payRes.data || []).forEach((p) => {
+      if (p.order_id) {
+        paidByOrderId.set(
+          p.order_id,
+          Math.round(((paidByOrderId.get(p.order_id) || 0) + Number(p.amount || 0)) * 100) / 100
+        );
+      }
+    });
+
     const items: WalkInDueOrderItem[] = [];
     let totalDue = 0;
 
@@ -196,8 +211,9 @@ export async function getWalkInDueOrders(): Promise<ActionResponse<WalkInDueOrde
       const parsed = parseWalkInOrder(o.notes);
       const total = Number(o.total_amount || 0);
       const inv = invoiceByOrderId.get(o.id);
-      const paid = inv ? inv.amount_paid : 0;
-      const due = inv ? inv.balance_due : Math.max(0, total - paid);
+      const paidFromOrders = paidByOrderId.get(o.id) || 0;
+      const paid = inv ? Math.max(inv.amount_paid, paidFromOrders) : paidFromOrders;
+      const due = inv ? Math.min(inv.balance_due, Math.max(0, total - paid)) : Math.max(0, total - paid);
       if (due <= 0) continue;
 
       totalDue += due;

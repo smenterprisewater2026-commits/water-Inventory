@@ -299,6 +299,7 @@ export default function CustomersPage() {
   const [paymentDate, setPaymentDate] = React.useState(() => new Date().toISOString().split("T")[0]);
   const [paymentReference, setPaymentReference] = React.useState("");
   const [paymentInvoiceId, setPaymentInvoiceId] = React.useState<string>("");
+  const [paymentOrderId, setPaymentOrderId] = React.useState<string>("");
   const [paymentNotes, setPaymentNotes] = React.useState("");
   const [paymentFormErrors, setPaymentFormErrors] = React.useState<{
     amount?: string;
@@ -848,11 +849,20 @@ export default function CustomersPage() {
   };
 
   // Open Direct Payment Modal — opens instantly, then hydrates invoices in the background.
-  const openDirectPaymentModal = (cust: CustomerRecord, invoiceId?: string, invoiceBalance?: number) => {
+  const openDirectPaymentModal = (
+    cust: CustomerRecord,
+    invoiceId?: string,
+    invoiceBalance?: number,
+    orderId?: string
+  ) => {
     setSelectedCustomer(cust);
+    setPaymentOrderId(orderId || "");
 
     if (invoiceId && invoiceBalance !== undefined) {
       setPaymentInvoiceId(invoiceId);
+      setPaymentAmount(invoiceBalance > 0 ? String(invoiceBalance) : "");
+    } else if (orderId && invoiceBalance !== undefined) {
+      setPaymentInvoiceId("");
       setPaymentAmount(invoiceBalance > 0 ? String(invoiceBalance) : "");
     } else {
       setPaymentInvoiceId("");
@@ -906,6 +916,7 @@ export default function CustomersPage() {
     const res = await recordDirectCustomerPayment({
       customer_id: selectedCustomer.id,
       invoice_id: paymentInvoiceId || null,
+      order_id: paymentOrderId || null,
       amount: amt,
       payment_method: paymentMethod,
       payment_date: paymentDate,
@@ -1179,7 +1190,8 @@ export default function CustomersPage() {
                                 openDirectPaymentModal(
                                   walkInCustomer,
                                   wo.invoice_id || undefined,
-                                  wo.balance_due
+                                  wo.balance_due,
+                                  wo.id
                                 );
                                 setPaymentNotes(
                                   `One-time order ${wo.order_number} - ${wo.guest_name}`

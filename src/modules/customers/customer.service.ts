@@ -499,6 +499,42 @@ export async function recordDirectCustomerPayment(
           })
           .eq("id", orderId);
       }
+    } else if (validated.order_id) {
+      // No invoice record exists (e.g., One-Time Walk-In order): directly
+      // reconcile order payment_status from all customer_payments for this order.
+      const [{ data: ordRow }, { data: ordPays }] = await Promise.all([
+        dbClient
+          .from("orders")
+          .select("id, total_amount")
+          .eq("id", validated.order_id)
+          .maybeSingle(),
+        dbClient
+          .from("customer_payments")
+          .select("amount")
+          .eq("order_id", validated.order_id),
+      ]);
+
+      if (ordRow?.id) {
+        const orderTotal = Number(ordRow.total_amount || 0);
+        const totalPaidForOrder = (ordPays || []).reduce(
+          (sum, p) => sum + Number(p.amount || 0),
+          0
+        );
+        const nextOrderPayStatus =
+          totalPaidForOrder >= orderTotal && orderTotal > 0
+            ? "PAID"
+            : totalPaidForOrder > 0
+            ? "PARTIALLY_PAID"
+            : "UNPAID";
+
+        await dbClient
+          .from("orders")
+          .update({
+            payment_status: nextOrderPayStatus,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", ordRow.id);
+      }
     }
 
     // 4. Post balanced double-entry to financial_ledger
