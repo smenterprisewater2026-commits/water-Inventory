@@ -615,6 +615,45 @@ export default function StaffPortalPage() {
               </div>
             )}
 
+            {/* Quick Work Buttons on First Screen (Jar Delivery | Petty Delivery | Refilling) */}
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => setQuickWorkKind("JAR_DELIVERY")}
+                className="rounded-2xl bg-gradient-to-br from-sky-500 to-blue-600 text-white p-2.5 shadow-sm active:scale-95 transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5"
+              >
+                <Truck className="h-4.5 w-4.5" />
+                <span className="text-[11px] font-black leading-tight text-center">
+                  Jar Delivery
+                </span>
+                <span className="text-[9px] font-bold text-sky-100">জার ডেলিভারি</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setQuickWorkKind("PETTY_DELIVERY")}
+                className="rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 text-white p-2.5 shadow-sm active:scale-95 transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5"
+              >
+                <Package className="h-4.5 w-4.5" />
+                <span className="text-[11px] font-black leading-tight text-center">
+                  Petty Delivery
+                </span>
+                <span className="text-[9px] font-bold text-amber-100">পেটি ডেলিভারি</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsRefillModalOpen(true)}
+                className="rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white p-2.5 shadow-sm active:scale-95 transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5"
+              >
+                <Droplets className="h-4.5 w-4.5" />
+                <span className="text-[11px] font-black leading-tight text-center">
+                  Refill Jars
+                </span>
+                <span className="text-[9px] font-bold text-emerald-100">রিফিলিং</span>
+              </button>
+            </div>
+
             {/* Deliveries List */}
             {isLoading ? (
               <div className="p-12 text-center text-xs text-muted-foreground bg-card rounded-2xl border border-border">
