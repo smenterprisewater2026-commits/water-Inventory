@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { NAVIGATION_GROUPS, NavItem } from "@/lib/constants";
-import { Droplets, ChevronLeft, ChevronRight, Lock } from "lucide-react";
+import { Droplets, ChevronLeft, ChevronRight, ChevronDown, Lock } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { ResetDatabaseButton } from "@/components/layout/ResetDatabaseButton";
 import { useAppSession } from "@/components/providers/AppSessionProvider";
@@ -20,29 +20,23 @@ const GROUP_STYLES: Record<
   string,
   { dot: string; label: string; iconBg: string; iconText: string }
 > = {
-  OVERVIEW: {
+  "DAILY WORK (প্রতিদিনের কাজ)": {
     dot: "bg-sky-500",
     label: "text-sky-700 dark:text-sky-400",
     iconBg: "bg-sky-100 dark:bg-sky-500/20",
     iconText: "text-sky-600 dark:text-sky-300",
   },
-  OPERATIONS: {
-    dot: "bg-blue-600",
-    label: "text-blue-700 dark:text-blue-400",
-    iconBg: "bg-blue-100 dark:bg-blue-500/20",
-    iconText: "text-blue-600 dark:text-blue-300",
-  },
-  WORKFORCE: {
+  "HELP (সহায়িকা)": {
     dot: "bg-emerald-500",
     label: "text-emerald-700 dark:text-emerald-400",
     iconBg: "bg-emerald-100 dark:bg-emerald-500/20",
     iconText: "text-emerald-600 dark:text-emerald-300",
   },
-  "FINANCE & EXPENSES": {
-    dot: "bg-indigo-600",
-    label: "text-indigo-700 dark:text-indigo-400",
-    iconBg: "bg-indigo-100 dark:bg-indigo-500/20",
-    iconText: "text-indigo-600 dark:text-indigo-300",
+  "MORE / ADVANCED (আরো অপশন)": {
+    dot: "bg-slate-400",
+    label: "text-slate-600 dark:text-slate-400",
+    iconBg: "bg-slate-100 dark:bg-slate-800",
+    iconText: "text-slate-600 dark:text-slate-300",
   },
 };
 
@@ -60,6 +54,7 @@ export function Sidebar({
 }: SidebarProps) {
   const pathname = usePathname();
   const { logoUrl, user, permissions } = useAppSession();
+  const [showAdvanced, setShowAdvanced] = React.useState(false);
 
   // Never flash owner-only modules while session is unknown or loading.
   const canSeeItem = React.useCallback(
@@ -131,23 +126,49 @@ export function Sidebar({
           const visibleItems = group.items.filter((item) => canSeeItem(item));
           if (visibleItems.length === 0) return null;
           const style = GROUP_STYLES[group.label] || DEFAULT_GROUP_STYLE;
+          const isAdvancedGroup = group.label.startsWith("MORE / ADVANCED");
+          const hasActiveChild = visibleItems.some(
+            (item) => pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`))
+          );
+          const isExpanded = !isAdvancedGroup || showAdvanced || hasActiveChild;
 
           return (
             <div key={group.label} className="space-y-1.5">
-              {!isCollapsed && (
-                <div className="flex items-center gap-1.5 px-2.5 mb-1">
-                  <span className={cn("h-1.5 w-1.5 rounded-full", style.dot)} />
-                  <h4
-                    className={cn(
-                      "text-[10px] font-black uppercase tracking-wider",
-                      style.label
-                    )}
+              {!isCollapsed &&
+                (isAdvancedGroup ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowAdvanced((v) => !v)}
+                    className="w-full flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                   >
-                    {group.label}
-                  </h4>
-                </div>
-              )}
+                    <div className="flex items-center gap-1.5">
+                      <span className={cn("h-1.5 w-1.5 rounded-full", style.dot)} />
+                      <h4 className={cn("text-[10px] font-black uppercase tracking-wider", style.label)}>
+                        {group.label}
+                      </h4>
+                    </div>
+                    <ChevronDown
+                      className={cn(
+                        "h-3.5 w-3.5 text-slate-500 transition-transform",
+                        isExpanded && "rotate-180"
+                      )}
+                    />
+                  </button>
+                ) : (
+                  <div className="flex items-center gap-1.5 px-2.5 mb-1">
+                    <span className={cn("h-1.5 w-1.5 rounded-full", style.dot)} />
+                    <h4
+                      className={cn(
+                        "text-[10px] font-black uppercase tracking-wider",
+                        style.label
+                      )}
+                    >
+                      {group.label}
+                    </h4>
+                  </div>
+                ))}
 
+              {isExpanded && (
               <div className="space-y-1">
                 {visibleItems.map((item) => {
                   const Icon = item.icon;
@@ -207,6 +228,7 @@ export function Sidebar({
                   );
                 })}
               </div>
+              )}
             </div>
           );
         })}

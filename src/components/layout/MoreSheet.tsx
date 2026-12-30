@@ -160,11 +160,11 @@ const DESTINATIONS: DestinationItem[] = [
 ];
 
 const CATEGORY_LABELS: Record<DestinationItem["category"], string> = {
-  operations: "Operations • স্টক ও জার",
-  procurement: "Procurement • ক্রয়",
-  workforce: "Team • স্টাফ",
-  finance: "Finance • খরচ ও হিসাব",
-  system: "System • সেটিংস",
+  operations: "Stock & Jars • স্টক ও জার",
+  procurement: "Buy Stock • মাল কেনা",
+  workforce: "Staff & Salary • স্টাফ ও বেতন",
+  finance: "Money & Sales • আয় ও বিক্রি",
+  system: "Help & Settings • সহায়িকা ও সেটিংস",
 };
 
 const CATEGORY_STYLES: Record<
