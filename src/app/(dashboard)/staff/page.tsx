@@ -92,7 +92,7 @@ export default function StaffManagementPage() {
   const [isCreateModalOpen, setIsCreateModalOpen] = React.useState(false);
 
   // Daily Deliveries Tracking State
-  const [selectedDate, setSelectedDate] = React.useState<string>(() => new Date().toISOString().split("T")[0]);
+  const [selectedDate, setSelectedDate] = React.useState<string>(() => getISTDateString());
   const [dailyOrders, setDailyOrders] = React.useState<OrderRecord[]>(() => initialData.dailyOrders || []);
   const [isLoadingOrders, setIsLoadingOrders] = React.useState<boolean>(() => initialData.dailyOrders.length === 0);
   const [expandedStaffIds, setExpandedStaffIds] = React.useState<Record<string, boolean>>({});
@@ -757,12 +757,10 @@ export default function StaffManagementPage() {
             <button
               type="button"
               onClick={() => {
-                const d = new Date();
-                d.setDate(d.getDate() - 1);
-                setSelectedDate(d.toISOString().split("T")[0]);
+                setSelectedDate(getISTDateString(new Date(Date.now() - 86400000)));
               }}
               className={`shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-black transition-all cursor-pointer active:scale-95 ${
-                selectedDate === new Date(Date.now() - 86400000).toISOString().split("T")[0]
+                selectedDate === getISTDateString(new Date(Date.now() - 86400000))
                   ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs"
                   : "bg-muted text-foreground"
               }`}

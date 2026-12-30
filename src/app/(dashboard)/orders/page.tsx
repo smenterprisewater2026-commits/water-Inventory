@@ -43,6 +43,7 @@ import { useToast } from "@/components/ui/Toast";
 import { useSubmitLoadingSync } from "@/components/providers/SubmitOverlayProvider";
 import { useIdempotentSubmit } from "@/lib/idempotency";
 import { formatWalkInNotes, parseWalkInOrder } from "@/lib/walkin";
+import { getISTDateString } from "@/lib/ist";
 import { getOrCreateWalkInCustomer } from "@/modules/orders/walkin.service";
 import {
   getOrders,
@@ -131,7 +132,7 @@ export default function OrdersPage() {
   const [staffFilter, setStaffFilter] = React.useState<string>("ALL");
   const [viewMode, setViewMode] = React.useState<"calendar" | "list">("calendar");
   const [selectedCalendarDate, setSelectedCalendarDate] = React.useState<string>(
-    () => new Date().toISOString().split("T")[0]
+    () => getISTDateString()
   );
 
   // Create Order Modal State
@@ -143,7 +144,7 @@ export default function OrdersPage() {
   const [selectedCustomerId, setSelectedCustomerId] = React.useState("");
   const [assignedStaffId, setAssignedStaffId] = React.useState("");
   const [isSelfPickup, setIsSelfPickup] = React.useState(false);
-  const [deliveryDate, setDeliveryDate] = React.useState(new Date().toISOString().split("T")[0]);
+  const [deliveryDate, setDeliveryDate] = React.useState(() => getISTDateString());
   const [deliveryAddress, setDeliveryAddress] = React.useState("");
   const [orderNotes, setOrderNotes] = React.useState("");
   const [itemRows, setItemRows] = React.useState<OrderItemFormRow[]>([]);
@@ -372,7 +373,7 @@ export default function OrdersPage() {
     setDeliveryDate(
       typeof presetDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(presetDate)
         ? presetDate
-        : new Date().toISOString().split("T")[0]
+        : getISTDateString()
     );
     setDeliveryAddress("");
     setOrderNotes("");
@@ -662,7 +663,7 @@ export default function OrdersPage() {
     if (staffList.length > 0) {
       setAssignedStaffId(staffList[0].id);
     }
-    setDeliveryDate(new Date().toISOString().split("T")[0]);
+    setDeliveryDate(getISTDateString());
     applyJarBundle(10);
     setOrderFormErrors({});
     setShowQuickAddCustomer(false);
@@ -838,7 +839,7 @@ export default function OrdersPage() {
       const input: CreateOrderInput = {
         customer_id: targetCustomerId,
         assigned_staff_id: isSelfPickup ? null : (assignedStaffId || null),
-        order_date: new Date().toISOString().split("T")[0],
+        order_date: getISTDateString(),
         delivery_date: deliveryDate,
         delivery_address: isSelfPickup && !isOneTimeOrder
           ? "Store Counter Pickup (গ্রাহক নিজে সংগ্রহ করবেন)"
@@ -1132,15 +1133,10 @@ export default function OrdersPage() {
 
   // Filtered Orders
   const filteredOrders = React.useMemo(() => {
-    const today = new Date().toISOString().split("T")[0];
-    const yesterdayDate = new Date();
-    yesterdayDate.setDate(yesterdayDate.getDate() - 1);
-    const yesterday = yesterdayDate.toISOString().split("T")[0];
-    const weekAgoDate = new Date();
-    weekAgoDate.setDate(weekAgoDate.getDate() - 7);
-    const weekAgo = weekAgoDate.toISOString().split("T")[0];
-    const monthStartDate = new Date();
-    const monthStart = new Date(monthStartDate.getFullYear(), monthStartDate.getMonth(), 1).toISOString().split("T")[0];
+    const today = getISTDateString();
+    const yesterday = getISTDateString(new Date(Date.now() - 86400000));
+    const weekAgo = getISTDateString(new Date(Date.now() - 7 * 86400000));
+    const monthStart = `${today.slice(0, 7)}-01`;
 
     return orders.filter((o) => {
       const walkInInfo = parseWalkInOrder(o.notes);
@@ -2552,7 +2548,7 @@ export default function OrdersPage() {
                           <button
                             type="button"
                             onClick={() => {
-                              setDeliveryDate(new Date().toISOString().split("T")[0]);
+                              setDeliveryDate(getISTDateString());
                               setOrderFormErrors((p) => ({ ...p, deliveryDate: undefined }));
                             }}
                             className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-muted hover:bg-muted/80 text-foreground cursor-pointer"
@@ -2562,9 +2558,7 @@ export default function OrdersPage() {
                           <button
                             type="button"
                             onClick={() => {
-                              const d = new Date();
-                              d.setDate(d.getDate() + 1);
-                              setDeliveryDate(d.toISOString().split("T")[0]);
+                              setDeliveryDate(getISTDateString(new Date(Date.now() + 86400000)));
                               setOrderFormErrors((p) => ({ ...p, deliveryDate: undefined }));
                             }}
                             className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-muted hover:bg-muted/80 text-foreground cursor-pointer"

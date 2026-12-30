@@ -475,9 +475,9 @@ export default function StaffPortalPage() {
               <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
                 <button
                   type="button"
-                  onClick={() => setSelectedDate(new Date().toISOString().split("T")[0])}
+                  onClick={() => setSelectedDate(getISTDateString())}
                   className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer shrink-0 ${
-                    selectedDate === new Date().toISOString().split("T")[0]
+                    selectedDate === getISTDateString()
                       ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs"
                       : "bg-muted text-muted-foreground hover:bg-muted/80"
                   }`}
@@ -486,17 +486,9 @@ export default function StaffPortalPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    const d = new Date();
-                    d.setDate(d.getDate() - 1);
-                    setSelectedDate(d.toISOString().split("T")[0]);
-                  }}
+                  onClick={() => setSelectedDate(getISTDateString(new Date(Date.now() - 86400000)))}
                   className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer shrink-0 ${
-                    (() => {
-                      const d = new Date();
-                      d.setDate(d.getDate() - 1);
-                      return selectedDate === d.toISOString().split("T")[0];
-                    })()
+                    selectedDate === getISTDateString(new Date(Date.now() - 86400000))
                       ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs"
                       : "bg-muted text-muted-foreground hover:bg-muted/80"
                   }`}
@@ -505,17 +497,9 @@ export default function StaffPortalPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    const d = new Date();
-                    d.setDate(d.getDate() + 1);
-                    setSelectedDate(d.toISOString().split("T")[0]);
-                  }}
+                  onClick={() => setSelectedDate(getISTDateString(new Date(Date.now() + 86400000)))}
                   className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer shrink-0 ${
-                    (() => {
-                      const d = new Date();
-                      d.setDate(d.getDate() + 1);
-                      return selectedDate === d.toISOString().split("T")[0];
-                    })()
+                    selectedDate === getISTDateString(new Date(Date.now() + 86400000))
                       ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs"
                       : "bg-muted text-muted-foreground hover:bg-muted/80"
                   }`}

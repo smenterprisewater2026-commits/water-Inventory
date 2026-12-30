@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/Button";
 import { OrderRecord } from "@/modules/orders/order.schema";
 import { formatCurrency } from "@/lib/utils";
 import { parseWalkInOrder } from "@/lib/walkin";
-import { formatISTTime } from "@/lib/ist";
+import { formatISTTime, getISTDateString } from "@/lib/ist";
 import { ReturnOrderItemsModal } from "@/components/orders/ReturnOrderItemsModal";
 
 interface OrderBookingCalendarProps {
@@ -64,7 +64,7 @@ export function OrderBookingCalendar({
   onCancelOrder,
   onEditOrder,
 }: OrderBookingCalendarProps) {
-  const todayStr = React.useMemo(() => new Date().toISOString().split("T")[0], []);
+  const todayStr = React.useMemo(() => getISTDateString(), []);
   const dayPanelRef = React.useRef<HTMLDivElement | null>(null);
 
   const [viewMonth, setViewMonth] = React.useState<{ year: number; month: number }>(() => {

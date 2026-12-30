@@ -30,6 +30,7 @@ import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { formatCurrency } from "@/lib/utils";
+import { getISTDateString } from "@/lib/ist";
 import {
   getAdminDeliveriesOverview,
   assignOrderToDriver,
@@ -48,20 +49,20 @@ let cachedDeliveriesState: {
 
 export default function DeliveriesPage() {
   const { addToast } = useToast();
-  const [selectedDate, setSelectedDate] = React.useState<string>(
-    new Date().toISOString().split("T")[0]
+  const [selectedDate, setSelectedDate] = React.useState<string>(() =>
+    getISTDateString()
   );
   const [selectedDriver, setSelectedDriver] = React.useState<string>("");
   const [selectedStatus, setSelectedStatus] = React.useState<string>("ALL");
   const [overviewData, setOverviewData] = React.useState<AdminDeliveriesData | null>(() => {
-    const today = new Date().toISOString().split("T")[0];
+    const today = getISTDateString();
     if (cachedDeliveriesState && cachedDeliveriesState.key.startsWith(today)) {
       return cachedDeliveriesState.data;
     }
     return null;
   });
   const [loading, setLoading] = React.useState<boolean>(() => {
-    const today = new Date().toISOString().split("T")[0];
+    const today = getISTDateString();
     return !cachedDeliveriesState || !cachedDeliveriesState.key.startsWith(today);
   });
   const [refreshing, setRefreshing] = React.useState<boolean>(false);

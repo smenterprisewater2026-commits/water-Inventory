@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { getVerifiedUserId } from "@/lib/auth/verify-user";
+import { getISTDateString } from "@/lib/ist";
 import { ActionResponse } from "@/types/api.types";
 import {
   AdminDeliveriesData,
@@ -29,7 +30,7 @@ export async function getAdminDeliveriesOverview(params?: {
 }): Promise<ActionResponse<AdminDeliveriesData>> {
   try {
     const supabase = await createClient();
-    const date = params?.date || new Date().toISOString().split("T")[0];
+    const date = params?.date || getISTDateString();
 
     // 1. Fetch active staff/drivers
     const { data: staffList, error: staffError } = await supabase
@@ -420,7 +421,7 @@ export async function startDriverTrip(
     }
 
     const targetDriverId = driverId || userId;
-    const targetDate = date || new Date().toISOString().split("T")[0];
+    const targetDate = date || getISTDateString();
 
     // Find assigned stops for this driver today
     const { data: stops, error: stopsErr } = await supabase
@@ -489,7 +490,7 @@ export async function getDriverDailyManifest(
     }
 
     const targetDriverId = driverId || userId;
-    const today = new Date().toISOString().split("T")[0];
+    const today = getISTDateString();
 
     const { data, error } = await supabase
       .from("delivery_stops")
@@ -616,7 +617,7 @@ export async function getDriverCollectionsReconciliation(params?: {
 }): Promise<ActionResponse<DriverDailySettlementSummary[]>> {
   try {
     const supabase = await createClient();
-    const targetDate = params?.date || new Date().toISOString().split("T")[0];
+    const targetDate = params?.date || getISTDateString();
 
     // 1. Fetch staff members
     let staffQuery = supabase
